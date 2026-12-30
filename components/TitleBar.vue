@@ -16,7 +16,10 @@ if (import.meta.hot) {
 
 <template>
   <header @mousedown.left="send('drag')" @dblclick="send('toggle')">
-    <strong>ChromiumAlpha</strong>
+    <strong>
+      <img src="../assets/chrome.svg" width="18" height="18" alt="" draggable="false">
+      ChromiumAlpha
+    </strong>
     <div role="group" aria-label="窗口控制" @mousedown.stop @dblclick.stop>
       <button aria-label="最小化" title="最小化" @click="send('minimize')">
         <svg viewBox="0 0 12 12"><path d="M1 6.5h10" /></svg>
@@ -35,10 +38,12 @@ if (import.meta.hot) {
 </template>
 
 <style scoped>
-header, div {
+header, strong, div {
   display: flex;
   align-items: center;
 }
+
+strong { gap: 8px; }
 
 header {
   justify-content: space-between;
