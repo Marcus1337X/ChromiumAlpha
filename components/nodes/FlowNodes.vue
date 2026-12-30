@@ -12,8 +12,10 @@ let targetIndex
 let nextId = 1
 
 function addNode(operation) {
-  nodes.value.splice(insertAt.value, 0, { id: nextId++, ...operation })
+  const index = insertAt.value
+  nodes.value.splice(index, 0, { id: nextId++, ...operation })
   insertAt.value = null
+  emit('select', nodes.value[index])
 }
 
 function showMenu(event, index) {
