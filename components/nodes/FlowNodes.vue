@@ -71,7 +71,7 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
 
 .empty {
-  border-style: dashed;
+  border: 2px dashed #A0A0A0;
   background: transparent;
   color: var(--text-muted);
   gap: 6px;
