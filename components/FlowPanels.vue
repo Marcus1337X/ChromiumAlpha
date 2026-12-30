@@ -22,6 +22,9 @@ function clearSelection(event) {
         <FlowNodes :selected="selectedNode" @select="selectedNode = $event" />
       </div>
       <FlowControls />
+      <svg v-if="selectedNode" class="collapse-hint" viewBox="0 0 20 20" aria-hidden="true">
+        <path d="m4 5 5 5-5 5m7-10 5 5-5 5" />
+      </svg>
     </section>
     <aside v-if="selectedNode">
       <h2>
@@ -61,19 +64,26 @@ section {
   background: var(--canvas-background);
 }
 
-.expanded section::after {
-  content: "";
+.collapse-hint {
   position: absolute;
-  z-index: 2;
   top: 50%;
-  right: -1px;
+  right: 12px;
   translate: 0 -50%;
-  width: 3px;
-  height: 32px;
-  border-radius: 2px;
-  background: var(--accent);
-  opacity: .45;
+  width: 20px;
+  height: 20px;
+  stroke: var(--icon-secondary);
   pointer-events: none;
+  animation: hint 1.6s ease-out forwards;
+}
+
+@keyframes hint {
+  from { opacity: 0; transform: translateX(-8px); }
+  25%, 65% { opacity: .65; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapse-hint { animation: none; opacity: .45; }
 }
 
 aside {
@@ -108,13 +118,16 @@ h2 {
   line-height: 18px;
 }
 
-h2 svg {
-  width: 18px;
-  height: 18px;
+h2 svg, .collapse-hint {
   fill: none;
-  stroke: var(--icon-primary);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+h2 svg {
+  width: 18px;
+  height: 18px;
+  stroke: var(--icon-primary);
 }
 </style>
