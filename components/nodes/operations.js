@@ -7,4 +7,12 @@ export const categories = [
       { name: '输入文本', icon: 'text', tone: 'blue' },
     ],
   },
+  {
+    name: '等待控制', icon: 'clock',
+    actions: [
+      { name: '等待指定时间', icon: 'clock', tone: 'amber' },
+      { name: '等待页面加载', icon: 'browser', tone: 'amber' },
+      { name: '等待元素出现', icon: 'eye', tone: 'amber' },
+    ],
+  },
 ]
