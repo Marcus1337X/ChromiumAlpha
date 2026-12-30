@@ -56,6 +56,8 @@ header {
   justify-content: space-between;
   height: 32px;
   padding-left: 14px;
+  background: #1B222D;
+  color: var(--text-inverse);
   font-size: 13px;
   user-select: none;
 }
@@ -68,12 +70,12 @@ button {
   border: 0;
   padding: 0;
   background: transparent;
-  color: var(--icon-primary);
+  color: #E5E7EB;
   transition: background-color 90ms, color 90ms;
 }
 
-button:hover { background: var(--control-hover); }
-button:active { background: var(--control-pressed); }
+button:hover { background: #FFFFFF1A; }
+button:active { background: #FFFFFF29; }
 .close:hover { background: var(--danger); color: var(--text-inverse); }
 .close:active { background: var(--danger-background); color: var(--danger); }
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
