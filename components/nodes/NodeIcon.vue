@@ -1,5 +1,6 @@
 <script>
 const paths = {
+  branch: 'M10 2l4 4-4 4-4-4ZM10 10v3M4 18v-5h12v5M2 16l2 2 2-2m8 0 2 2 2-2',
   browser: 'M4 3h12q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM2 7h16M5 5h.5',
   pointer: 'M5 3l12 7-5 1 3 5-2.5 1.5-3-5L6 16Z',
   clock: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M10 5v5l3 2',

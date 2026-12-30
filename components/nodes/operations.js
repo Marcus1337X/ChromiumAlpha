@@ -15,4 +15,10 @@ export const categories = [
       { name: '等待元素', icon: 'eye', tone: 'amber' },
     ],
   },
+  {
+    name: '流程控制', icon: 'branch',
+    actions: [
+      { name: '条件判断', icon: 'branch', tone: 'amber', type: 'condition' },
+    ],
+  },
 ]
