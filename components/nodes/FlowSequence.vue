@@ -167,12 +167,18 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   color: var(--text-secondary);
 }
 
-/* Only the shorter lane needs a continuation down to the join. */
-.lane::after {
-  content: "";
+.branch {
+  display: flex;
+  flex-direction: column;
   flex: 1;
-  width: 100%;
-  background: var(--line) center / 1.5px 100% no-repeat;
+}
+
+/* Extend the line above the final button so both lanes end at the same height. */
+.branch > .connector:last-child {
+  flex: 1 0 48px;
+  box-sizing: border-box;
+  align-items: end;
+  padding-bottom: 12px;
 }
 
 .branch:has(> .card) {
