@@ -10,9 +10,9 @@ export const categories = [
   {
     name: '等待控制', icon: 'clock',
     actions: [
-      { name: '等待指定时间', icon: 'clock', tone: 'amber' },
-      { name: '等待页面加载', icon: 'browser', tone: 'amber' },
-      { name: '等待元素出现', icon: 'eye', tone: 'amber' },
+      { name: '定时等待', icon: 'clock', tone: 'amber' },
+      { name: '等待加载', icon: 'browser', tone: 'amber' },
+      { name: '等待元素', icon: 'eye', tone: 'amber' },
     ],
   },
 ]
