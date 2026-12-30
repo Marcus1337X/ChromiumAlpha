@@ -12,6 +12,9 @@
 
 <style scoped>
 .empty-flow {
+  display: grid;
+  grid-template-rows: 40px 0;
+  width: max-content;
   position: absolute;
   top: 50%;
   left: 50%;
@@ -23,8 +26,6 @@ button {
   place-content: center;
   justify-items: center;
   gap: 1px;
-  width: 88px;
-  height: 48px;
   border: none;
   border-radius: 999px;
   background: var(--accent);
@@ -46,9 +47,7 @@ button:active {
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 p {
-  position: absolute;
-  left: 50%;
-  translate: -50% 0;
+  align-self: start;
   margin: 16px 0 0;
   white-space: nowrap;
   color: var(--text-secondary);
