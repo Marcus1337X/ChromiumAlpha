@@ -1,10 +1,13 @@
 <script setup>
 import TitleBar from './components/TitleBar.vue'
+import EmptyFlow from './components/EmptyFlow.vue'
 </script>
 
 <template>
   <TitleBar />
-  <main />
+  <main>
+    <EmptyFlow />
+  </main>
 </template>
 
 <style>
@@ -13,6 +16,11 @@ import TitleBar from './components/TitleBar.vue'
   --app-background: #F3F3F3;
   --content-background: #FFFFFF;
   --text-primary: #1A1A1A;
+  --text-secondary: #5D5D5D;
+  --accent: #0078D4;
+  --accent-hover: #106EBE;
+  --accent-pressed: #005A9E;
+  --shadow-medium: #0000001A;
   --icon-primary: #242424;
   --divider: #EBEBEB;
   --control-hover: #EDEDED;
