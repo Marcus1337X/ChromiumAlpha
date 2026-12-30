@@ -109,8 +109,7 @@ button[aria-expanded="true"] {
 }
 
 .actions button {
-  position: relative;
-  padding-left: 30px;
+  padding-left: 16px;
   font-size: 13px;
   font-weight: 400;
 }
@@ -120,18 +119,6 @@ button[aria-expanded="true"] {
   height: 16px;
   color: var(--icon-secondary);
 }
-
-.actions button::before, .actions button::after {
-  content: "";
-  position: absolute;
-  left: 11px;
-  background: var(--control-border);
-}
-
-.actions button::before { width: 1px; inset-block: -1px; }
-.actions button:first-child::before { top: 50%; }
-.actions button:last-child::before { bottom: 50%; }
-.actions button::after { width: 10px; height: 1px; top: 50%; }
 
 .actions button:hover { background: var(--control-hover); }
 .actions button:active { background: var(--control-pressed); }
