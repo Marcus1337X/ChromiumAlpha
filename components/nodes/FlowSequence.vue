@@ -4,6 +4,7 @@ import NodeIcon from './NodeIcon.vue'
 const props = defineProps({
   nodes: { type: Array, required: true },
   branch: String,
+  continuation: Object,
   selected: Object,
 })
 const emit = defineEmits(['select', 'insert', 'menu'])
@@ -27,6 +28,7 @@ function addAfter(index) {
         <div v-for="lane in node.branches" :key="lane.label" class="lane">
           <span>{{ lane.label }}</span>
           <FlowSequence :nodes="lane.nodes" :branch="lane.label" :selected="selected"
+                        :continuation="nodes[index + 1] ?? continuation"
                         @select="emit('select', $event)" @insert="emit('insert', $event)"
                         @menu="emit('menu', $event)" />
         </div>
@@ -39,7 +41,9 @@ function addAfter(index) {
       </div>
     </template>
     <div v-if="!nodes.length" class="connector">
-      <button type="button" :aria-label="branch + '添加节点'" @click="addAfter(0)">
+      <button type="button" :aria-label="branch + '添加节点'"
+              :title="continuation ? '空分支直接汇合，继续执行「' + continuation.name + '」' : '空分支直接汇合，流程结束'"
+              @click="addAfter(0)">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
       </button>
     </div>
