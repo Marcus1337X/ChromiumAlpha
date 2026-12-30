@@ -1,10 +1,10 @@
 <script setup>
-import { shallowRef } from 'vue'
 import NodeIcon from './NodeIcon.vue'
 import { categories } from './operations.js'
+import { useCategoryHover } from './useCategoryHover.js'
 
 defineEmits(['choose'])
-const current = shallowRef(null)
+const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
 </script>
 
 <template>
@@ -13,7 +13,8 @@ const current = shallowRef(null)
       <div class="categories" role="group" aria-label="操作分类">
         <button v-for="category in categories" :key="category.name" type="button"
                 :aria-expanded="current === category"
-                @mouseenter="current = category" @focus="current = category" @click="current = category">
+                @mouseenter="hover(category, $event)" @mousemove="hover(category, $event)"
+                @mouseleave="leave" @focus="activate(category)" @click="activate(category)">
           <NodeIcon :icon="category.icon" />
           {{ category.name }}
           <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true">
@@ -21,12 +22,17 @@ const current = shallowRef(null)
           </svg>
         </button>
       </div>
-      <div class="actions" role="group" :aria-label="current?.name">
-        <button v-for="action in current?.actions" :key="action.name" type="button"
-                @click="$emit('choose', action)">
-          <NodeIcon :icon="action.icon" />
-          {{ action.name }}
-        </button>
+      <div ref="actions" class="actions" role="group" :aria-label="current?.name"
+           @mouseenter="cancel" @mouseleave="leave" @focusin="cancel">
+        <Transition name="fade">
+          <div v-if="current" :key="current.name" class="action-list">
+            <button v-for="action in current.actions" :key="action.name" type="button"
+                    @click="$emit('choose', action)">
+              <NodeIcon :icon="action.icon" />
+              {{ action.name }}
+            </button>
+          </div>
+        </Transition>
       </div>
     </div>
   </div>
@@ -54,14 +60,18 @@ const current = shallowRef(null)
   box-shadow: 0 3px 6px var(--shadow-light), 0 10px 30px var(--shadow-medium);
 }
 
-.categories, .actions {
+.categories, .action-list {
   display: flex;
   flex-direction: column;
   gap: 3px;
   padding-inline: 10px;
 }
 
-.actions { border-left: 1px solid var(--divider); }
+.actions { display: grid; border-left: 1px solid var(--divider); }
+.action-list { grid-area: 1 / 1; }
+.fade-enter-active, .fade-leave-active { transition: opacity 120ms; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+.fade-leave-active { pointer-events: none; }
 
 button {
   display: flex;
