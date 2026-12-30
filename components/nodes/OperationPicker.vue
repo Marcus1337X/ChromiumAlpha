@@ -1,5 +1,6 @@
 <script setup>
 import NodeIcon from './NodeIcon.vue'
+import OperationItem from './OperationItem.vue'
 import { categories } from './operations.js'
 import { useCategoryHover } from './useCategoryHover.js'
 
@@ -26,11 +27,8 @@ const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
            @mouseenter="cancel" @mouseleave="leave" @focusin="cancel">
         <Transition name="fade">
           <div v-if="current" :key="current.name" class="action-list">
-            <button v-for="action in current.actions" :key="action.name" type="button"
-                    @click="$emit('choose', action)">
-              <NodeIcon :icon="action.icon" />
-              {{ action.name }}
-            </button>
+            <OperationItem v-for="action in current.actions" :key="action.name" :action="action"
+                           @choose="$emit('choose', action)" />
           </div>
         </Transition>
       </div>
@@ -55,7 +53,7 @@ const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
   width: 320px;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 128px;
-  overflow: hidden;
+  position: relative;
   background: var(--content-background);
   border: 1px solid var(--card-border);
   border-radius: 12px;
@@ -69,7 +67,7 @@ const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
   padding: 8px;
 }
 
-.categories { background: var(--panel-background); }
+.categories { background: var(--panel-background); border-radius: 11px 0 0 11px; }
 .actions { display: grid; border-left: 1px solid var(--divider); }
 .action-list { grid-area: 1 / 1; }
 .fade-enter-active, .fade-leave-active { transition: opacity 120ms; }
@@ -108,19 +106,5 @@ button[aria-expanded="true"] {
   stroke-linejoin: round;
 }
 
-.action-list button {
-  padding-left: 16px;
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.action-list button svg {
-  width: 16px;
-  height: 16px;
-  color: var(--icon-secondary);
-}
-
-.action-list button:hover { background: var(--control-hover); }
-.action-list button:active { background: var(--control-pressed); }
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 </style>
