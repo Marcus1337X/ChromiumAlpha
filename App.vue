@@ -14,6 +14,7 @@ import FlowWorkspace from './components/FlowWorkspace.vue'
 :root {
   color-scheme: light;
   --app-background: #F3F3F3;
+  --sidebar-background: #F7F7F7;
   --content-background: #FFFFFF;
   --text-primary: #1A1A1A;
   --text-secondary: #5D5D5D;
@@ -46,6 +47,9 @@ body { margin: 0; }
 }
 
 main {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   border-top: 1px solid var(--divider);
   background: var(--content-background);

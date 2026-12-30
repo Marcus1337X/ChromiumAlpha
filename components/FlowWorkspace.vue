@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import EmptyFlow from './EmptyFlow.vue'
+import FlowPanels from './FlowPanels.vue'
 
 const limit = 10
 const flows = ref([])
@@ -58,7 +59,9 @@ function close(index) {
       </button>
     </div>
     <section v-for="{ id } in flows" :id="`panel-${id}`" :key="id" role="tabpanel"
-             :aria-labelledby="`tab-${id}`" :hidden="id !== active" />
+             :aria-labelledby="`tab-${id}`" :hidden="id !== active">
+      <FlowPanels />
+    </section>
   </template>
 </template>
 
