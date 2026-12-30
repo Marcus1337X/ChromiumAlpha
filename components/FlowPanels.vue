@@ -131,7 +131,7 @@ h2 {
   padding: 0 6px;
   border: 1px solid var(--control-border);
   border-radius: 5px;
-  color: var(--text-muted);
+  color: var(--text-primary);
   font-size: 12px;
   font-weight: 400;
   line-height: 18px;
