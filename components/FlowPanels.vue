@@ -3,10 +3,17 @@ import { computed, ref, useId } from 'vue'
 import FlowIcon from './FlowIcon.vue'
 import FlowControls from './FlowControls.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
+import NodeIcon from './nodes/NodeIcon.vue'
 
 const settingsId = useId()
 const expanded = ref(false)
+const selectedNode = ref(null)
 const toggleLabel = computed(() => expanded.value ? '收起参数设置' : '展开参数设置')
+
+function selectNode(node) {
+  selectedNode.value = node
+  if (node) expanded.value = true
+}
 </script>
 
 <template>
@@ -17,7 +24,7 @@ const toggleLabel = computed(() => expanded.value ? '收起参数设置' : '展�
         流程编排
       </h2>
       <div class="canvas">
-        <FlowNodes />
+        <FlowNodes :selected="selectedNode" @select="selectNode" />
       </div>
       <FlowControls />
       <button
@@ -42,6 +49,13 @@ const toggleLabel = computed(() => expanded.value ? '收起参数设置' : '展�
         </svg>
         参数设置
       </h2>
+      <div class="current-node" aria-live="polite">
+        <template v-if="selectedNode">
+          <NodeIcon :icon="selectedNode.icon" />
+          <div>当前节点<strong>{{ selectedNode.name }}</strong></div>
+        </template>
+        <span v-else>请选择要设置的节点</span>
+      </div>
     </aside>
   </div>
 </template>
@@ -118,7 +132,22 @@ h2 {
   line-height: 20px;
 }
 
-svg {
+.current-node {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.current-node strong {
+  display: block;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+h2 svg, button svg {
   width: 18px;
   height: 18px;
   fill: none;

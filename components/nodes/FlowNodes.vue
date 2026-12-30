@@ -2,6 +2,8 @@
 import { ref } from 'vue'
 import NodeIcon from './NodeIcon.vue'
 
+const props = defineProps({ selected: Object })
+const emit = defineEmits(['select'])
 const nodes = ref([])
 const icons = ['browser', 'pointer', 'clock']
 const menu = ref(null)
@@ -26,7 +28,8 @@ function showMenu(event, index) {
 
 function deleteNode() {
   menu.value.hidePopover()
-  nodes.value.splice(targetIndex, 1)
+  const [removed] = nodes.value.splice(targetIndex, 1)
+  if (removed === props.selected) emit('select', null)
 }
 </script>
 
@@ -45,10 +48,11 @@ function deleteNode() {
       添加节点
     </button>
     <template v-for="(node, index) in nodes" :key="node.name">
-      <div class="card" @contextmenu.prevent="showMenu($event, index)">
+      <button type="button" class="card" :aria-current="node === selected"
+              @click="emit('select', node)" @contextmenu.prevent="showMenu($event, index)">
         <NodeIcon :icon="node.icon" />
         {{ node.name }}
-      </div>
+      </button>
       <div class="connector">
         <button type="button" :aria-label="index === nodes.length - 1 ? '添加节点' : '插入节点'"
                 @click="addNode(index + 1)">
@@ -97,13 +101,18 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
 
 .card {
-  display: flex;
-  align-items: center;
+  justify-content: flex-start;
+  color: var(--text-primary);
   gap: 12px;
   padding: 0 12px;
   background: var(--content-background);
   border: 1px solid var(--card-border);
   box-shadow: 0 2px 4px var(--shadow-light);
+}
+
+.card[aria-current="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .menu {
@@ -146,6 +155,6 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   border-radius: 50%;
 }
 
-button svg { width: 16px; height: 16px; fill: currentColor; }
-button path { stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+button:where(:not(.card)) svg { width: 16px; height: 16px; fill: currentColor; }
+button:where(:not(.card)) path { stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 </style>
