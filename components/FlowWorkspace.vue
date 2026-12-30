@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import EmptyFlow from './EmptyFlow.vue'
+import FlowIcon from './FlowIcon.vue'
 import FlowPanels from './FlowPanels.vue'
 
 const limit = 10
@@ -47,7 +48,10 @@ function close(index) {
             @keydown.home.prevent="select(flows[0].id)"
             @keydown.end.prevent="select(flows.at(-1).id)"
             @keydown.delete="close(index)"
-          >{{ name }}</button>
+          >
+            <FlowIcon width="16" height="16" />
+            {{ name }}
+          </button>
           <button class="close" :aria-label="`关闭${name}`" tabindex="-1" @click="close(index)">
             <svg width="12" height="12" aria-hidden="true"><path d="m2 2 8 8m0-8-8 8" /></svg>
           </button>
@@ -96,15 +100,20 @@ button:where(:enabled):hover { background: var(--control-hover); }
 button:where(:enabled):active { background: var(--control-pressed); }
 
 [role="tab"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   width: 100%;
   height: 36px;
   padding: 0 30px 0 12px;
   border-radius: 8px 8px 0 0;
   color: var(--text-secondary);
-  text-align: left;
   font-size: 13px;
   white-space: nowrap;
 }
+
+[role="tab"] svg { color: var(--icon-secondary); }
+[aria-selected="true"] svg { color: var(--accent); }
 
 .tab [aria-selected="true"] {
   background: var(--content-background);
