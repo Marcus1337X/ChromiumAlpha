@@ -1,45 +1,29 @@
 <script setup>
-import { computed, ref, useId } from 'vue'
+import { ref } from 'vue'
 import FlowIcon from './FlowIcon.vue'
 import FlowControls from './FlowControls.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
 
-const settingsId = useId()
-const expanded = ref(false)
 const selectedNode = ref(null)
-const toggleLabel = computed(() => expanded.value ? '收起参数设置' : '展开参数设置')
 
-function selectNode(node) {
-  selectedNode.value = node
-  if (node) expanded.value = true
+function clearSelection(event) {
+  if (!event.target.closest('button, [popover]')) selectedNode.value = null
 }
 </script>
 
 <template>
-  <div class="panels" :class="{ expanded }">
-    <section>
+  <div class="panels" :class="{ expanded: selectedNode }">
+    <section @click="clearSelection">
       <h2>
         <FlowIcon />
         流程编排
       </h2>
       <div class="canvas">
-        <FlowNodes :selected="selectedNode" @select="selectNode" />
+        <FlowNodes :selected="selectedNode" @select="selectedNode = $event" />
       </div>
       <FlowControls />
-      <button
-        type="button"
-        :aria-controls="settingsId"
-        :aria-expanded="expanded"
-        :aria-label="toggleLabel"
-        :title="toggleLabel"
-        @click="expanded = !expanded"
-      >
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M12.5 5 7.5 10l5 5" />
-        </svg>
-      </button>
     </section>
-    <aside v-show="expanded" :id="settingsId">
+    <aside v-if="selectedNode">
       <h2>
         <svg viewBox="0 0 20 20" aria-hidden="true">
           <path d="M2 6h8m5 0h3M2 14h3m5 0h8" />
@@ -47,7 +31,7 @@ function selectNode(node) {
           <circle cx="7.5" cy="14" r="2.5" />
         </svg>
         参数设置
-        <span class="current-node" aria-live="polite">{{ selectedNode?.name }}</span>
+        <span class="current-node" aria-live="polite">{{ selectedNode.name }}</span>
       </h2>
     </aside>
   </div>
@@ -77,32 +61,20 @@ section {
   background: var(--canvas-background);
 }
 
-button {
+.expanded section::after {
+  content: "";
   position: absolute;
-  top: 50%;
-  right: 0;
-  translate: 0 -50%;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 48px;
-  padding: 0;
-  border: 1px solid var(--control-border);
-  border-right: none;
-  border-radius: 8px 0 0 8px;
-  background: var(--content-background);
-  cursor: pointer;
-}
-
-button:hover { background: var(--control-hover); }
-button:active { background: var(--control-pressed); }
-button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
-.expanded button {
   z-index: 2;
-  border-color: var(--card-border);
-  box-shadow: -3px 2px 8px var(--shadow-medium);
+  top: 50%;
+  right: -1px;
+  translate: 0 -50%;
+  width: 3px;
+  height: 32px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: .45;
+  pointer-events: none;
 }
-.expanded button svg { rotate: 180deg; }
 
 aside {
   z-index: 1;
@@ -125,8 +97,6 @@ h2 {
   line-height: 20px;
 }
 
-.current-node:empty { display: none; }
-
 .current-node {
   padding: 0 8px;
   border: 1px solid var(--accent);
@@ -138,7 +108,7 @@ h2 {
   line-height: 18px;
 }
 
-h2 svg, button svg {
+h2 svg {
   width: 18px;
   height: 18px;
   fill: none;
