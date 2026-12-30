@@ -75,17 +75,18 @@ button:hover { background: var(--control-hover); }
 button:active { background: var(--control-pressed); }
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
 .expanded button {
+  z-index: 2;
   border-color: var(--card-border);
   box-shadow: -3px 2px 8px var(--shadow-medium);
 }
 .expanded button svg { rotate: 180deg; }
 
 aside {
-  margin: 14px 14px 14px 0;
-  border: 1px solid var(--card-border);
-  border-radius: 12px;
+  z-index: 1;
+  border-left: 1px solid var(--card-border);
   background: var(--content-background);
-  box-shadow: 0 2px 4px var(--shadow-light), 0 6px 18px var(--shadow-medium);
+  box-shadow: -2px 0 4px var(--shadow-light), -6px 0 18px var(--shadow-medium);
+  clip-path: inset(0 0 0 -40px);
 }
 
 h2 {
