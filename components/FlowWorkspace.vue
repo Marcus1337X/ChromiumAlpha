@@ -6,7 +6,6 @@ const limit = 10
 const flows = ref([])
 const active = ref(null)
 const full = computed(() => flows.value.length >= limit)
-let nextId = 1
 
 function select(id) {
   active.value = id
@@ -15,7 +14,8 @@ function select(id) {
 
 function create() {
   if (full.value) return
-  const id = nextId++
+  let id = 1
+  while (flows.value.some(flow => flow.id === id)) id++
   flows.value.push({ id, name: `流程 ${String(id).padStart(2, '0')}` })
   select(id)
 }
