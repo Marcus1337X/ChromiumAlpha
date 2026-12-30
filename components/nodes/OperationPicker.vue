@@ -51,7 +51,9 @@ const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
 .picker {
   pointer-events: auto;
   display: grid;
-  grid-template-columns: 174px 204px;
+  box-sizing: border-box;
+  width: 320px;
+  grid-template-columns: 1fr 1fr;
   grid-template-rows: 120px;
   padding-block: 10px;
   background: var(--content-background);
