@@ -4,31 +4,50 @@ import NodeIcon from './NodeIcon.vue'
 
 const nodes = ref([])
 const icons = ['browser', 'pointer', 'clock']
+const menu = ref(null)
+let targetIndex
+let nextId = 1
 
 function addNode(index) {
-  const count = nodes.value.length
+  const id = nextId++
   nodes.value.splice(index, 0, {
-    name: `节点${String(count + 1).padStart(2, '0')}`,
-    icon: icons[count % icons.length],
+    name: `节点${String(id).padStart(2, '0')}`,
+    icon: icons[(id - 1) % icons.length],
   })
+}
+
+function showMenu(event, index) {
+  targetIndex = index
+  const popup = menu.value
+  popup.showPopover()
+  popup.style.left = `${Math.min(event.clientX, innerWidth - popup.offsetWidth - 4)}px`
+  popup.style.top = `${Math.min(event.clientY, innerHeight - popup.offsetHeight - 4)}px`
+}
+
+function deleteNode() {
+  menu.value.hidePopover()
+  nodes.value.splice(targetIndex, 1)
 }
 </script>
 
 <template>
   <div class="nodes">
+    <div ref="menu" class="menu" popover>
+      <button type="button" autofocus @click="deleteNode">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M6 4V2h4v2M3.5 4l.7 9a1 1 0 0 0 1 1h5.6a1 1 0 0 0 1-1l.7-9M6.5 7v4M9.5 7v4" />
+        </svg>
+        删除
+      </button>
+    </div>
     <button v-if="!nodes.length" class="empty" type="button" @click="addNode(0)">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" /></svg>
       添加节点
     </button>
     <template v-for="(node, index) in nodes" :key="node.name">
-      <div class="card">
+      <div class="card" @contextmenu.prevent="showMenu($event, index)">
         <NodeIcon :icon="node.icon" />
         {{ node.name }}
-        <button class="more" type="button" disabled :aria-label="node.name + '更多选项'">
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <circle v-for="x in [3, 8, 13]" :key="x" :cx="x" cy="8" r="1.25" />
-          </svg>
-        </button>
       </div>
       <div class="connector">
         <button type="button" :aria-label="index === nodes.length - 1 ? '添加节点' : '插入节点'"
@@ -57,10 +76,10 @@ button {
   background: var(--content-background);
   color: var(--icon-secondary);
   font: inherit;
+  cursor: pointer;
 }
 
-button:enabled { cursor: pointer; }
-button:enabled:hover { color: var(--accent); border-color: var(--accent); }
+button:hover { color: var(--accent); border-color: var(--accent); }
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .card, .empty {
@@ -87,13 +106,27 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   box-shadow: 0 2px 4px var(--shadow-light);
 }
 
-.more {
-  margin-left: auto;
-  width: 28px;
-  height: 28px;
+.menu {
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  background: #FCFCFC;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px var(--shadow-medium);
+}
+
+.menu button {
+  gap: 8px;
+  padding: 7px 18px;
+  color: var(--danger);
+  background: transparent;
   border: 0;
   border-radius: 5px;
 }
+
+.menu button:hover { background: var(--danger-background); }
+.menu button svg { fill: none; stroke-linejoin: round; }
 
 .connector {
   display: grid;
