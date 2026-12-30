@@ -1,0 +1,100 @@
+<script setup>
+import { shallowRef } from 'vue'
+import NodeIcon from './NodeIcon.vue'
+import { categories } from './operations.js'
+
+defineEmits(['choose'])
+const current = shallowRef(categories[0])
+</script>
+
+<template>
+  <div class="overlay">
+    <div class="picker" role="dialog" aria-label="选择操作">
+      <div class="categories" role="group" aria-label="操作分类">
+        <button v-for="category in categories" :key="category.name" type="button"
+                :aria-pressed="current === category"
+                @mouseenter="current = category" @focus="current = category" @click="current = category">
+          <NodeIcon :icon="category.icon" />
+          {{ category.name }}
+          <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="m6 4 4 4-4 4" />
+          </svg>
+        </button>
+      </div>
+      <div class="actions" role="group" :aria-label="current.name">
+        <button v-for="action in current.actions" :key="action.name" type="button"
+                @click="$emit('choose', { ...action, tone: current.tone })">
+          <NodeIcon :icon="action.icon" />
+          {{ action.name }}
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.picker {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: 174px 204px;
+  padding-block: 10px;
+  background: var(--content-background);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  box-shadow: 0 3px 6px var(--shadow-light), 0 10px 30px var(--shadow-medium);
+}
+
+.categories, .actions {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-inline: 10px;
+}
+
+.categories { border-right: 1px solid var(--divider); }
+
+button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-background);
+  font-weight: 600;
+}
+
+.arrow {
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.actions button:hover { background: var(--control-hover); }
+.actions button:active { background: var(--control-pressed); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+</style>

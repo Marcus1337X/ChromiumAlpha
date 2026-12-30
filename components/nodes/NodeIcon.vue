@@ -1,34 +1,52 @@
+<script>
+const paths = {
+  browser: 'M4 3h12q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM2 7h16M5 5h.5',
+  pointer: 'M5 3l12 7-5 1 3 5-2.5 1.5-3-5L6 16Z',
+  clock: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M10 5v5l3 2',
+  keyboard: 'M2 4h16v12H2zM5 8h.2M8 8h.2M11 8h.2M14 8h.2M5 10.5h.2M8 10.5h.2M11 10.5h.2M14 10.5h.2M7 13h6',
+  data: 'M3 5a7 3 0 1 0 14 0 7 3 0 1 0-14 0v10a7 3 0 0 0 14 0V5M3 10a7 3 0 0 0 14 0',
+  globe: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M2 10h16M10 2c-5 4-5 12 0 16 5-4 5-12 0-16Z',
+  newTab: 'M3 3h14v14H3zM6 10h8M10 6v8',
+  tabs: 'M7 3h10v10H7zM4 7H3v10h10v-1',
+  refresh: 'M3 3v5h5M3 8a7.3 7.3 0 1 1 .5 5',
+  closeTab: 'M3 3h14v14H3zM7 7l6 6m0-6-6 6',
+  hover: 'M3 7V3h4m6 0h4v4M3 13v4h4m2-8 9 3-4 2-2 4Z',
+  scroll: 'M10 2v16M6 6l4-4 4 4M6 14l4 4 4-4',
+  dropdown: 'M2 4h16v12H2zM7 9l3 3 3-3',
+  check: 'M3 3h14v14H3zM6 10l3 3 5-6',
+  text: 'M4 6V4h12v2M10 4v12M7 16h6',
+  erase: 'M8 4h10v12H8l-6-6ZM10 8l4 4m0-4-4 4',
+  keys: 'M7 7H5a2 2 0 1 1 2-2v10a2 2 0 1 1-2-2h10a2 2 0 1 1-2 2V5a2 2 0 1 1 2 2H7',
+  eye: 'M1 10Q10-3 19 10 10 23 1 10ZM13 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  hidden: 'M3 3l14 14M8 4q6-1 11 6l-2 3M4 6l-3 4q6 8 13 5',
+  code: 'M6 6l-4 4 4 4m8-8 4 4-4 4M12 3 8 17',
+  link: 'M8 8l4-4a3 3 0 0 1 4 4l-4 4M8 8l-4 4a3 3 0 0 0 4 4l4-4M7 13l6-6',
+  table: 'M2 3h16v14H2zM2 8h16M2 12.5h16M8 8v9',
+}
+</script>
+
 <script setup>
-defineProps({ icon: { type: String, required: true } })
+defineProps({ icon: String, tone: String })
 </script>
 
 <template>
-  <svg :class="icon" viewBox="0 0 20 20" aria-hidden="true">
-    <g v-if="icon === 'browser'">
-      <rect x="2" y="3" width="16" height="14" rx="2" />
-      <path d="M2 7h16M5 5h.5" />
-    </g>
-    <path v-else-if="icon === 'pointer'" d="M5 3l12 7-5 1 3 5-2.5 1.5-3-5L6 16Z" />
-    <g v-else-if="icon === 'clock'">
-      <circle cx="10" cy="10" r="8" />
-      <path d="M10 5v5l3 2" />
-    </g>
+  <svg :class="[tone, { tile: tone }]" viewBox="0 0 20 20" aria-hidden="true">
+    <path :d="paths[icon]" />
   </svg>
 </template>
 
 <style scoped>
 svg {
-  width: 20px;
-  height: 20px;
-  padding: 6px;
-  border-radius: 7px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.browser { color: var(--accent); background: var(--accent-background); }
-.pointer { color: var(--success); background: var(--success-background); }
-.clock { color: var(--warning); background: var(--warning-background); }
+.tile { padding: 7px; border-radius: 7px; }
+.blue { color: var(--accent); background: var(--accent-background); }
+.green { color: var(--success); background: var(--success-background); }
+.amber { color: var(--warning); background: var(--warning-background); }
 </style>

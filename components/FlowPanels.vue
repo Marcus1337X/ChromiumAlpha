@@ -5,21 +5,24 @@ import FlowControls from './FlowControls.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
 
 const selectedNode = ref(null)
+const insertAt = ref(null)
 
-function clearSelection(event) {
-  if (!event.target.closest('button, [popover]')) selectedNode.value = null
+function onBackgroundClick(event) {
+  if (event.target.closest('button, [popover], [role="dialog"]')) return
+  if (insertAt.value !== null) insertAt.value = null
+  else if (!event.target.closest('aside')) selectedNode.value = null
 }
 </script>
 
 <template>
-  <div class="panels" :class="{ expanded: selectedNode }">
-    <section @click="clearSelection">
+  <div class="panels" :class="{ expanded: selectedNode }" @click="onBackgroundClick">
+    <section>
       <h2>
         <FlowIcon />
         流程编排
       </h2>
       <div class="canvas">
-        <FlowNodes :selected="selectedNode" @select="selectedNode = $event" />
+        <FlowNodes v-model:insert-at="insertAt" :selected="selectedNode" @select="selectedNode = $event" />
       </div>
       <FlowControls />
       <svg v-if="selectedNode" class="collapse-hint" viewBox="0 0 20 20" aria-hidden="true">
@@ -58,9 +61,9 @@ section {
 }
 
 .canvas {
+  position: relative;
   flex: 1;
   contain: size;
-  overflow: auto;
   background: var(--canvas-background);
 }
 

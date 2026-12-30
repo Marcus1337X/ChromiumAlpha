@@ -1,21 +1,19 @@
 <script setup>
 import { ref } from 'vue'
 import NodeIcon from './NodeIcon.vue'
+import OperationPicker from './OperationPicker.vue'
 
 const props = defineProps({ selected: Object })
 const emit = defineEmits(['select'])
 const nodes = ref([])
-const icons = ['browser', 'pointer', 'clock']
+const insertAt = defineModel('insertAt', Number)
 const menu = ref(null)
 let targetIndex
 let nextId = 1
 
-function addNode(index) {
-  const id = nextId++
-  nodes.value.splice(index, 0, {
-    name: `节点${String(id).padStart(2, '0')}`,
-    icon: icons[(id - 1) % icons.length],
-  })
+function addNode(operation) {
+  nodes.value.splice(insertAt.value, 0, { id: nextId++, ...operation })
+  insertAt.value++
 }
 
 function showMenu(event, index) {
@@ -29,6 +27,7 @@ function showMenu(event, index) {
 function deleteNode() {
   menu.value.hidePopover()
   const [removed] = nodes.value.splice(targetIndex, 1)
+  if (insertAt.value > targetIndex) insertAt.value--
   if (removed === props.selected) emit('select', null)
 }
 </script>
@@ -43,31 +42,33 @@ function deleteNode() {
         删除
       </button>
     </div>
-    <button v-if="!nodes.length" class="empty" type="button" @click="addNode(0)">
+    <button v-if="!nodes.length" class="empty" type="button" @click="insertAt = 0">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" /></svg>
       添加节点
     </button>
-    <template v-for="(node, index) in nodes" :key="node.name">
+    <template v-for="(node, index) in nodes" :key="node.id">
       <button type="button" class="card" :aria-current="node === selected"
               @click="emit('select', node)" @contextmenu.prevent="showMenu($event, index)">
-        <NodeIcon :icon="node.icon" />
+        <NodeIcon :icon="node.icon" :tone="node.tone" />
         {{ node.name }}
       </button>
       <div class="connector">
         <button type="button" :aria-label="index === nodes.length - 1 ? '添加节点' : '插入节点'"
-                @click="addNode(index + 1)">
+                @click="insertAt = index + 1">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
         </button>
       </div>
     </template>
   </div>
+  <OperationPicker v-if="insertAt !== null" @choose="addNode" />
 </template>
 
 <style scoped>
 .nodes {
-  width: 280px;
-  margin-inline: auto;
-  padding-block: 32px;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 32px 0;
   font-size: 14px;
 }
 
@@ -88,7 +89,8 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .card, .empty {
   box-sizing: border-box;
-  width: 100%;
+  width: 280px;
+  margin-inline: auto;
   height: 56px;
   border-radius: 8px;
 }
