@@ -9,12 +9,22 @@ import TitleBar from './components/TitleBar.vue'
 
 <style>
 :root {
+  color-scheme: light;
+  --app-background: #F3F3F3;
+  --content-background: #FFFFFF;
+  --text-primary: #1A1A1A;
+  --icon-primary: #242424;
+  --divider: #EBEBEB;
+  --control-hover: #EDEDED;
+  --control-pressed: #E5E5E5;
+  --focus: #60CDFF;
+  --danger: #C42B1C;
+  --danger-background: #FDE7E9;
+  --text-inverse: #FFFFFF;
+
   font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
-  color: #191919;
-  background:
-    radial-gradient(ellipse at 0 0, #e2edfc, transparent 65%),
-    radial-gradient(ellipse at 100% 0, #eee9fa, transparent 60%),
-    #f3f5f9;
+  color: var(--text-primary);
+  background: var(--app-background);
 }
 
 body { margin: 0; }
@@ -26,7 +36,7 @@ body { margin: 0; }
 }
 
 main {
-  border-top: 1px solid #0000000e;
-  background: rgb(255 255 255 / 65%);
+  border-top: 1px solid var(--divider);
+  background: var(--content-background);
 }
 </style>

@@ -61,15 +61,15 @@ button {
   border: 0;
   padding: 0;
   background: transparent;
-  color: inherit;
+  color: var(--icon-primary);
   transition: background-color 90ms, color 90ms;
 }
 
-button:hover { background: #00000010; }
-button:active { background: #00000019; }
-.close:hover { background: #c42b1c; color: white; }
-.close:active { background: #a52316; }
-button:focus-visible { outline: 2px solid #0067c0; outline-offset: -3px; }
+button:hover { background: var(--control-hover); }
+button:active { background: var(--control-pressed); }
+.close:hover { background: var(--danger); color: var(--text-inverse); }
+.close:active { background: var(--danger-background); color: var(--danger); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
 
 svg {
   width: 12px;
