@@ -21,8 +21,8 @@ const current = shallowRef(null)
           </svg>
         </button>
       </div>
-      <div v-if="current" class="actions" role="group" :aria-label="current.name">
-        <button v-for="action in current.actions" :key="action.name" type="button"
+      <div class="actions" role="group" :aria-label="current?.name">
+        <button v-for="action in current?.actions" :key="action.name" type="button"
                 @click="$emit('choose', action)">
           <NodeIcon :icon="action.icon" />
           {{ action.name }}
@@ -45,9 +45,8 @@ const current = shallowRef(null)
 .picker {
   pointer-events: auto;
   display: grid;
-  grid-auto-flow: column;
-  grid-template-columns: 174px;
-  grid-auto-columns: 204px;
+  grid-template-columns: 174px 204px;
+  grid-template-rows: 120px;
   padding-block: 10px;
   background: var(--content-background);
   border: 1px solid var(--card-border);
