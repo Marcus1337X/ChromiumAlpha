@@ -23,7 +23,7 @@ const current = shallowRef(categories[0])
       </div>
       <div class="actions" role="group" :aria-label="current.name">
         <button v-for="action in current.actions" :key="action.name" type="button"
-                @click="$emit('choose', { ...action, tone: current.tone })">
+                @click="$emit('choose', action)">
           <NodeIcon :icon="action.icon" />
           {{ action.name }}
         </button>
