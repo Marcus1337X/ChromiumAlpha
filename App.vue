@@ -14,7 +14,7 @@ import FlowWorkspace from './components/FlowWorkspace.vue'
 :root {
   color-scheme: light;
   --app-background: #F3F3F3;
-  --sidebar-background: #F7F7F7;
+  --canvas-background: #F7F7F7;
   --content-background: #FFFFFF;
   --text-primary: #1A1A1A;
   --text-secondary: #5D5D5D;
@@ -26,6 +26,7 @@ import FlowWorkspace from './components/FlowWorkspace.vue'
   --icon-secondary: #616161;
   --icon-disabled: #A0A0A0;
   --divider: #EBEBEB;
+  --control-border: #D1D1D1;
   --control-hover: #EDEDED;
   --control-pressed: #E5E5E5;
   --focus: #60CDFF;

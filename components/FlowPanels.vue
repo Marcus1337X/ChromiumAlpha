@@ -16,9 +16,13 @@
   height: 100%;
 }
 
+section {
+  background: var(--canvas-background);
+}
+
 aside {
   border-left: 1px solid var(--divider);
-  background: var(--sidebar-background);
+  background: var(--content-background);
 }
 
 h2 {

@@ -74,7 +74,7 @@ function close(index) {
 
 .bar {
   padding: 4px 10px 0;
-  border-bottom: 1px solid var(--divider);
+  border-bottom: 1px solid var(--control-border);
   background: var(--app-background);
 }
 
