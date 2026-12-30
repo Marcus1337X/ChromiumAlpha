@@ -13,7 +13,7 @@ let nextId = 1
 
 function addNode(operation) {
   nodes.value.splice(insertAt.value, 0, { id: nextId++, ...operation })
-  insertAt.value++
+  insertAt.value = null
 }
 
 function showMenu(event, index) {
