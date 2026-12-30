@@ -54,6 +54,41 @@ const workspaceKey = ref(0)
 
 body { margin: 0; }
 
+@keyframes appear {
+  from { opacity: 0; }
+}
+
+.surface-enter-active, .surface-leave-active {
+  transition: opacity 120ms ease-out, translate 120ms ease-out;
+}
+
+.surface-enter-from, .surface-leave-to {
+  opacity: 0;
+  translate: 0 4px;
+}
+
+.surface-leave-active, [popover]:not(:popover-open) { pointer-events: none; }
+
+[popover] {
+  transition: opacity 120ms, translate 120ms,
+              display 120ms allow-discrete, overlay 120ms allow-discrete;
+  opacity: 0;
+  translate: 0 4px;
+}
+
+[popover]:popover-open {
+  opacity: 1;
+  translate: none;
+}
+
+@starting-style {
+  [popover]:popover-open { opacity: 0; translate: 0 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app * { animation: none !important; transition: none !important; }
+}
+
 #app {
   display: grid;
   grid-template-rows: auto 1fr;

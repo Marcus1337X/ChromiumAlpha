@@ -29,36 +29,48 @@ function onBackgroundClick(event) {
         <path d="m4 5 5 5-5 5m7-10 5 5-5 5" />
       </svg>
     </section>
-    <aside v-if="selectedNode">
-      <h2>
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M2 6h8m5 0h3M2 14h3m5 0h8" />
-          <circle cx="12.5" cy="6" r="2.5" />
-          <circle cx="7.5" cy="14" r="2.5" />
-        </svg>
-        参数设置
-        <span class="current-node" aria-live="polite">{{ selectedNode.name }}</span>
-      </h2>
-      <label v-if="selectedNode.type === 'condition'" class="condition-field">
-        判断条件
-        <select v-model="selectedNode.condition">
-          <option disabled value="">请选择条件</option>
-          <option v-for="condition in conditions" :key="condition">{{ condition }}</option>
-        </select>
-      </label>
-    </aside>
+    <Transition name="settings" @before-leave="el => el.inert = true">
+      <aside v-if="selectedNode">
+        <h2>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M2 6h8m5 0h3M2 14h3m5 0h8" />
+            <circle cx="12.5" cy="6" r="2.5" />
+            <circle cx="7.5" cy="14" r="2.5" />
+          </svg>
+          参数设置
+          <span :key="selectedNode.id" class="current-node" aria-live="polite">{{ selectedNode.name }}</span>
+        </h2>
+        <label v-if="selectedNode.type === 'condition'" class="condition-field">
+          判断条件
+          <select v-model="selectedNode.condition">
+            <option disabled value="">请选择条件</option>
+            <option v-for="condition in conditions" :key="condition">{{ condition }}</option>
+          </select>
+        </label>
+      </aside>
+    </Transition>
   </div>
 </template>
 
 <style scoped>
 .panels {
+  --slide: 220ms cubic-bezier(.2, 0, 0, 1);
   display: grid;
-  grid-template-columns: 1fr;
+  /* Keep settings at full width while the canvas moves its left edge. */
+  grid-template-columns: 100% 40%;
+  overflow: clip;
+  transition: grid-template-columns var(--slide);
   height: 100%;
   background: var(--panel-background);
 }
 
-.panels.expanded { grid-template-columns: 3fr 2fr; }
+.panels.expanded { grid-template-columns: 60% 40%; }
+
+.settings-leave-active {
+  transition: box-shadow var(--slide);
+}
+
+aside.settings-leave-to { box-shadow: none; }
 
 section {
   position: relative;
@@ -137,6 +149,7 @@ select {
 select:focus-visible { outline: 2px solid var(--focus); }
 
 .current-node {
+  animation: appear 140ms ease-out;
   padding: 0 8px;
   border: 1px solid var(--accent);
   border-radius: 5px;

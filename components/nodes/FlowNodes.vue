@@ -60,7 +60,9 @@ function deleteNode() {
     <FlowSequence v-else :nodes="nodes" :selected="selected" @select="emit('select', $event)"
                   @insert="insertAt = $event" @menu="showMenu" />
   </div>
-  <OperationPicker v-if="insertAt" @choose="addNode" />
+  <Transition name="surface" @before-leave="el => { el.inert = true; el.ariaHidden = 'true' }">
+    <OperationPicker v-if="insertAt" @choose="addNode" />
+  </Transition>
 </template>
 
 <style scoped>

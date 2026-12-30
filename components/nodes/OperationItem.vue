@@ -42,14 +42,16 @@ onBeforeUnmount(() => clearTimeout(timer))
       <NodeIcon :icon="action.icon" />
       {{ action.name }}
     </button>
-    <div v-if="visible" :id="id" role="tooltip">
-      <strong>
-        <NodeIcon :icon="action.icon" :tone="action.tone" />
-        {{ action.name }}
-      </strong>
-      <p>{{ description }}</p>
-      <span>示例：{{ example }}</span>
-    </div>
+    <Transition name="surface">
+      <div v-if="visible" :id="id" role="tooltip">
+        <strong>
+          <NodeIcon :icon="action.icon" :tone="action.tone" />
+          {{ action.name }}
+        </strong>
+        <p>{{ description }}</p>
+        <span>示例：{{ example }}</span>
+      </div>
+    </Transition>
   </div>
 </template>
 

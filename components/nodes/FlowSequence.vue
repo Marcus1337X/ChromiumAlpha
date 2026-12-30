@@ -81,12 +81,14 @@ button {
   color: var(--icon-secondary);
   font: inherit;
   cursor: pointer;
+  transition: border-color 120ms, color 120ms;
 }
 
 button:hover { color: var(--accent); border-color: var(--accent); }
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .card {
+  animation: appear 150ms ease-out;
   width: 280px;
   height: 56px;
   margin-inline: auto;
