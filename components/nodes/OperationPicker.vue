@@ -4,7 +4,7 @@ import NodeIcon from './NodeIcon.vue'
 import { categories } from './operations.js'
 
 defineEmits(['choose'])
-const current = shallowRef(categories[0])
+const current = shallowRef(null)
 </script>
 
 <template>
@@ -12,7 +12,7 @@ const current = shallowRef(categories[0])
     <div class="picker" role="dialog" aria-label="选择操作">
       <div class="categories" role="group" aria-label="操作分类">
         <button v-for="category in categories" :key="category.name" type="button"
-                :aria-pressed="current === category"
+                :aria-expanded="current === category"
                 @mouseenter="current = category" @focus="current = category" @click="current = category">
           <NodeIcon :icon="category.icon" />
           {{ category.name }}
@@ -21,7 +21,7 @@ const current = shallowRef(categories[0])
           </svg>
         </button>
       </div>
-      <div class="actions" role="group" :aria-label="current.name">
+      <div v-if="current" class="actions" role="group" :aria-label="current.name">
         <button v-for="action in current.actions" :key="action.name" type="button"
                 @click="$emit('choose', action)">
           <NodeIcon :icon="action.icon" />
@@ -45,7 +45,9 @@ const current = shallowRef(categories[0])
 .picker {
   pointer-events: auto;
   display: grid;
-  grid-template-columns: 174px 204px;
+  grid-auto-flow: column;
+  grid-template-columns: 174px;
+  grid-auto-columns: 204px;
   padding-block: 10px;
   background: var(--content-background);
   border: 1px solid var(--card-border);
@@ -60,7 +62,7 @@ const current = shallowRef(categories[0])
   padding-inline: 10px;
 }
 
-.categories { border-right: 1px solid var(--divider); }
+.actions { border-left: 1px solid var(--divider); }
 
 button {
   display: flex;
@@ -77,7 +79,7 @@ button {
   cursor: pointer;
 }
 
-button[aria-pressed="true"] {
+button[aria-expanded="true"] {
   color: var(--accent);
   background: var(--accent-background);
   font-weight: 600;
