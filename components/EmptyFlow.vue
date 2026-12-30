@@ -1,7 +1,7 @@
 <template>
   <div class="empty-flow">
     <button type="button" aria-describedby="flow-hint">
-      <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true">
         <path d="M16 5v22M5 16h22" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
       </svg>
       创建流程
@@ -22,18 +22,18 @@ button {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 4px;
-  width: 144px;
-  height: 76px;
+  gap: 1px;
+  width: 88px;
+  height: 48px;
   border: none;
   border-radius: 999px;
   background: var(--accent);
   color: var(--text-inverse);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 22px;
-  box-shadow: 0 2px 4px var(--shadow-medium), 0 6px 16px var(--shadow-medium);
+  line-height: 16px;
+  box-shadow: 0 2px 6px var(--shadow-medium);
   cursor: pointer;
   transition: background-color 120ms, box-shadow 120ms;
 }
