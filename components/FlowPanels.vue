@@ -54,7 +54,7 @@ function onBackgroundClick(event) {
 
 <style scoped>
 .panels {
-  --slide: 220ms cubic-bezier(.2, 0, 0, 1);
+  --slide: 340ms cubic-bezier(.33, 0, .25, 1);
   display: grid;
   /* Keep settings at full width while the canvas moves its left edge. */
   grid-template-columns: 100% 40%;
@@ -66,11 +66,11 @@ function onBackgroundClick(event) {
 
 .panels.expanded { grid-template-columns: 60% 40%; }
 
-.settings-leave-active {
+.settings-enter-active, .settings-leave-active {
   transition: box-shadow var(--slide);
 }
 
-aside.settings-leave-to { box-shadow: none; }
+aside.settings-enter-from, aside.settings-leave-to { box-shadow: none; }
 
 section {
   position: relative;
