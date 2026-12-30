@@ -1,6 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 
+defineEmits(['reset'])
+const preview = import.meta.env.DEV
 const maximized = ref(false)
 const toggleLabel = computed(() => maximized.value ? '还原' : '最大化')
 
@@ -21,6 +23,11 @@ if (import.meta.hot) {
       ChromiumAlpha
     </strong>
     <div role="group" aria-label="窗口控制" @mousedown.stop @dblclick.stop>
+      <button v-if="preview" aria-label="重置状态" title="重置状态：清空所有流程并返回首页" @click="$emit('reset')">
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M1.5 1v3.5H5M1.5 4.5a4.6 4.6 0 1 1 .2 3.5" />
+        </svg>
+      </button>
       <button aria-label="最小化" title="最小化" @click="send('minimize')">
         <svg viewBox="0 0 12 12"><path d="M1 6.5h10" /></svg>
       </button>

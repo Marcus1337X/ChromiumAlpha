@@ -1,12 +1,22 @@
 <script setup>
+import { ref } from 'vue'
 import NodeIcon from './NodeIcon.vue'
 
-defineProps({ nodes: { type: Array, required: true } })
+const nodes = ref([])
+const icons = ['browser', 'pointer', 'clock']
+
+function addNode(index) {
+  const count = nodes.value.length
+  nodes.value.splice(index, 0, {
+    name: `节点${String(count + 1).padStart(2, '0')}`,
+    icon: icons[count % icons.length],
+  })
+}
 </script>
 
 <template>
   <div class="nodes">
-    <button v-if="!nodes.length" class="empty" type="button" disabled>
+    <button v-if="!nodes.length" class="empty" type="button" @click="addNode(0)">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" /></svg>
       添加节点
     </button>
@@ -21,7 +31,8 @@ defineProps({ nodes: { type: Array, required: true } })
         </button>
       </div>
       <div class="connector">
-        <button type="button" disabled :aria-label="index === nodes.length - 1 ? '添加节点' : '插入节点'">
+        <button type="button" :aria-label="index === nodes.length - 1 ? '添加节点' : '插入节点'"
+                @click="addNode(index + 1)">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
         </button>
       </div>
@@ -47,6 +58,10 @@ button {
   color: var(--icon-secondary);
   font: inherit;
 }
+
+button:enabled { cursor: pointer; }
+button:enabled:hover { color: var(--accent); border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .card, .empty {
   box-sizing: border-box;

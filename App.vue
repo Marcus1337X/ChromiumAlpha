@@ -1,12 +1,15 @@
 <script setup>
+import { ref } from 'vue'
 import TitleBar from './components/TitleBar.vue'
 import FlowWorkspace from './components/FlowWorkspace.vue'
+
+const workspaceKey = ref(0)
 </script>
 
 <template>
-  <TitleBar />
+  <TitleBar @reset="workspaceKey++" />
   <main>
-    <FlowWorkspace />
+    <FlowWorkspace :key="workspaceKey" />
   </main>
 </template>
 
