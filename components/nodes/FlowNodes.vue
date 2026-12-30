@@ -15,6 +15,7 @@ function addNode(operation) {
   const { list, index } = insertAt.value
   const node = { id: nextId++, ...operation }
   if (node.type === 'condition') {
+    node.condition = ''
     node.branches = ['成立', '否则'].map(label => ({ label, nodes: [] }))
   }
   list.splice(index, 0, node)
@@ -59,7 +60,7 @@ function deleteNode() {
     <FlowSequence v-else :nodes="nodes" :selected="selected" @select="emit('select', $event)"
                   @insert="insertAt = $event" @menu="showMenu" />
   </div>
-  <OperationPicker v-if="insertAt" :key="insertAt.branch" :branch="insertAt.branch" @choose="addNode" />
+  <OperationPicker v-if="insertAt" @choose="addNode" />
 </template>
 
 <style scoped>

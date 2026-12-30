@@ -9,7 +9,7 @@ const props = defineProps({
 const emit = defineEmits(['select', 'insert', 'menu'])
 
 function addAfter(index) {
-  emit('insert', { list: props.nodes, index, branch: props.branch })
+  emit('insert', { list: props.nodes, index })
 }
 </script>
 
@@ -21,6 +21,7 @@ function addAfter(index) {
               @contextmenu.prevent="emit('menu', { event: $event, list: nodes, index })">
         <NodeIcon :icon="node.icon" :tone="node.tone" />
         {{ node.name }}
+        <span v-if="node.condition" class="condition">{{ node.condition }}</span>
       </button>
       <div v-if="node.branches" class="fork">
         <div v-for="lane in node.branches" :key="lane.label" class="lane">
@@ -80,6 +81,12 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
 
 .card[aria-current="true"] { border-color: var(--accent); }
+
+.condition {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
 
 .connector {
   display: grid;

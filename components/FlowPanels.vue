@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import FlowIcon from './FlowIcon.vue'
 import FlowControls from './FlowControls.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
+import { conditions } from './nodes/operations.js'
 
 const selectedNode = ref(null)
 const insertAt = ref(null)
@@ -39,6 +40,13 @@ function onBackgroundClick(event) {
         参数设置
         <span class="current-node" aria-live="polite">{{ selectedNode.name }}</span>
       </h2>
+      <label v-if="selectedNode.type === 'condition'" class="condition-field">
+        判断条件
+        <select v-model="selectedNode.condition">
+          <option disabled value="">请选择条件</option>
+          <option v-for="condition in conditions" :key="condition">{{ condition }}</option>
+        </select>
+      </label>
     </aside>
   </div>
 </template>
@@ -109,6 +117,24 @@ h2 {
   font-weight: 600;
   line-height: 20px;
 }
+
+.condition-field {
+  display: grid;
+  gap: 8px;
+  margin: 16px;
+  font-size: 14px;
+}
+
+select {
+  padding: 7px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--content-background);
+  color: inherit;
+  font: inherit;
+}
+
+select:focus-visible { outline: 2px solid var(--focus); }
 
 .current-node {
   padding: 0 8px;
