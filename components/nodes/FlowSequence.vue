@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import NodeIcon from './NodeIcon.vue'
 
 const props = defineProps({
@@ -9,6 +10,16 @@ const props = defineProps({
 })
 const emit = defineEmits(['select', 'insert', 'menu'])
 
+function endsFlow(node) {
+  return node.type === 'end' || node.branches?.every(lane => lane.nodes.some(endsFlow))
+}
+
+// Keep unreachable nodes in the model so removing an end restores the path.
+const endIndex = computed(() => props.nodes.findIndex(endsFlow))
+const visibleNodes = computed(() => endIndex.value < 0
+  ? props.nodes
+  : props.nodes.slice(0, endIndex.value + 1))
+
 function addAfter(index) {
   emit('insert', { list: props.nodes, index })
 }
@@ -16,7 +27,7 @@ function addAfter(index) {
 
 <template>
   <div class="sequence" :class="{ branch }">
-    <template v-for="(node, index) in nodes" :key="node.id">
+    <template v-for="(node, index) in visibleNodes" :key="node.id">
       <button type="button" class="card" :aria-current="node === selected"
               @click="emit('select', node)"
               @contextmenu.prevent="emit('menu', { event: $event, list: nodes, index })">
@@ -24,7 +35,10 @@ function addAfter(index) {
         {{ node.name }}
         <span v-if="node.condition" class="condition">{{ node.condition }}</span>
       </button>
-      <div v-if="node.branches" class="fork">
+      <div v-if="node.branches" class="fork" :class="{
+        'left-ended': node.branches[0].nodes.some(endsFlow),
+        'right-ended': node.branches[1].nodes.some(endsFlow),
+      }">
         <div v-for="lane in node.branches" :key="lane.label" class="lane">
           <span>{{ lane.label }}</span>
           <FlowSequence :nodes="lane.nodes" :branch="lane.label" :selected="selected"
@@ -33,7 +47,7 @@ function addAfter(index) {
                         @menu="emit('menu', $event)" />
         </div>
       </div>
-      <div class="connector">
+      <div v-if="index !== endIndex" class="connector">
         <button type="button" :aria-label="(branch || '') + (index === nodes.length - 1 ? '添加节点' : '插入节点')"
                 @click="addAfter(index + 1)">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
@@ -153,6 +167,25 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   border-top: none;
   border-radius: 0 0 12px 12px;
 }
+
+.fork.left-ended::after, .fork.right-ended::after {
+  width: calc(25% + var(--gap) / 4);
+}
+
+.fork.left-ended::after {
+  left: 50%;
+  border-left: none;
+  border-bottom-left-radius: 0;
+}
+
+.fork.right-ended::after {
+  right: 50%;
+  border-right: none;
+  border-bottom-right-radius: 0;
+}
+
+.fork.left-ended.right-ended { padding-bottom: 0; }
+.fork.left-ended.right-ended::after { display: none; }
 
 .lane {
   display: flex;

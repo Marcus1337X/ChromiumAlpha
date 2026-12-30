@@ -21,6 +21,7 @@ export const categories = [
     name: '流程控制', icon: 'branch',
     actions: [
       { name: '条件判断', icon: 'branch', tone: 'amber', type: 'condition' },
+      { name: '结束流程', icon: 'stop', tone: 'red', type: 'end' },
     ],
   },
 ]

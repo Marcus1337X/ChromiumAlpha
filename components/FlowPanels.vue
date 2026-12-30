@@ -23,7 +23,8 @@ function onBackgroundClick(event) {
         流程编排
       </h2>
       <div class="canvas">
-        <FlowNodes v-model:insert-at="insertAt" :selected="selectedNode" @select="selectedNode = $event" />
+        <FlowNodes v-model:insert-at="insertAt" :selected="selectedNode"
+                   @select="selectedNode = $event?.type === 'end' ? null : $event" />
       </div>
       <FlowControls />
       <svg v-if="selectedNode" class="collapse-hint" viewBox="0 0 20 20" aria-hidden="true">
