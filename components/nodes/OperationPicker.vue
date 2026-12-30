@@ -54,8 +54,8 @@ const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
   box-sizing: border-box;
   width: 320px;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: 120px;
-  padding-block: 10px;
+  grid-template-rows: 128px;
+  overflow: hidden;
   background: var(--content-background);
   border: 1px solid var(--card-border);
   border-radius: 12px;
@@ -65,10 +65,11 @@ const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
 .categories, .action-list {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding-inline: 10px;
+  gap: 2px;
+  padding: 8px;
 }
 
+.categories { background: var(--panel-background); }
 .actions { display: grid; border-left: 1px solid var(--divider); }
 .action-list { grid-area: 1 / 1; }
 .fade-enter-active, .fade-leave-active { transition: opacity 120ms; }
@@ -78,8 +79,8 @@ const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
 button {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 38px;
+  gap: 8px;
+  height: 36px;
   padding: 0 10px;
   border: none;
   border-radius: 6px;
@@ -87,13 +88,13 @@ button {
   color: var(--text-primary);
   font: inherit;
   font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
 }
 
 button[aria-expanded="true"] {
   color: var(--accent);
   background: var(--accent-background);
-  font-weight: 600;
 }
 
 .arrow {
@@ -106,6 +107,31 @@ button[aria-expanded="true"] {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+.actions button {
+  position: relative;
+  padding-left: 30px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.actions button svg {
+  width: 16px;
+  height: 16px;
+  color: var(--icon-secondary);
+}
+
+.actions button::before, .actions button::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  background: var(--control-border);
+}
+
+.actions button::before { width: 1px; inset-block: -1px; }
+.actions button:first-child::before { top: 50%; }
+.actions button:last-child::before { bottom: 50%; }
+.actions button::after { width: 10px; height: 1px; top: 50%; }
 
 .actions button:hover { background: var(--control-hover); }
 .actions button:active { background: var(--control-pressed); }
