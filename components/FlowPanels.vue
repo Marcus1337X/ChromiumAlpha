@@ -128,12 +128,13 @@ h2 {
 .current-node:empty { display: none; }
 
 .current-node {
-  padding: 0 6px;
-  border: 1px solid var(--control-border);
+  padding: 0 8px;
+  border: 1px solid var(--accent);
   border-radius: 5px;
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 400;
+  background: var(--accent-background);
+  color: var(--accent-pressed);
+  font-size: 13px;
+  font-weight: 600;
   line-height: 18px;
 }
 
