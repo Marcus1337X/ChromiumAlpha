@@ -112,7 +112,6 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .card[aria-current="true"] {
   border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .menu {

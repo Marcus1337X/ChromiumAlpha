@@ -3,7 +3,6 @@ import { computed, ref, useId } from 'vue'
 import FlowIcon from './FlowIcon.vue'
 import FlowControls from './FlowControls.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
-import NodeIcon from './nodes/NodeIcon.vue'
 
 const settingsId = useId()
 const expanded = ref(false)
@@ -48,14 +47,8 @@ function selectNode(node) {
           <circle cx="7.5" cy="14" r="2.5" />
         </svg>
         参数设置
+        <span class="current-node" aria-live="polite">{{ selectedNode?.name }}</span>
       </h2>
-      <div class="current-node" aria-live="polite">
-        <template v-if="selectedNode">
-          <NodeIcon :icon="selectedNode.icon" />
-          <div>当前节点<strong>{{ selectedNode.name }}</strong></div>
-        </template>
-        <span v-else>请选择要设置的节点</span>
-      </div>
     </aside>
   </div>
 </template>
@@ -120,6 +113,7 @@ aside {
 }
 
 h2 {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -133,18 +127,11 @@ h2 {
 }
 
 .current-node {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.current-node strong {
-  display: block;
-  font-size: 15px;
-  color: var(--text-primary);
+  position: absolute;
+  right: 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 h2 svg, button svg {
