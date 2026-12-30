@@ -9,7 +9,7 @@ const props = defineProps({
 const emit = defineEmits(['select', 'insert', 'menu'])
 
 function addAfter(index) {
-  emit('insert', { list: props.nodes, index })
+  emit('insert', { list: props.nodes, index, branch: props.branch })
 }
 </script>
 

@@ -1,3 +1,9 @@
+export const conditions = [
+  { name: '元素存在', icon: 'eye', tone: 'green' },
+  { name: '文本匹配', icon: 'text', tone: 'blue' },
+  { name: '网址匹配', icon: 'globe', tone: 'amber' },
+]
+
 export const categories = [
   {
     name: '网页操作', icon: 'browser',

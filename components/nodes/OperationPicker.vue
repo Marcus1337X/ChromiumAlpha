@@ -1,15 +1,23 @@
 <script setup>
 import NodeIcon from './NodeIcon.vue'
-import { categories } from './operations.js'
+import { categories, conditions } from './operations.js'
 import { useCategoryHover } from './useCategoryHover.js'
 
+defineProps({ branch: String })
 defineEmits(['choose'])
 const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
 </script>
 
 <template>
   <div class="overlay">
-    <div class="picker" role="dialog" aria-label="选择操作">
+    <div v-if="branch" class="picker conditions action-list" role="dialog" aria-label="选择预设条件">
+      <button v-for="condition in conditions" :key="condition.name" type="button"
+              @click="$emit('choose', condition)">
+        <NodeIcon :icon="condition.icon" />
+        {{ condition.name }}
+      </button>
+    </div>
+    <div v-else class="picker" role="dialog" aria-label="选择操作">
       <div class="categories" role="group" aria-label="操作分类">
         <button v-for="category in categories" :key="category.name" type="button"
                 :aria-expanded="current === category"
@@ -70,6 +78,7 @@ const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
 }
 
 .categories { background: var(--panel-background); }
+.conditions { width: 168px; }
 .actions { display: grid; border-left: 1px solid var(--divider); }
 .action-list { grid-area: 1 / 1; }
 .fade-enter-active, .fade-leave-active { transition: opacity 120ms; }
@@ -108,19 +117,19 @@ button[aria-expanded="true"] {
   stroke-linejoin: round;
 }
 
-.actions button {
+.action-list button {
   padding-left: 16px;
   font-size: 13px;
   font-weight: 400;
 }
 
-.actions button svg {
+.action-list button svg {
   width: 16px;
   height: 16px;
   color: var(--icon-secondary);
 }
 
-.actions button:hover { background: var(--control-hover); }
-.actions button:active { background: var(--control-pressed); }
+.action-list button:hover { background: var(--control-hover); }
+.action-list button:active { background: var(--control-pressed); }
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 </style>
