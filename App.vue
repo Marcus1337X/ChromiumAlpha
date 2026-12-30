@@ -18,7 +18,9 @@ import FlowWorkspace from './components/FlowWorkspace.vue'
   --content-background: #FFFFFF;
   --text-primary: #1A1A1A;
   --text-secondary: #5D5D5D;
+  --text-muted: #757575;
   --accent: #0078D4;
+  --accent-background: #E5F1FB;
   --accent-hover: #106EBE;
   --accent-pressed: #005A9E;
   --shadow-light: #0000000D;
@@ -33,7 +35,9 @@ import FlowWorkspace from './components/FlowWorkspace.vue'
   --control-pressed: #E5E5E5;
   --focus: #60CDFF;
   --success: #0F7B0F;
+  --success-background: #DFF6DD;
   --warning: #9D5D00;
+  --warning-background: #FFF4CE;
   --disabled-background: #F0F0F0;
   --danger: #C42B1C;
   --danger-background: #FDE7E9;

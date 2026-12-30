@@ -2,10 +2,16 @@
 import { computed, ref, useId } from 'vue'
 import FlowIcon from './FlowIcon.vue'
 import FlowControls from './FlowControls.vue'
+import FlowNodes from './nodes/FlowNodes.vue'
 
 const settingsId = useId()
 const expanded = ref(false)
 const toggleLabel = computed(() => expanded.value ? '收起参数设置' : '展开参数设置')
+const previewNodes = [
+  { name: '节点01', icon: 'browser' },
+  { name: '节点02', icon: 'pointer' },
+  { name: '节点03', icon: 'clock' },
+]
 </script>
 
 <template>
@@ -15,7 +21,9 @@ const toggleLabel = computed(() => expanded.value ? '收起参数设置' : '展�
         <FlowIcon />
         流程编排
       </h2>
-      <div class="canvas"></div>
+      <div class="canvas">
+        <FlowNodes :nodes="previewNodes" />
+      </div>
       <FlowControls />
       <button
         type="button"
