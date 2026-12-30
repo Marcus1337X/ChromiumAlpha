@@ -45,13 +45,13 @@ const toggleLabel = computed(() => expanded.value ? '收起参数设置' : '展�
   display: grid;
   grid-template-columns: 1fr;
   height: 100%;
+  background: var(--canvas-background);
 }
 
 .panels.expanded { grid-template-columns: 3fr 2fr; }
 
 section {
   position: relative;
-  background: var(--canvas-background);
 }
 
 button {
@@ -74,11 +74,18 @@ button {
 button:hover { background: var(--control-hover); }
 button:active { background: var(--control-pressed); }
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.expanded button {
+  border-color: var(--card-border);
+  box-shadow: -3px 2px 8px var(--shadow-medium);
+}
 .expanded button svg { rotate: 180deg; }
 
 aside {
-  border-left: 1px solid var(--divider);
+  margin: 14px 14px 14px 0;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
   background: var(--content-background);
+  box-shadow: 0 2px 4px var(--shadow-light), 0 6px 18px var(--shadow-medium);
 }
 
 h2 {

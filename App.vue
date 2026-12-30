@@ -21,11 +21,13 @@ import FlowWorkspace from './components/FlowWorkspace.vue'
   --accent: #0078D4;
   --accent-hover: #106EBE;
   --accent-pressed: #005A9E;
+  --shadow-light: #0000000D;
   --shadow-medium: #0000001A;
   --icon-primary: #242424;
   --icon-secondary: #616161;
   --icon-disabled: #A0A0A0;
   --divider: #EBEBEB;
+  --card-border: #E5E5E5;
   --control-border: #D1D1D1;
   --control-hover: #EDEDED;
   --control-pressed: #E5E5E5;
