@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, useId } from 'vue'
 import FlowIcon from './FlowIcon.vue'
+import FlowControls from './FlowControls.vue'
 
 const settingsId = useId()
 const expanded = ref(false)
@@ -14,6 +15,8 @@ const toggleLabel = computed(() => expanded.value ? '收起参数设置' : '展�
         <FlowIcon />
         流程编排
       </h2>
+      <div class="canvas"></div>
+      <FlowControls />
       <button
         type="button"
         :aria-controls="settingsId"
@@ -52,6 +55,15 @@ const toggleLabel = computed(() => expanded.value ? '收起参数设置' : '展�
 
 section {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.canvas {
+  flex: 1;
+  contain: size;
+  overflow: auto;
 }
 
 button {

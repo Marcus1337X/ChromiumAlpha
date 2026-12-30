@@ -32,6 +32,9 @@ import FlowWorkspace from './components/FlowWorkspace.vue'
   --control-hover: #EDEDED;
   --control-pressed: #E5E5E5;
   --focus: #60CDFF;
+  --success: #0F7B0F;
+  --warning: #9D5D00;
+  --disabled-background: #F0F0F0;
   --danger: #C42B1C;
   --danger-background: #FDE7E9;
   --text-inverse: #FFFFFF;
