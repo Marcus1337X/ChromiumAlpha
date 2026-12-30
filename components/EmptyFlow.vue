@@ -23,10 +23,10 @@ button {
   place-content: center;
   justify-items: center;
   gap: 8px;
-  width: 128px;
-  height: 112px;
+  width: 184px;
+  height: 96px;
   border: none;
-  border-radius: 16px;
+  border-radius: 999px;
   background: var(--accent);
   color: var(--text-inverse);
   font-family: inherit;
