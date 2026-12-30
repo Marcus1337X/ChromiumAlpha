@@ -14,9 +14,8 @@ function select(id) {
 
 function create() {
   if (full.value) return
-  let id = 1
-  while (flows.value.some(flow => flow.id === id)) id++
-  flows.value.push({ id, name: `流程 ${String(id).padStart(2, '0')}` })
+  const id = crypto.randomUUID()
+  flows.value.push({ id, name: '流程' })
   select(id)
 }
 
