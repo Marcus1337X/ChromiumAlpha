@@ -1,7 +1,6 @@
 <script setup>
 import { ref } from 'vue'
 import FlowIcon from './FlowIcon.vue'
-import FlowControls from './FlowControls.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
 import { conditions } from './nodes/operations.js'
 
@@ -26,7 +25,6 @@ function onBackgroundClick(event) {
         <FlowNodes v-model:insert-at="insertAt" :selected="selectedNode"
                    @select="selectedNode = $event?.type === 'end' ? null : $event" />
       </div>
-      <FlowControls />
       <svg v-if="selectedNode" class="collapse-hint" viewBox="0 0 20 20" aria-hidden="true">
         <path d="m4 5 5 5-5 5m7-10 5 5-5 5" />
       </svg>

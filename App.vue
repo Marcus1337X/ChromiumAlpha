@@ -62,7 +62,7 @@ body { margin: 0; }
 
 main {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   border-top: 1px solid var(--divider);

@@ -8,6 +8,7 @@ const label = computed(() => running.value ? '暂停' : state.value === 'paused'
 
 <template>
   <div class="controls" role="group" aria-label="流程控制">
+    <slot />
     <button
       type="button"
       :class="{ pause: running }"
