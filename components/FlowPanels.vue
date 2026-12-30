@@ -111,6 +111,7 @@ h2 {
   gap: 6px;
   margin: 0;
   padding: 12px 16px;
+  background: #8993A5;
   border-bottom: 1px solid var(--control-border);
   font-size: 14px;
   font-weight: 600;
