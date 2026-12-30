@@ -22,10 +22,10 @@
 }
 
 button {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border: none;
   border-radius: 999px;
   background: var(--accent);
