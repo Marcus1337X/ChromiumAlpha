@@ -1,12 +1,12 @@
 <script setup>
 import TitleBar from './components/TitleBar.vue'
-import EmptyFlow from './components/EmptyFlow.vue'
+import FlowWorkspace from './components/FlowWorkspace.vue'
 </script>
 
 <template>
   <TitleBar />
   <main>
-    <EmptyFlow />
+    <FlowWorkspace />
   </main>
 </template>
 
@@ -22,6 +22,8 @@ import EmptyFlow from './components/EmptyFlow.vue'
   --accent-pressed: #005A9E;
   --shadow-medium: #0000001A;
   --icon-primary: #242424;
+  --icon-secondary: #616161;
+  --icon-disabled: #A0A0A0;
   --divider: #EBEBEB;
   --control-hover: #EDEDED;
   --control-pressed: #E5E5E5;
@@ -44,6 +46,7 @@ body { margin: 0; }
 }
 
 main {
+  min-width: 0;
   border-top: 1px solid var(--divider);
   background: var(--content-background);
 }

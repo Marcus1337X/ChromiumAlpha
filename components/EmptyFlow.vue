@@ -1,6 +1,10 @@
+<script setup>
+defineEmits(['create'])
+</script>
+
 <template>
   <div class="empty-flow">
-    <button type="button" aria-describedby="flow-hint">
+    <button type="button" aria-describedby="flow-hint" @click="$emit('create')">
       <svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true">
         <path d="M16 5v22M5 16h22" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
       </svg>
