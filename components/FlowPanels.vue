@@ -12,7 +12,7 @@
 <style scoped>
 .panels {
   display: grid;
-  grid-template-columns: 7fr 3fr;
+  grid-template-columns: 3fr 2fr;
   height: 100%;
 }
 
@@ -27,6 +27,7 @@ h2 {
   border-bottom: 1px solid var(--divider);
   font-size: 14px;
   font-weight: 600;
+  text-align: center;
   line-height: 20px;
 }
 </style>
