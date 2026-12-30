@@ -20,7 +20,7 @@ function addNode(operation) {
   }
   list.splice(index, 0, node)
   insertAt.value = null
-  emit('select', list[index])
+  emit('select', null)
 }
 
 function showMenu({ event, list, index }) {
