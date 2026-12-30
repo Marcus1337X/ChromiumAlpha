@@ -56,7 +56,7 @@ const previewNodes = [
   display: grid;
   grid-template-columns: 1fr;
   height: 100%;
-  background: var(--canvas-background);
+  background: var(--panel-background);
 }
 
 .panels.expanded { grid-template-columns: 3fr 2fr; }
@@ -72,6 +72,7 @@ section {
   flex: 1;
   contain: size;
   overflow: auto;
+  background: var(--canvas-background);
 }
 
 button {

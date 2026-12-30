@@ -14,7 +14,8 @@ import FlowWorkspace from './components/FlowWorkspace.vue'
 :root {
   color-scheme: light;
   --app-background: #F3F3F3;
-  --canvas-background: #F7F7F7;
+  --panel-background: #F7F7F7;
+  --canvas-background: #E8ECF8;
   --content-background: #FFFFFF;
   --text-primary: #1A1A1A;
   --text-secondary: #5D5D5D;
