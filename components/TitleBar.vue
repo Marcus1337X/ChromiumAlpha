@@ -56,7 +56,7 @@ header {
   justify-content: space-between;
   height: 32px;
   padding-left: 14px;
-  background: #1B222D;
+  background: #3E4C63;
   color: var(--text-inverse);
   font-size: 13px;
   user-select: none;
