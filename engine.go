@@ -53,6 +53,8 @@ func (a *App) execute(t *task) error {
 			}
 		case steps.Loaded:
 			err = steps.WaitLoaded(t.ctx, a.manager.Active())
+		case steps.TypeText, steps.ClearText, steps.SingleKey, steps.KeyCombo:
+			err = steps.Keyboard(t.ctx, a.manager.Active(), node)
 		case steps.Appear, steps.Gone:
 			var note string
 			note, err = element.Wait(t.ctx, a.manager.Active(), node.Element, steps.Intents[node.Name])

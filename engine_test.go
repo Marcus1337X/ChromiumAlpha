@@ -156,6 +156,42 @@ func TestBrowserFlow(t *testing.T) {
 	start(string(saved[0].Nodes))
 	await("completed")
 	check(page, `location.pathname === "/second" && !window.reloadMarker`)
+	check(page, `(()=>{
+	  const field=document.createElement("input")
+	  field.id="entry";document.body.append(field);field.focus()
+	  window.events=[]
+	  for(const type of ["keydown","keyup"])field.addEventListener(type,e=>events.push([e.type,e.code,e.ctrlKey,e.shiftKey,e.location]))
+	  return true
+	})()`)
+	start(`[{"name":"输入文本","text":"测试 abc"},{"name":"单个按键","keys":["KeyD"]},{"name":"组合按键","keys":["ShiftRight","KeyA"]}]`)
+	await("completed")
+	check(page, `entry.value==="测试 abcdA" && events[2][4]===2 && events[3][3] && events[4][1]==="KeyA" && events[5][1]==="ShiftRight"`)
+	start(`[{"name":"组合按键","keys":["ControlLeft","KeyA"]},{"name":"输入文本","text":"替换"}]`)
+	await("completed")
+	check(page, `entry.value==="替换" && events[7][2] && !events[9][2]`)
+	start(`[{"name":"清空文本"},{"name":"单个按键","keys":["Numpad7"]}]`)
+	await("completed")
+	check(page, `entry.value==="7" && events.at(-1)[4]===3`)
+	check(page, `(entry.blur(), true)`)
+	field, err := element.Pick(page, "input", func() {
+		xy, err := chromedp.Run(page, chromedp.Evaluate[[]float64](`(()=>{const b=entry.getBoundingClientRect();return [b.x+10,b.y+8]})()`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = chromedp.Do(page, chromedp.MouseEvent(chromedp.MouseMoved, xy[0], xy[1]), chromedp.MouseClickXY(xy[0], xy[1])); err != nil {
+			t.Fatal(err)
+		}
+	}, func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	picked, err := json.Marshal(field)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start(fmt.Sprintf(`[{"name":"输入文本","text":"9","element":%s}]`, picked))
+	await("completed")
+	check(page, `entry.value.includes("9") && document.activeElement===entry`)
 	start(`[{"name":"页面后退"}]`)
 	await("completed")
 	check(page, `location.pathname === "/first"`)

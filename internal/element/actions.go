@@ -44,6 +44,49 @@ func (p *plan) edit(ctx context.Context, value string) error {
 	if err := f.call(f.ctx, p.node, "function(){return intents.focused(this)}", nil, &focused); err != nil || !focused {
 		return reason("NOT_READY")
 	}
+	return editText(ctx, clear, value)
+}
+
+// EditFocused keeps the current selection when the node has no picked target.
+func EditFocused(ctx context.Context, clear bool, value string) error {
+	var route route
+	defer route.close()
+	f, err := route.start(ctx)
+	if err != nil {
+		return err
+	}
+	for {
+		obj, err := f.reference(`function(){
+			let n=document.activeElement
+			while(n?.shadowRoot?.activeElement)n=n.shadowRoot.activeElement
+			return n
+		}`, nil)
+		if err != nil {
+			return err
+		}
+		var frameHost bool
+		if err = f.call(f.ctx, obj, "function(){return this.matches('iframe,frame')}", nil, &frameHost); err != nil {
+			return err
+		}
+		if frameHost {
+			f, err = route.child(f, obj)
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		var ready bool
+		if err = f.call(f.ctx, obj, "function(clear){return clear?intents.selectContents(this):intents.focused(this)}", clear, &ready); err != nil {
+			return err
+		}
+		if !ready {
+			return errors.New("请先聚焦可编辑的输入框或拾取网页元素")
+		}
+		return editText(ctx, clear, value)
+	}
+}
+
+func editText(ctx context.Context, clear bool, value string) error {
 	return dispatch(ctx, func() error {
 		if clear {
 			return chromedp.Do(ctx, chromedp.KeyEvent(kb.Backspace))
@@ -104,8 +147,7 @@ func (p *plan) click(ctx context.Context) error {
 	return nil
 }
 
-// Execute is intentionally internal to the element package's Go callers.
-// Only the waiting nodes are exposed to the workflow editor.
+// Execute runs a validated action in the flow's browser session.
 func Execute(tab context.Context, s *Spec, value string) (err error) {
 	if tab == nil || s == nil {
 		return reason("INVALID_RULE")

@@ -31,4 +31,13 @@ export const categories = [
       { name: '元素消失', icon: 'hidden', tone: 'blue', intent: 'gone', description: '等待目标元素消失' },
     ],
   },
+  {
+    name: '键盘操作', icon: 'keyboard',
+    actions: [
+      { name: '输入文本', icon: 'text', tone: 'blue', intent: 'input', text: '', description: '输入指定文本内容' },
+      { name: '清空文本', icon: 'erase', tone: 'blue', intent: 'clear', description: '清空输入框内容' },
+      { name: '单个按键', icon: 'keycap', tone: 'blue', description: '模拟单个按键操作' },
+      { name: '组合按键', icon: 'keys', tone: 'blue', description: '模拟组合快捷键' },
+    ],
+  },
 ]

@@ -173,7 +173,8 @@ async function run(pageId) {
         </button>
       </div>
       <div aria-live="polite" :class="{ failure: error }">
-        {{ messages[phase] || error || (node.element ? status || '上次验证 · 唯一匹配' : '请选择网页元素') }}
+        {{ messages[phase] || error || (node.element ? status || '上次验证 · 唯一匹配' :
+          ['input', 'clear'].includes(node.intent) ? '未拾取时使用当前焦点所在的输入框' : '请选择网页元素') }}
       </div>
       <img v-if="preview" class="preview" :src="'data:image/png;base64,' + preview" alt="目标元素及周边网页内容">
       <ol v-if="suggestions.length" class="suggestions">

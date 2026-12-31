@@ -40,6 +40,20 @@ func TestValidateEnvironmentNodes(t *testing.T) {
 	}
 }
 
+func TestKeyboardParameters(t *testing.T) {
+	if len(keyboard) != 104 {
+		t.Fatalf("keyboard size %d", len(keyboard))
+	}
+	for _, n := range []Node{{Name: TypeText}, {Name: SingleKey}, {Name: SingleKey, Keys: []string{"Unknown"}}, {Name: SingleKey, Keys: []string{"KeyA", "KeyB"}}, {Name: KeyCombo, Keys: []string{"ShiftLeft"}}, {Name: KeyCombo, Keys: []string{"KeyA", "KeyA"}}} {
+		if Validate([]Node{n}) == nil {
+			t.Fatal("accepted", n)
+		}
+	}
+	if err := Validate([]Node{{Name: TypeText, Text: "  "}, {Name: ClearText}, {Name: SingleKey, Keys: []string{"Enter"}}, {Name: KeyCombo, Keys: []string{"ControlLeft", "ShiftRight", "KeyA"}}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestValidateWebAddress(t *testing.T) {
 	for _, addr := range []string{"", "https://", "example", "a..com", "file:///a", "javascript:alert(1)", "ftp://example.com"} {
 		if Validate([]Node{{Name: Open, URL: addr}}) == nil {

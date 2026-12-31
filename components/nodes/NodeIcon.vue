@@ -23,6 +23,7 @@ const paths = {
   dropdown: 'M2 4h16v12H2zM7 9l3 3 3-3',
   check: 'M3 3h14v14H3zM6 10l3 3 5-6',
   text: 'M4 6V4h12v2M10 4v12M7 16h6',
+  keycap: 'M5 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7 13l3-7 3 7M8 11h4',
   erase: 'M8 4h10v12H8l-6-6ZM10 8l4 4m0-4-4 4',
   keys: 'M7 7H5a2 2 0 1 1 2-2v10a2 2 0 1 1-2-2h10a2 2 0 1 1-2 2V5a2 2 0 1 1 2 2H7',
   eye: 'M1 10Q10-3 19 10 10 23 1 10ZM13 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
