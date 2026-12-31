@@ -2,7 +2,10 @@ package browser
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -87,6 +90,9 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 	if err == nil {
 		_, err = chromedp.Call(targetCtx, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: "America/New_York"})
 	}
+	if err == nil {
+		err = checkNavigation(targetCtx)
+	}
 	if err != nil {
 		targetCancel()
 		allocatorCancel()
@@ -108,6 +114,42 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 	m.profile = profile
 	m.headless = headless
 	return targetCtx, nil
+}
+
+// Chrome can cancel the first HTTP navigation during cold startup. Only retry
+// our own loopback request, never a workflow URL.
+func checkNavigation(target context.Context) error {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		fmt.Fprint(w, "<!doctype html><title>ChromiumAlpha</title>")
+	})}
+	go server.Serve(listener)
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(target, 8*time.Second)
+	defer cancel()
+	url := "http://" + listener.Addr().String() + "/"
+	for {
+		_, err = chromedp.Run(ctx, chromedp.Navigate(url))
+		var loadErr *chromedp.LoadError
+		if !errors.As(err, &loadErr) || loadErr.ErrorText != "net::ERR_ABORTED" {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(150 * time.Millisecond):
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("check Chrome navigation: %w", err)
+	}
+	_, err = chromedp.Run(ctx, chromedp.Navigate("about:blank"))
+	return err
 }
 
 // Close shuts down Chrome and waits for its process and allocator to exit.
