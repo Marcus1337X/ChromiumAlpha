@@ -1,0 +1,43 @@
+name: Windows preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.go'
+      - 'go.mod'
+      - 'go.sum'
+      - 'preview/**'
+      - '.github/workflows/preview.yml'
+      - 'vite.config.js'
+      - 'package*.json'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Build Wails development host
+        run: go build -tags desktop,dev -ldflags "-H windowsgui" -o build/bin/ChromiumAlphaPreview.exe .
+      - name: Test browser automation
+        shell: pwsh
+        run: |
+          ./install-chrome.ps1
+          $env:CHROME_TEST_EXE = "$env:LOCALAPPDATA\ChromiumAlpha\159.0.8154.112\chrome-win64\chrome.exe"
+          go test -p 1 -count=1 ./...
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChromiumAlphaPreview
+          path: build/bin/ChromiumAlphaPreview.exe
+          if-no-files-found: error
