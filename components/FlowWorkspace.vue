@@ -10,6 +10,15 @@ const limit = 10
 const flows = ref([])
 const active = ref(null)
 
+function nextFlowName() {
+  const names = new Set(flows.value.map(flow => flow.name))
+  let number = 1
+  while (true) {
+    const name = '流程 ' + String(number++).padStart(2, '0')
+    if (!names.has(name)) return name
+  }
+}
+
 onMounted(async () => {
   if (!api) return
   try {
@@ -20,6 +29,9 @@ onMounted(async () => {
       const data = JSON.stringify(value)
       saving = saving.then(() => api.Save(data)).catch(notify)
     }, { deep: true })
+    for (const flow of flows.value) {
+      if (flow.name === '流程') flow.name = nextFlowName()
+    }
   } catch (error) {
     notify(error)
   }
@@ -27,7 +39,7 @@ onMounted(async () => {
 
 function create() {
   const id = crypto.randomUUID()
-  flows.value.push({ id, name: '流程', nodes: [], headless: false })
+  flows.value.push({ id, name: nextFlowName(), nodes: [], headless: false })
   active.value = id
 }
 

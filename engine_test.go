@@ -56,10 +56,9 @@ func TestBrowserFlow(t *testing.T) {
  {"name":"条件判断","condition":"文本匹配","text":"Chrome测试","branches":[
  {"nodes":[{"name":"定时等待","seconds":1}]},{"nodes":[{"name":"结束流程"}]}]},
  {"name":"结束流程"}]`, strings.Replace(site.URL, "127.0.0.1", "localhost", 1))
-	if err := a.Start("test", nodes, true, time.Now().Add(150*time.Millisecond).UnixMilli()); err != nil {
+	if err := a.Start("test", nodes, true); err != nil {
 		t.Fatal(err)
 	}
-	await("scheduled", "")
 	await("running", "执行 定时等待")
 	if !snapshot {
 		t.Fatal("expected PNG snapshot")
@@ -68,7 +67,7 @@ func TestBrowserFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	await("paused", "")
-	if a.Start("other", nodes, true, 0) == nil {
+	if a.Start("other", nodes, true) == nil {
 		t.Fatal("second task accepted while paused")
 	}
 	if err := a.Control("test", "inspect"); err != nil {
@@ -93,7 +92,7 @@ func TestBrowserFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	await("completed", "")
-	if err := a.Start("test", `[{"name":"定时等待","seconds":20}]`, false, 0); err != nil {
+	if err := a.Start("test", `[{"name":"定时等待","seconds":20}]`, false); err != nil {
 		t.Fatal(err)
 	}
 	await("running", "执行 定时等待")

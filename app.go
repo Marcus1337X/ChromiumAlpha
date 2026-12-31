@@ -62,7 +62,7 @@ func (a *App) Save(data string) error {
 	return a.save("flows.json", []byte(data))
 }
 
-func (a *App) Start(flow, data string, headless bool, at int64) error {
+func (a *App) Start(flow, data string, headless bool) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.job != nil {
@@ -81,7 +81,7 @@ func (a *App) Start(flow, data string, headless bool, at int64) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	t := &task{ctx: ctx, cancel: cancel, done: make(chan struct{}), commands: make(chan string, 1), flow: flow, headless: headless, pending: nodes}
 	a.job = t
-	go a.run(t, time.UnixMilli(at))
+	go a.run(t)
 	return nil
 }
 
@@ -154,10 +154,10 @@ func (a *App) report(t *task, state, message string) {
 	a.emit("execution", s)
 }
 
-func (a *App) run(t *task, at time.Time) {
+func (a *App) run(t *task) {
 	defer close(t.done)
 	defer t.cancel()
-	err := a.execute(t, at)
+	err := a.execute(t)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch {

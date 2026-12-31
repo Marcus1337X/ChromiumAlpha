@@ -1,11 +1,11 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { api, busy, control, screenshot, start, status } from './execution.js'
+import { computed } from 'vue'
+import { busy, control, screenshot, start, status } from './execution.js'
 
 const props = defineProps({ flow: Object })
-const schedule = ref('')
 const mine = computed(() => props.flow.id === status.value.Flow)
 const state = computed(() => mine.value ? status.value.State : 'idle')
+const headless = computed(() => mine.value && busy.value ? status.value.Headless : !!props.flow.headless)
 const running = computed(() => state.value === 'running')
 const label = computed(() => running.value ? '暂停' : state.value === 'paused' ? '继续运行' : '运行')
 
@@ -18,6 +18,17 @@ function toggle() {
 <template>
   <div class="controls" role="group" aria-label="流程控制">
     <slot />
+    <button type="button" class="mode" :disabled="busy"
+            aria-label="无头模式" :aria-pressed="headless"
+            :title="busy ? '流程结束后可切换模式' : headless ? '切换为有头模式' : '切换为无头模式'"
+            @click="flow.headless = !flow.headless">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
+        <path d="M2 5.5h12" />
+        <path v-if="headless" d="m1 1 14 14" />
+      </svg>
+      {{ headless ? '无头' : '有头' }}
+    </button>
     <button
       type="button"
       :class="{ pause: running }"
@@ -40,37 +51,22 @@ function toggle() {
         <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
       </svg>
     </button>
-    <button v-if="api" class="mode" :popovertarget="'run-' + flow.id" title="运行设置与日志">
-      {{ (mine && busy ? status.Headless : flow.headless) ? '无头' : '有头' }}
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-    </button>
     <button v-if="mine" class="message" :class="{ failed: state === 'failed' }"
             :popovertarget="'run-' + flow.id" :title="status.Logs.at(-1)">
       {{ status.Logs.at(-1)?.slice(10) }}
     </button>
-    <div v-if="api" :id="'run-' + flow.id" class="settings" popover>
-      <strong>运行设置</strong>
-      <label>浏览器模式
-        <select v-model="flow.headless" :disabled="busy">
-          <option :value="false">有头 · 显示窗口</option>
-          <option :value="true">无头 · 后台运行</option>
-        </select>
-      </label>
-      <label>定时启动<input type="datetime-local" v-model="schedule" :disabled="busy"></label>
-      <button :disabled="busy || !schedule" @click="start(flow, schedule)">安排任务</button>
-      <template v-if="mine">
-        <strong>运行日志</strong>
-        <div class="logs"><p v-for="(log, index) in status.Logs.slice().reverse()" :key="index">{{ log }}</p></div>
-        <img v-if="screenshot" :src="screenshot" alt="最近一次页面截图">
-        <div class="actions" v-if="['paused','uncertain','disconnected'].includes(state)">
-          <button v-if="status.Headless || state === 'disconnected'" @click="control(flow.id, 'inspect')">有头接管</button>
-          <button v-else-if="status.LastURL" :title="status.LastURL" @click="control(flow.id, 'restore')">重开原网址</button>
-          <template v-if="state === 'uncertain'">
-            <button @click="control(flow.id, 'retry')">重试本步</button>
-            <button v-if="status.CanSkip" @click="control(flow.id, 'skip')">跳过本步</button>
-          </template>
-        </div>
-      </template>
+    <div v-if="mine" :id="'run-' + flow.id" class="log-panel" popover>
+      <strong>运行日志</strong>
+      <div class="logs"><p v-for="(log, index) in status.Logs.slice().reverse()" :key="index">{{ log }}</p></div>
+      <img v-if="screenshot" :src="screenshot" alt="最近一次页面截图">
+      <div class="actions" v-if="['paused','uncertain','disconnected'].includes(state)">
+        <button v-if="status.Headless || state === 'disconnected'" @click="control(flow.id, 'inspect')">有头接管</button>
+        <button v-else-if="status.LastURL" :title="status.LastURL" @click="control(flow.id, 'restore')">重开原网址</button>
+        <template v-if="state === 'uncertain'">
+          <button @click="control(flow.id, 'retry')">重试本步</button>
+          <button v-if="status.CanSkip" @click="control(flow.id, 'skip')">跳过本步</button>
+        </template>
+      </div>
     </div>
   </div>
 </template>
@@ -101,7 +97,7 @@ button {
 }
 
 .pause { color: var(--warning); }
-.mode, .message, .settings button {
+.mode, .message, .log-panel button {
   display: flex;
   justify-content: center;
   width: auto;
@@ -109,6 +105,10 @@ button {
   gap: 4px;
   color: var(--text-primary);
 }
+.mode { border-radius: 999px; gap: 6px; font-weight: 600; }
+.mode svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.mode:enabled svg { color: var(--accent); }
+.mode[aria-pressed="true"]:enabled { color: var(--accent); border-color: var(--accent); }
 .message {
   display: block;
   max-width: 250px;
@@ -117,7 +117,7 @@ button {
   white-space: nowrap;
 }
 .failed { color: var(--danger); }
-.settings {
+.log-panel {
   inset: auto auto 58px 16px;
   margin: 0;
   width: 322px;
@@ -130,18 +130,11 @@ button {
   box-shadow: 0 4px 16px var(--shadow-medium);
   background: #FCFCFC;
 }
-.settings:popover-open { display: grid; gap: 12px; }
-.settings label, .actions { display: flex; align-items: center; justify-content: space-between; }
-.settings input, .settings select {
-  box-sizing: border-box;
-  width: 226px;
-  padding: 6px;
-  border: 1px solid var(--control-border);
-  border-radius: 5px;
-}
+.log-panel:popover-open { display: grid; gap: 12px; }
+.actions { display: flex; align-items: center; justify-content: space-between; }
 .logs { overflow: auto; max-height: 104px; color: var(--text-secondary); }
 .logs p { margin: 0 0 4px; overflow-wrap: anywhere; }
-.settings img { width: 100%; max-height: 145px; object-fit: contain; }
+.log-panel img { width: 100%; max-height: 145px; object-fit: contain; }
 .stop { color: var(--danger); }
 button:disabled {
   background: var(--disabled-background);

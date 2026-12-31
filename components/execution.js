@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 export const api = window.go?.main.App
 export const status = ref({ State: 'idle', Logs: [] })
 export const screenshot = ref('')
-export const busy = computed(() => ['running', 'paused', 'uncertain', 'disconnected', 'connecting', 'scheduled'].includes(status.value.State))
+export const busy = computed(() => ['running', 'paused', 'uncertain', 'disconnected', 'connecting'].includes(status.value.State))
 export const notify = error => window.alert(String(error))
 
 if (api) {
@@ -18,12 +18,10 @@ if (api) {
   })
 }
 
-export async function start(flow, time) {
+export async function start(flow) {
   if (!api) return notify('请在 ChromiumAlpha 桌面客户端中执行流程。')
-  const at = time ? new Date(time).getTime() : 0
-  if (at && at <= Date.now()) return notify('请选择未来的执行时间')
   try {
-    await api.Start(flow.id, JSON.stringify(flow.nodes), flow.headless, at)
+    await api.Start(flow.id, JSON.stringify(flow.nodes), !!flow.headless)
     screenshot.value = ''
   } catch (error) {
     notify(error)

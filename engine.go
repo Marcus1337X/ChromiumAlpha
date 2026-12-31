@@ -17,15 +17,7 @@ func (a *App) connect(headless bool) (context.Context, error) {
 	return a.manager.Ensure(a.exe, filepath.Join(a.dir, "profile"), headless)
 }
 
-func (a *App) execute(t *task, at time.Time) error {
-	if delay := time.Until(at); delay > 0 {
-		a.report(t, "scheduled", "计划执行 "+at.Local().Format("01-02 15:04:05"))
-		select {
-		case <-t.ctx.Done():
-			return t.ctx.Err()
-		case <-time.After(delay):
-		}
-	}
+func (a *App) execute(t *task) error {
 	a.report(t, "running", "正在连接 Chrome")
 	page, err := a.connect(t.headless)
 	if err != nil {
