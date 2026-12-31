@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/chromedp"
 )
 
@@ -70,6 +71,8 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		chromedp.StartTimeout(startTimeout),
 		chromedp.Flag("no-first-run", true),
 		chromedp.Flag("no-default-browser-check", true),
+		chromedp.Flag("lang", "en-US"),
+		chromedp.Flag("accept-lang", "en-US,en"),
 	}
 	if headless {
 		options = append(options, chromedp.Flag("headless", true))
@@ -77,9 +80,11 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 
 	allocatorCtx, allocatorCancel := chromedp.NewExecAllocator(context.Background(), options...)
 	targetCtx, targetCancel := chromedp.NewContext(allocatorCtx)
-	// ExecAllocator already opens about:blank. Wait for that document instead
-	// of starting a second navigation just before the first workflow step.
-	err = chromedp.Do(targetCtx, chromedp.WaitReady(chromedp.CSS("body")))
+	// Configure the managed target before its first workflow navigation.
+	_, err = chromedp.Call(targetCtx, emulation.SetLocaleOverride, emulation.SetLocaleOverrideParams{Locale: "en_US"})
+	if err == nil {
+		_, err = chromedp.Call(targetCtx, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: "America/New_York"})
+	}
 	if err != nil {
 		targetCancel()
 		allocatorCancel()

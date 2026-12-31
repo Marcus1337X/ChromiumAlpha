@@ -2,6 +2,8 @@
 
 ChromiumAlpha 使用 Wails、Go 和 Vue 3 编排任务，通过 chromedp 控制独立的 Chrome for Testing。WebView2 负责显示客户端界面。
 
+独立 Chrome 使用美式英语界面和英语语言偏好。自动化标签页使用美国日期与数字格式，时区为 `America/New_York`，自动切换冬夏令时。此设置不更改客户端中文界面、计划任务的本机时间、网络出口或地理位置。
+
 ## Windows 桌面端
 
 双击 `build\bin\ChromiumAlpha.exe` 启动已编译的客户端。第一次在新机器上运行前，安装 Microsoft WebView2 Runtime，运行 `install-chrome.ps1`。脚本从 Google 下载指定版本 159.0.8154.112（win64），校验 SHA-256 后解压到当前用户目录。浏览器不打包进 EXE。
@@ -17,23 +19,17 @@ ChromiumAlpha 使用 Wails、Go 和 Vue 3 编排任务，通过 chromedp 控制�
 
 `%LOCALAPPDATA%\ChromiumAlpha` 下的 `flows.json` 保存流程，`run.json` 保存最近一次任务的状态和日志，`profile` 是两种模式共用的专用浏览器目录。输入参数以明文保存，请勿填写密码等敏感数据。截图仅保留在当前会话内。
 
-## 构建与测试
+## 实时预览
 
-依赖 Go 1.27.5、Wails CLI v2.17.8、Node.js 和 npm。在项目根目录运行 PowerShell：
+窗口还原尺寸为 **960 × 600**，禁止拖动边缘缩放，支持最大化和还原。预览版与正式版共用流程、日志和 Chrome 用户目录，同一时间只启动一个客户端。
 
-```powershell
-# 本机使用按用户安装的 Go 和 Wails
-$env:Path = "$env:LOCALAPPDATA\ChromiumAlpha\go\bin;$env:USERPROFILE\go\bin;$env:Path"
-.\install-chrome.ps1
-# 双核开发机建议在当前终端限制 Go 编译并行度，构建完成后再运行测试
-$env:GOMAXPROCS = '1'
-wails build -skipbindings
-$env:CHROME_TEST_EXE = "$env:LOCALAPPDATA\ChromiumAlpha\159.0.8154.112\chrome-win64\chrome.exe"
-go test -p 1 -count=1 ./...
-```
+1. 关闭正式版。安装 Node.js（推荐 22.12 或更高版本）、Git、GitHub CLI 和 WebView2 Runtime，确保 `gh` 已登录。
+2. 双击根目录的「启动预览.bat」。脚本检查前端依赖和指定版本的 Chrome，从 GitHub Actions 下载匹配的 Wails 开发版并缓存到 `build\bin`，然后启动本地 Vite 和桌面窗口。
+3. 修改 Vue、CSS 或 JavaScript 后由 Vite 更新界面。运行按钮会执行真实的浏览器操作，编辑结果会保存到本机。仅运行 `npm run dev` 的网页没有桌面能力。
+4. 关闭窗口或双击「关闭预览.bat」，停止桌面预览和 Vite。启动日志位于 `%LOCALAPPDATA%\VitePreview` 下对应项目的子目录。
 
-真实浏览器测试使用临时用户目录和本机测试页面。未设置 `CHROME_TEST_EXE` 时跳过浏览器集成测试。
+## 云端构建与测试
 
-## 界面预览
+[Windows preview 工作流](.github/workflows/preview.yml) 在 Windows 上构建两种 EXE，检查窗口尺寸、Go 绑定、Vite 热更新和浏览器流程。运行时仅监听本机回环地址。无需在本地安装 Go 或 Wails CLI。
 
-安装 Microsoft Edge 和 Node.js，双击「启动预览.bat」使用 Vite 热更新，双击「关闭预览.bat」停止预览。Edge 预览仅用于界面调试，不读写桌面端流程，也不启动真实浏览器任务。
+修改 Go 后端或依赖后，推送至 `main`，等待工作流通过，再重新启动预览。正式版可从同一工作流的 `ChromiumAlpha` 产物下载。仅修改前端时，预览直接读取本地代码。需要刷新正式版时可手动触发工作流。

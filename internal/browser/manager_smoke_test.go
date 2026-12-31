@@ -2,8 +2,12 @@ package browser
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,6 +69,7 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 	if reused != ctx {
 		t.Fatal("same configuration did not reuse its target")
 	}
+	checkUSLocale(t, ctx)
 
 	if _, err := chromedp.Run(ctx, chromedp.Navigate("data:text/html,<title>smoke</title>")); err != nil {
 		t.Fatal(err)
@@ -77,7 +82,7 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 		t.Fatalf("unexpected title %q", title)
 	}
 
-	next, err := m.Ensure(executable, filepath.Join(t.TempDir(), "other-profile"), true)
+	next, err := m.Ensure(executable, filepath.Join(t.TempDir(), "other-profile"), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,5 +93,46 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 	case <-ctx.Done():
 	case <-time.After(2 * time.Second):
 		t.Fatal("previous target remained active after profile change")
+	}
+	checkUSLocale(t, next)
+	ui, cancel := context.WithTimeout(next, 15*time.Second)
+	defer cancel()
+	if _, err := chromedp.Run(ui, chromedp.Navigate("chrome://settings/")); err != nil {
+		t.Fatal(err)
+	}
+	title, err = chromedp.Run(ui, chromedp.Title())
+	if err != nil || title != "Settings" {
+		t.Fatalf("Chrome settings title = %q, error = %v", title, err)
+	}
+}
+
+func checkUSLocale(t *testing.T, page context.Context) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(page, 15*time.Second)
+	defer cancel()
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		fmt.Fprint(w, r.Header.Get("Accept-Language"))
+	}))
+	defer site.Close()
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(site.URL)); err != nil {
+		t.Fatal(err)
+	}
+	result, err := chromedp.Run(ctx, chromedp.Evaluate[[]string](`[
+		document.body.innerText.trim(), navigator.language, navigator.languages.join(','),
+		Intl.DateTimeFormat().resolvedOptions().timeZone,
+		new Intl.DateTimeFormat().format(new Date(2026, 6, 4)),
+		new Intl.NumberFormat().format(1234.56),
+		String(new Date(2026, 0, 1).getTimezoneOffset()),
+		String(new Date(2026, 6, 1).getTimezoneOffset())
+	]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("Browser locale: %q", result)
+	if len(result) != 8 || !strings.HasPrefix(result[0], "en-US") || result[1] != "en-US" ||
+		(result[2] != "en-US,en" && result[2] != "en-US") || result[3] != "America/New_York" ||
+		result[4] != "7/4/2026" || result[5] != "1,234.56" || result[6] != "300" || result[7] != "240" {
+		t.Fatal("unexpected browser locale")
 	}
 }
