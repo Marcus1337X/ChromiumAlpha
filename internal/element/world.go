@@ -1,0 +1,159 @@
+package element
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/dom"
+	"github.com/chromedp/cdproto/overlay"
+	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/cdproto/runtime"
+	"github.com/chromedp/chromedp"
+)
+
+//go:embed recorder.gen.js
+var bundle string
+
+type world struct {
+	id    runtime.ExecutionContextID
+	frame cdp.FrameID
+}
+
+const group = "ChromiumAlpha.Elements"
+
+var changed = errors.New("页面已切换，请回到目标页面重新拾取")
+var unsupported = errors.New("当前版本暂不支持这个嵌套区域")
+var unavailable = errors.New("定位组件未能加载，原目标已保留")
+
+func enter(ctx context.Context) (world, error) {
+	tree, err := chromedp.Call(ctx, page.GetFrameTree, cdp.Empty{})
+	if err != nil {
+		return world{}, err
+	}
+	frame := tree.FrameTree.Frame.ID
+	r, err := chromedp.Call(ctx, page.CreateIsolatedWorld, page.CreateIsolatedWorldParams{FrameID: frame, WorldName: group})
+	return world{r.ExecutionContextID, frame}, err
+}
+
+func (w world) load(ctx context.Context, script string) error {
+	r, err := chromedp.Call(ctx, runtime.Evaluate, runtime.EvaluateParams{Expression: script, ContextID: w.id, ObjectGroup: group})
+	if err != nil {
+		return err
+	}
+	if r.ExceptionDetails != nil {
+		return unavailable
+	}
+	return nil
+}
+
+func (w world) object(ctx context.Context, id cdp.BackendNodeID) (runtime.RemoteObjectID, error) {
+	desc, err := chromedp.Call(ctx, dom.DescribeNode, dom.DescribeNodeParams{BackendNodeID: id})
+	if err != nil {
+		return "", changed
+	}
+	if desc.Node.FrameID != "" && desc.Node.FrameID != w.frame {
+		return "", unsupported
+	}
+	obj, err := chromedp.Call(ctx, dom.ResolveNode, dom.ResolveNodeParams{BackendNodeID: id, ExecutionContextID: w.id, ObjectGroup: group})
+	if err != nil || obj.Object == nil || obj.Object.ObjectID == "" {
+		return "", unsupported
+	}
+	return obj.Object.ObjectID, nil
+}
+
+func (w world) call(ctx context.Context, object runtime.RemoteObjectID, fn string, arg any, out any) error {
+	raw, err := json.Marshal(arg)
+	if err != nil {
+		return err
+	}
+	byValue := true
+	params := runtime.CallFunctionOnParams{FunctionDeclaration: fn, ObjectGroup: group, ReturnByValue: &byValue, Arguments: []*runtime.CallArgument{{Value: raw}}}
+	if object != "" {
+		params.ObjectID = object
+	} else {
+		params.ExecutionContextID = w.id
+	}
+	r, err := chromedp.Call(ctx, runtime.CallFunctionOn, params)
+	if err != nil {
+		return err
+	}
+	if r.ExceptionDetails != nil || r.Result == nil {
+		return unavailable
+	}
+	return json.Unmarshal(r.Result.Value, out)
+}
+
+func (w world) release(ctx context.Context) {
+	clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+	defer cancel()
+	chromedp.Call(clean, runtime.ReleaseObjectGroup, runtime.ReleaseObjectGroupParams{ObjectGroup: group})
+}
+
+var highlight = &overlay.HighlightConfig{ContentColor: &cdp.RGBA{R: 0, G: 120, B: 212, A: 0.24}, BorderColor: &cdp.RGBA{R: 0, G: 120, B: 212, A: 0.9}}
+
+func (w world) inspect(ctx context.Context, ready func()) (cdp.BackendNodeID, error) {
+	if _, err := chromedp.Call(ctx, dom.Enable, cdp.Empty{}); err != nil {
+		return 0, err
+	}
+	if _, err := chromedp.Call(ctx, overlay.Enable, cdp.Empty{}); err != nil {
+		return 0, err
+	}
+	watch, stop := context.WithCancel(ctx)
+	defer stop()
+	type result struct {
+		id  cdp.BackendNodeID
+		err error
+	}
+	picked := make(chan result, 1)
+	err := chromedp.Listen(watch, func(ev any) {
+		var r result
+		switch e := ev.(type) {
+		case *overlay.EventInspectNodeRequested:
+			r.id = e.BackendNodeID
+		case *overlay.EventInspectModeCanceled:
+			r.err = errors.New("已取消拾取，原目标已保留")
+		case *page.EventFrameNavigated:
+			if e.Frame.ID != w.frame {
+				return
+			}
+			r.err = changed
+		case *page.EventNavigatedWithinDocument:
+			if e.FrameID != w.frame {
+				return
+			}
+			r.err = changed
+		case *dom.EventDocumentUpdated, *runtime.EventExecutionContextsCleared:
+			r.err = changed
+		default:
+			return
+		}
+		select {
+		case picked <- r:
+		default:
+		}
+	})
+	if err != nil {
+		return 0, err
+	}
+	defer func() {
+		clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer cancel()
+		chromedp.Call(clean, overlay.SetInspectMode, overlay.SetInspectModeParams{Mode: "none"})
+		chromedp.Call(clean, overlay.HideHighlight, cdp.Empty{})
+	}()
+	_, err = chromedp.Call(ctx, overlay.SetInspectMode, overlay.SetInspectModeParams{Mode: "searchForNode", HighlightConfig: highlight})
+	if err != nil {
+		return 0, err
+	}
+	ready()
+	select {
+	case r := <-picked:
+		return r.id, r.err
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+}

@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8">
+<style>button, input, label, a {padding:10px;display:inline-block} svg {vertical-align:middle}</style>
+<form name="lookup">
+<label for="query">关键词</label><input id="query" name="q">
+<button data-testid="search"><svg width="20" height="20"><circle cx="10" cy="10" r="9"/></svg><span>搜索</span></button>
+</form>
+<a href="#unexpected">详情</a>
+<table>
+<tr data-order-id="A101"><td>订单 101<td><button data-testid="view">查看</button>
+<tr data-order-id="A102"><td>订单 102<td><button data-testid="view">查看</button>
+</table>
+<output data-testid="result" hidden>完成</output>
+<script>
+const counts = {pointerdown:0,click:0,submit:0,A101:0,A102:0}
+for (const type of ['pointerdown','click','submit']) document.addEventListener(type, e=>{
+  counts[type]++
+  const row = e.target.closest('tr')
+  if (row && type==='click') counts[row.dataset.orderId]++
+  if(type==='submit'){
+    e.preventDefault()
+    document.querySelector('output').hidden=false
+  }
+},true)
+</script>

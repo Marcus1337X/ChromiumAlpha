@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "prebuild": "node internal/element/build.mjs",
     "build": "vite build"
   }
 }
