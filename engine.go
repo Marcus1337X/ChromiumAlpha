@@ -42,6 +42,8 @@ func (a *App) execute(t *task) error {
 			return a.manager.Close()
 		case steps.Reset:
 			err = a.manager.Reset(filepath.Join(a.dir, "profile"))
+		case steps.Open, steps.Reload, steps.Back, steps.Forward:
+			err = steps.Navigate(t.ctx, a.manager.Active(), node)
 		}
 		if err != nil {
 			return fmt.Errorf("%s：%w", node.Name, err)

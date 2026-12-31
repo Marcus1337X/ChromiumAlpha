@@ -1,5 +1,9 @@
 <script>
 const paths = {
+  openPage: 'M9 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-5M11 3h6v6M17 3l-9 9',
+  reload: 'M17 3v5h-5M17 8a7.2 7.2 0 1 0 0 4',
+  back: 'M17 10H3m6-6-6 6 6 6',
+  forward: 'M3 10h14m-6-6 6 6-6 6',
   play: 'M6 3.5 16 10 6 16.5Z',
   pause: 'M5 4h3v12H5zM12 4h3v12h-3z',
   stop: 'M5 4h10q1 0 1 1v10q0 1-1 1H5q-1 0-1-1V5q0-1 1-1Z',

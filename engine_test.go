@@ -68,7 +68,7 @@ func TestBrowserFlow(t *testing.T) {
 		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
 		if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](js, chromedp.EvalAwaitPromise)); err != nil || !ok {
-			t.Fatalf("storage check: %v, %v", ok, err)
+			t.Fatalf("page check %s: %v, %v", js, ok, err)
 		}
 	}
 	start(`[{"name":"重置环境"},{"name":"暂停环境"}]`)
@@ -120,6 +120,18 @@ func TestBrowserFlow(t *testing.T) {
 		t.Fatal("normal completion replaced the browser target")
 	}
 	check(page, `window.completedMarker===42`)
+	start(fmt.Sprintf(`[{"name":"打开网页","url":"%s/first"},{"name":"打开网页","url":"%s/second"}]`, site.URL, site.URL))
+	await("completed")
+	check(page, `location.pathname === "/second" && (window.reloadMarker = true)`)
+	start(`[{"name":"刷新网页"}]`)
+	await("completed")
+	check(page, `location.pathname === "/second" && !window.reloadMarker`)
+	start(`[{"name":"页面后退"}]`)
+	await("completed")
+	check(page, `location.pathname === "/first"`)
+	start(`[{"name":"页面前进"}]`)
+	await("completed")
+	check(page, `location.pathname === "/second"`)
 	start(`[{"name":"停止环境"}]`)
 	await("completed")
 	if page.Err() == nil {

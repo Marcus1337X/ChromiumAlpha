@@ -8,4 +8,13 @@ export const categories = [
       { name: '重置环境', icon: 'refresh', tone: 'blue', description: '清除缓存、Cookie及本地存储' },
     ],
   },
+  {
+    name: '网页操作', icon: 'globe',
+    actions: [
+      { name: '打开网页', icon: 'openPage', tone: 'blue', description: '访问指定网址' },
+      { name: '刷新网页', icon: 'reload', tone: 'blue', description: '重新加载当前网页' },
+      { name: '页面后退', icon: 'back', tone: 'blue', description: '返回上一页面' },
+      { name: '页面前进', icon: 'forward', tone: 'blue', description: '前往下一页面' },
+    ],
+  },
 ]
