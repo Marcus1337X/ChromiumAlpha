@@ -1,7 +1,7 @@
 .parameters {
   container-type: inline-size;
   min-width: 0;
-  padding: 16px 16px 24px;
+  padding: 24px 20px;
   overflow: auto;
   overscroll-behavior: contain;
   font-size: 13px;
@@ -13,17 +13,23 @@
 .parameters * { box-sizing: border-box; }
 .parameters .param-group {
   display: grid;
-  gap: 16px;
-  margin-top: 24px;
+  gap: 24px;
+}
+.parameters .param-group + .param-group {
+  margin-top: 28px;
   border-top: 1px solid var(--divider);
-  padding-top: 16px;
+  padding-top: 24px;
 }
 .parameters h3 { font-size: 14px; margin: 0; font-weight: 600; }
 .parameters .param-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
-@container (max-width: 339px) {
-  .parameters .param-pair { grid-template-columns: 1fr; gap: 16px; }
+@container (max-width: 340px) {
+  .parameters { padding: 20px 16px; }
+  .parameters .param-group { gap: 20px; }
 }
-.parameters .param-field { display: grid; min-width: 0; gap: 6px; }
+@container (max-width: 339px) {
+  .parameters .param-pair { grid-template-columns: 1fr; gap: 20px; }
+}
+.parameters .param-field { display: grid; min-width: 0; gap: 8px; }
 .parameters :is(.param-field label, legend, .param-switch) { font-weight: 600; }
 .parameters .param-hint, .parameters .param-error, .parameters .param-required {
   color: var(--text-secondary);

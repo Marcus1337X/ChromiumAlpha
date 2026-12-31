@@ -85,7 +85,7 @@ strong { font-size: 14px; }
 strong svg { width: 16px; height: 16px; padding: 4px; }
 p { margin: 8px 0 4px; }
 
-@media (max-width: 792px) {
+@container (max-width: 792px) {
   .item { position: static; }
   [role="tooltip"] { inset: calc(100% + 9px) 0 auto auto; }
 }

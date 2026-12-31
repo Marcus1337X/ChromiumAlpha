@@ -64,7 +64,8 @@ function deleteNode() {
   height: 100%;
   box-sizing: border-box;
   overflow: auto;
-  padding: 32px 0;
+  padding: 32px 0 66px;
+  scroll-padding-bottom: 66px;
   font-size: 14px;
 }
 

@@ -71,6 +71,7 @@ function toggle() {
   position: absolute;
   left: 16px;
   bottom: 16px;
+  max-width: calc(100% - 32px);
   z-index: 1;
   display: flex;
   gap: 8px;
@@ -106,10 +107,16 @@ button {
 .mode[aria-pressed="true"]:enabled { color: var(--accent); border-color: var(--accent); }
 .message {
   display: block;
+  min-width: 0;
   max-width: 250px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.controls > :not(.message) { flex: none; }
+@container (max-width: 500px) {
+  .message { padding-inline: 6px; font-size: 12px; }
+  .mode { padding-inline: 8px; }
 }
 .failed { color: var(--danger); }
 .log-panel {

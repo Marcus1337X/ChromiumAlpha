@@ -28,7 +28,7 @@ const id = useId()
 
 <style scoped>
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-legend { padding: 0; margin-bottom: 6px; }
+legend { padding: 0; margin-bottom: 8px; }
 .options { display: grid; border: 1px solid var(--control-border); border-radius: 7px; }
 label {
   display: flex;
@@ -51,4 +51,8 @@ small { display: block; }
 label:has(:disabled) { background: var(--disabled-background); color: var(--icon-disabled); cursor: default; }
 label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .param-error { display: block; margin-top: 6px; }
+@container (max-width: 310px) {
+  .inline { grid-template-columns: 1fr; }
+  .inline:has(label:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>

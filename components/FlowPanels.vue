@@ -25,6 +25,7 @@ function onBackgroundClick(event) {
       <div class="canvas">
         <FlowNodes v-model:insert-at="insertAt" :nodes="nodes" :selected="selectedNode"
                    @select="selectedNode = $event" />
+        <slot />
       </div>
       <svg v-if="selectedNode" class="collapse-hint" viewBox="0 0 20 20" aria-hidden="true">
         <path d="m4 5 5 5-5 5m7-10 5 5-5 5" />
@@ -72,12 +73,14 @@ section {
   position: relative;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
 }
 
 .canvas {
   position: relative;
   flex: 1;
+  container-type: inline-size;
   contain: size;
   background: var(--canvas-background);
 }
@@ -105,6 +108,7 @@ section {
 }
 
 aside {
+  container-type: inline-size;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
@@ -157,5 +161,13 @@ h2 svg {
   width: 18px;
   height: 18px;
   stroke: var(--icon-primary);
+}
+
+@container (max-width: 340px) {
+  h2 { padding-inline: 10px; }
+}
+
+@media (max-height: 620px) {
+  h2 { padding-block: 9px; }
 }
 </style>
