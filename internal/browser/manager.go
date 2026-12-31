@@ -88,6 +88,12 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 	if err == nil {
 		_, err = chromedp.Call(targetCtx, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: "America/New_York"})
 	}
+	if err == nil {
+		// Wait for Chrome's startup document to finish before handing over navigation.
+		ready, cancel := context.WithTimeout(targetCtx, startTimeout)
+		defer cancel()
+		_, err = chromedp.Run(ready, chromedp.Poll[bool](`document.readyState === "complete"`))
+	}
 	if err != nil {
 		targetCancel()
 		allocatorCancel()
