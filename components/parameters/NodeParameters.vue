@@ -1,10 +1,11 @@
 <script setup>
 import { computed } from 'vue'
-import { ElementTarget, KeyPicker, ParameterForm, ParameterInput } from './index.js'
+import { ElementTarget, KeyPicker, ParameterChoices, ParameterForm, ParameterInput } from './index.js'
 import { nodeLabel } from '../nodes/operations.js'
 import DelayParameters from './DelayParameters.vue'
 
 const props = defineProps({ node: Object })
+const directions = [{ label: '向上', value: 'up' }, { label: '向下', value: 'down' }]
 const isKey = computed(() => ['单个按键', '组合按键'].includes(props.node.name))
 const label = computed({
   get: () => props.node.label ?? props.node.name,
@@ -22,11 +23,15 @@ const label = computed({
       <DelayParameters v-else-if="node.name === '时间等待'" :node="node" />
       <ParameterInput v-else-if="node.name === '输入文本'" v-model="node.text" type="textarea"
                       label="输入内容" required example="ChromiumAlpha" />
+      <ParameterInput v-else-if="node.name === '鼠标滚动'" v-model="node.distance" label="滚动距离"
+                      inputmode="numeric" unit="像素" required example="120" />
       <span v-else-if="!node.description" class="param-error">此操作已移除，请删除该节点。</span>
       <span v-else-if="!node.intent && !isKey" class="param-empty">无需设置</span>
     </template>
     <template #choices>
-      <ElementTarget v-if="node.intent" :node="node" />
+      <ParameterChoices v-if="node.name === '鼠标滚动'" v-model="node.direction" label="滚动方向" :options="directions" inline />
+      <ElementTarget v-else-if="node.intent" :node="node" :label="node.intent === 'dragStart' ? '拖拽起点' : '网页元素'" />
+      <ElementTarget v-if="node.intent === 'dragStart'" :node="node" label="拖拽终点" destination />
       <KeyPicker v-else-if="isKey" v-model="node.keys" :multiple="node.name === '组合按键'" />
     </template>
   </ParameterForm>

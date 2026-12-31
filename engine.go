@@ -54,6 +54,8 @@ func (a *App) execute(t *task) error {
 			}
 		case steps.Loaded:
 			err = steps.WaitLoaded(t.ctx, a.manager.Active())
+		case steps.Click, steps.DoubleClick, steps.RightClick, steps.Hover, steps.Scroll, steps.Drag:
+			err = steps.Mouse(t.ctx, a.manager.Active(), node)
 		case steps.TypeText, steps.ClearText, steps.SingleKey, steps.KeyCombo:
 			t.progress = ""
 			unit := "字素簇"

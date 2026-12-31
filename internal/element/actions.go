@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element/keyboard"
-	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 )
@@ -124,15 +123,13 @@ func Execute(tab context.Context, s *Spec, value string) (err error) {
 	defer p.route.close()
 	switch s.Intent {
 	case "hover", "move":
-		return mouse(ctx, input.DispatchMouseEventParams{Type: chromedp.MouseMoved, X: p.point.X, Y: p.point.Y})
+		return p.approach(ctx)
 	case "click", "doubleClick", "rightClick":
+		if err = p.approach(ctx); err != nil {
+			return err
+		}
 		return p.click(ctx)
 	default:
-		// Chrome requires both deltas. The generated mouse parameters omit a zero axis.
-		return dispatch(ctx, func() error {
-			command := cdp.Command[map[string]any, cdp.Empty]{Method: input.DispatchMouseEvent.Method}
-			_, err := chromedp.Call(ctx, command, map[string]any{"type": wheel.Type, "x": p.point.X, "y": p.point.Y, "deltaX": wheel.DeltaX, "deltaY": wheel.DeltaY})
-			return err
-		})
+		return wheelAt(ctx, p.point.center(), wheel.DeltaX, wheel.DeltaY)
 	}
 }

@@ -117,12 +117,16 @@ func (a *App) PickerPages() ([]PickerPage, error) {
 func (a *App) ElementTask(token, data string, probe bool, pageID string) (string, error) {
 	var node struct {
 		steps.Node
-		Preview bool `json:"preview"`
+		Endpoint bool `json:"endpoint"`
+		Preview  bool `json:"preview"`
 	}
 	if err := json.Unmarshal([]byte(data), &node); err != nil {
 		return "", errors.New("无法读取节点")
 	}
 	intent := steps.Intents[node.Name]
+	if node.Name == steps.Drag && node.Endpoint {
+		intent = "dragEnd"
+	}
 	if intent == "" || token == "" {
 		return "", errors.New("此操作不支持拾取")
 	}

@@ -69,3 +69,17 @@ func TestValidateWebAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestMouseParameters(t *testing.T) {
+	for _, n := range []Node{{Name: Click}, {Name: DoubleClick}, {Name: RightClick}, {Name: Drag}, {Name: Hover}, {Name: Scroll, Distance: "120"}, {Name: Scroll, Direction: "down", Distance: "0"}, {Name: Scroll, Direction: "up", Distance: "-1"}} {
+		if Validate([]Node{n}) == nil {
+			t.Fatal(n)
+		}
+	}
+	for direction, want := range map[string]float64{"up": -120, "down": 120} {
+		n := Node{Name: Scroll, Direction: direction, Distance: "120"}
+		if d, err := n.wheel(); err != nil || d != want {
+			t.Fatal(d, err)
+		}
+	}
+}

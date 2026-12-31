@@ -74,12 +74,6 @@ func (p *plan) check(ctx context.Context, s *Spec) (string, error) {
 	if code != "OK" || err != nil {
 		return code, err
 	}
-	switch s.Intent {
-	case "click", "rightClick", "doubleClick":
-		if err := chromedp.Do(ctx, chromedp.MouseEvent(chromedp.MouseMoved, first.X, first.Y)); err != nil {
-			return "", err
-		}
-	}
 	select {
 	case <-ctx.Done():
 		return "", ctx.Err()

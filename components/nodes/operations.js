@@ -40,4 +40,15 @@ export const categories = [
       { name: '组合按键', icon: 'keys', tone: 'blue', description: '模拟组合快捷键' },
     ],
   },
+  {
+    name: '鼠标操作', icon: 'mouse',
+    actions: [
+      { name: '左键单击', icon: 'pointer', tone: 'green', intent: 'click', description: '鼠标左键单击' },
+      { name: '左键双击', icon: 'doubleClick', tone: 'green', intent: 'doubleClick', description: '鼠标左键双击' },
+      { name: '右键单击', icon: 'rightClick', tone: 'green', intent: 'rightClick', description: '鼠标右键单击' },
+      { name: '鼠标悬停', icon: 'hover', tone: 'blue', intent: 'hover', description: '移动至指定元素' },
+      { name: '鼠标滚动', icon: 'scroll', tone: 'blue', direction: 'down', distance: '120', description: '滚动至指定方向（上、下）及滚动距离（像素）' },
+      { name: '鼠标拖拽', icon: 'drag', tone: 'blue', intent: 'dragStart', description: '从起点拖拽至终点' },
+    ],
+  },
 ]

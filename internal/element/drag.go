@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Marcus1337X/ChromiumAlpha/internal/element/motion"
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 )
@@ -15,22 +16,18 @@ func Drag(tab context.Context, source, destination *Spec) (err error) {
 	if err := destination.Validate("dragEnd"); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(tab, 5*time.Second)
+	ctx, cancel := context.WithTimeout(tab, 9*time.Second)
 	defer cancel()
 	from, err := prepare(ctx, source)
 	if err != nil {
 		return err
 	}
-	a := from.point
-	from.route.close()
-	if err = mouse(ctx, input.DispatchMouseEventParams{Type: chromedp.MouseMoved, X: a.X, Y: a.Y}); err != nil {
-		return err
-	}
-	from, err = prepare(ctx, source)
+	err = from.approach(ctx)
 	if err != nil {
+		from.route.close()
 		return err
 	}
-	a = from.point
+	a := from.point
 	var draggable bool
 	err = from.leaf.call(from.leaf.ctx, from.node, "function(){return !!this.closest('[draggable=true],a[href],img')}", nil, &draggable)
 	from.route.close()
@@ -74,25 +71,24 @@ func Drag(tab context.Context, source, destination *Spec) (err error) {
 		return err
 	}
 	defer to.route.close()
-	b := to.point
+	_, box, err := to.route.frames[0].pointer(ctx)
+	if err != nil {
+		return err
+	}
 	var data *input.DragData
 	send := func(kind input.DispatchDragEventType, x, y float64) error {
 		_, e := chromedp.Call(ctx, input.DispatchDragEvent, input.DispatchDragEventParams{Type: kind, Data: data, X: x, Y: y})
 		return e
 	}
-	for i := 1; i <= 12; i++ {
-		u := float64(i) / 12
-		x, y := a.X+(b.X-a.X)*u, a.Y+(b.Y-a.Y)*u
+	err = to.move(ctx, a.center(), box, func(pos motion.Point, last bool) error {
+		x, y := pos.X, pos.Y
 		if data != nil {
-			if err = send(input.DispatchDragEventTypeDragOver, x, y); err != nil {
-				return err
-			}
-			continue
+			return send(input.DispatchDragEventTypeDragOver, x, y)
 		}
-		if err = mouse(ctx, input.DispatchMouseEventParams{Type: chromedp.MouseMoved, Button: input.MouseButtonLeft, Buttons: 1, X: x, Y: y}); err != nil {
-			return err
+		if e := mouse(ctx, input.DispatchMouseEventParams{Type: chromedp.MouseMoved, Button: input.MouseButtonLeft, Buttons: 1, X: x, Y: y}); e != nil {
+			return e
 		}
-		if i < 12 {
+		if !last {
 			select {
 			case data = <-intercepted:
 			default:
@@ -110,11 +106,14 @@ func Drag(tab context.Context, source, destination *Spec) (err error) {
 			}
 		}
 		if data != nil {
-			if err = send(input.DispatchDragEventTypeDragEnter, x, y); err != nil {
-				return err
-			}
+			return send(input.DispatchDragEventTypeDragEnter, x, y)
 		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
+	b := to.point
 	if data != nil {
 		if err = send(input.DispatchDragEventTypeDragOver, b.X, b.Y); err != nil {
 			return err

@@ -10,17 +10,20 @@ import (
 )
 
 type Node struct {
-	ID      int           `json:"id"`
-	Name    string        `json:"name"`
-	Label   string        `json:"label"`
-	URL     string        `json:"url"`
-	Text    string        `json:"text"`
-	Keys    []string      `json:"keys"`
-	Element *element.Spec `json:"element"`
-	Mode    string        `json:"mode"`
-	Seconds string        `json:"seconds"`
-	Minimum string        `json:"minimum"`
-	Maximum string        `json:"maximum"`
+	ID          int           `json:"id"`
+	Name        string        `json:"name"`
+	Label       string        `json:"label"`
+	URL         string        `json:"url"`
+	Text        string        `json:"text"`
+	Keys        []string      `json:"keys"`
+	Destination *element.Spec `json:"destination"`
+	Direction   string        `json:"direction"`
+	Distance    string        `json:"distance"`
+	Element     *element.Spec `json:"element"`
+	Mode        string        `json:"mode"`
+	Seconds     string        `json:"seconds"`
+	Minimum     string        `json:"minimum"`
+	Maximum     string        `json:"maximum"`
 }
 
 func (n Node) DisplayName() string {
@@ -31,25 +34,31 @@ func (n Node) DisplayName() string {
 }
 
 const (
-	Launch    = "启动环境"
-	Pause     = "暂停环境"
-	Stop      = "停止环境"
-	Reset     = "重置环境"
-	Open      = "打开网页"
-	Reload    = "刷新网页"
-	Back      = "页面后退"
-	Forward   = "页面前进"
-	Delay     = "时间等待"
-	Loaded    = "页面加载"
-	Appear    = "元素出现"
-	Gone      = "元素消失"
-	TypeText  = "输入文本"
-	ClearText = "清空文本"
-	SingleKey = "单个按键"
-	KeyCombo  = "组合按键"
+	Launch      = "启动环境"
+	Pause       = "暂停环境"
+	Stop        = "停止环境"
+	Reset       = "重置环境"
+	Open        = "打开网页"
+	Reload      = "刷新网页"
+	Back        = "页面后退"
+	Forward     = "页面前进"
+	Delay       = "时间等待"
+	Loaded      = "页面加载"
+	Appear      = "元素出现"
+	Gone        = "元素消失"
+	TypeText    = "输入文本"
+	ClearText   = "清空文本"
+	SingleKey   = "单个按键"
+	KeyCombo    = "组合按键"
+	Click       = "左键单击"
+	DoubleClick = "左键双击"
+	RightClick  = "右键单击"
+	Hover       = "鼠标悬停"
+	Scroll      = "鼠标滚动"
+	Drag        = "鼠标拖拽"
 )
 
-var Intents = map[string]string{Appear: "appear", Gone: "gone", TypeText: "input", ClearText: "clear"}
+var Intents = map[string]string{Appear: "appear", Gone: "gone", TypeText: "input", ClearText: "clear", Click: "click", DoubleClick: "doubleClick", RightClick: "rightClick", Hover: "hover", Drag: "dragStart"}
 
 func (n Node) webAddress() string {
 	addr := strings.TrimSpace(n.URL)
@@ -83,6 +92,17 @@ func Validate(nodes []Node) error {
 			if err := node.validateKeys(); err != nil {
 				return fmt.Errorf("第 %d 步「%s」：%w", i+1, node.DisplayName(), err)
 			}
+		case Scroll:
+			if _, err := node.wheel(); err != nil {
+				return fmt.Errorf("第 %d 步「%s」：%w", i+1, node.DisplayName(), err)
+			}
+		case Drag:
+			if err := node.Element.Validate("dragStart"); err != nil {
+				return fmt.Errorf("第 %d 步「%s」起点：%w", i+1, node.DisplayName(), err)
+			}
+			if err := node.Destination.Validate("dragEnd"); err != nil {
+				return fmt.Errorf("第 %d 步「%s」终点：%w", i+1, node.DisplayName(), err)
+			}
 		case TypeText, ClearText:
 			if node.Name == TypeText && node.Text == "" {
 				return fmt.Errorf("第 %d 步「%s」：请输入文本内容", i+1, node.DisplayName())
@@ -91,7 +111,7 @@ func Validate(nodes []Node) error {
 				continue
 			}
 			fallthrough
-		case Appear, Gone:
+		case Appear, Gone, Click, DoubleClick, RightClick, Hover:
 			if err := node.Element.Validate(Intents[node.Name]); err != nil {
 				return fmt.Errorf("第 %d 步「%s」：%w", i+1, node.DisplayName(), err)
 			}

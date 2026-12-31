@@ -3,7 +3,9 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { api, busy, elementToken } from '../execution.js'
 import NodeIcon from '../nodes/NodeIcon.vue'
 
-const props = defineProps({ node: Object })
+const props = defineProps({ node: Object, label: { type: String, default: '网页元素' }, destination: Boolean })
+const field = computed(() => props.destination ? 'destination' : 'element')
+const target = computed(() => props.node[field.value])
 const phase = ref('')
 const pages = ref([])
 const opening = ref(false)
@@ -45,7 +47,7 @@ function cancel() {
 onBeforeUnmount(() => { off?.(); cancel() })
 
 function clear() {
-  delete props.node.element
+  delete props.node[field.value]
   preview.value = ''
   suggestions.value = []
   status.value = error.value = ''
@@ -114,9 +116,9 @@ async function run(pageId) {
   pages.value = []
   phase.value = probe ? 'testing' : 'starting'
   error.value = ''
-  const { id: step, name, element } = props.node
+  const { id: step, name } = props.node
   try {
-    const reply = await api.ElementTask(id, JSON.stringify({ id: step, name, element: probe ? element : undefined, preview: withPreview }), probe, pageId)
+    const reply = await api.ElementTask(id, JSON.stringify({ id: step, name, endpoint: props.destination, element: probe ? target.value : undefined, preview: withPreview }), probe, pageId)
     if (id !== token) return
     const data = JSON.parse(reply)
     if (probe) {
@@ -129,7 +131,7 @@ async function run(pageId) {
       const state = !data.visible ? '已隐藏' : data.viewport ? '可见' : '目标在视口外'
       status.value = '唯一匹配 · ' + state
     } else {
-      props.node.element = data
+      props.node[field.value] = data
       status.value = '唯一匹配'
     }
   } catch (e) {
@@ -145,15 +147,17 @@ async function run(pageId) {
 </script>
 
 <template>
-  <section class="target" aria-label="网页元素">
+  <section class="target" :aria-label="label">
     <div class="heading">
-      <strong>网页元素</strong>
-      <button :disabled="locked || confirming" @click="openEnvironment">
-        <NodeIcon icon="browser" />{{ opening ? '正在打开' : '拾取环境' }}
-      </button>
-      <button :disabled="locked || confirming" aria-label="重置拾取环境" title="重置拾取环境" @click="confirming = true; error = ''">
-        <NodeIcon icon="refresh" />重置
-      </button>
+      <strong>{{ label }}</strong>
+      <template v-if="!destination">
+        <button :disabled="locked || confirming" @click="openEnvironment">
+          <NodeIcon icon="browser" />{{ opening ? '正在打开' : '拾取环境' }}
+        </button>
+        <button :disabled="locked || confirming" aria-label="重置拾取环境" title="重置拾取环境" @click="confirming = true; error = ''">
+          <NodeIcon icon="refresh" />重置
+        </button>
+      </template>
     </div>
     <div v-if="confirming" class="card" role="group" aria-label="重置拾取环境">
       <strong>重置拾取环境？</strong>
@@ -165,15 +169,15 @@ async function run(pageId) {
       </div>
     </div>
     <div v-else class="card">
-      <div v-if="node.element" class="identity">
+      <div v-if="target" class="identity">
         <NodeIcon :icon="node.icon" tone="blue" />
-        <span>{{ node.element.name }}</span>
+        <span>{{ target.name }}</span>
         <button :disabled="locked" @click="preview ? preview = '' : request(true, true)">
           {{ preview ? '收起预览' : '局部预览' }}
         </button>
       </div>
       <div aria-live="polite" :class="{ failure: error }">
-        {{ messages[phase] || error || (node.element ? status || '上次验证 · 唯一匹配' :
+        {{ messages[phase] || error || (target ? status || '上次验证 · 唯一匹配' :
           ['input', 'clear'].includes(node.intent) ? '未拾取时使用当前焦点所在的输入框' : '请选择网页元素') }}
       </div>
       <img v-if="preview" class="preview" :src="'data:image/png;base64,' + preview" alt="目标元素及周边网页内容">
@@ -193,12 +197,12 @@ async function run(pageId) {
         </button>
         <template v-else>
           <button class="primary" :disabled="locked" @click="request(false)">
-            <NodeIcon icon="hover" />{{ node.element ? '重新拾取' : '拾取元素' }}
+            <NodeIcon icon="hover" />{{ target ? '重新拾取' : '拾取元素' }}
           </button>
-          <button v-if="node.element" :disabled="locked" @click="request(true)">
+          <button v-if="target" :disabled="locked" @click="request(true)">
             <NodeIcon icon="eye" />测试定位
           </button>
-          <button v-if="node.element" :disabled="locked" @click="clear">
+          <button v-if="target" :disabled="locked" @click="clear">
             <NodeIcon icon="erase" />清除元素
           </button>
         </template>
