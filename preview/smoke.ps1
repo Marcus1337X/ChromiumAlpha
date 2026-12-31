@@ -8,7 +8,28 @@ Set-Content preview-probe.js 'export const value = 1'
 @'
 import { value } from './preview-probe.js'
 const launch = crypto.randomUUID()
+async function checkWindowControls() {
+  const header = document.querySelector('header')
+  for (const [x, y] of [[0, 50], [50, 0], [innerWidth - 1, innerHeight - 1]]) {
+    window.dispatchEvent(new MouseEvent('mousemove', {clientX: x, clientY: y}))
+    if (window.wails.flags.resizeEdge) throw Error('Edge resizing enabled')
+  }
+  for (const action of ['button', 'dblclick']) {
+    for (const maximize of [true, false]) {
+      const label = maximize ? '最大化' : '还原'
+      if (action === 'button') header.querySelector('button[aria-label="' + label + '"]').click()
+      else header.dispatchEvent(new MouseEvent('dblclick', {bubbles: true}))
+      const expected = maximize ? '还原' : '最大化'
+      const deadline = performance.now() + 4000
+      while (!header.querySelector('button[aria-label="' + expected + '"]') || await window.runtime.WindowIsMaximised() !== maximize) {
+        if (performance.now() > deadline) throw Error(action + ' failed: ' + label)
+        await new Promise(resolve => setTimeout(resolve, 80))
+      }
+    }
+  }
+}
 async function recordPreview(version) {
+  if (version === 2) await checkWindowControls()
   const size = await window.runtime.WindowGetSize()
   await window.go.main.App.Current()
   await window.go.main.App.Save(JSON.stringify({ launch, version, size, mounted: !!document.querySelector('header strong') }))
