@@ -5,10 +5,17 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/url"
+	"path/filepath"
 	"time"
 
+	"github.com/Marcus1337X/ChromiumAlpha/internal/browser"
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element"
 	"github.com/Marcus1337X/ChromiumAlpha/internal/steps"
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/cdproto/target"
+	"github.com/chromedp/chromedp"
 )
 
 type elementTask struct {
@@ -34,7 +41,80 @@ func (a *App) CancelElement(token string) {
 	}
 }
 
-func (a *App) ElementTask(token, data string, probe bool) (string, error) {
+type PickerPage struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Host  string `json:"host"`
+}
+
+func (a *App) ResetPickerEnvironment() error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.resetting || a.picker != nil || a.job != nil {
+		return errors.New("请先结束当前任务")
+	}
+	return a.pickBrowser.ResetPicker(filepath.Join(a.dir, "picker-profile"))
+}
+
+// The picking profile is independent of the workflow's mode, reset and shutdown.
+func (a *App) OpenPickerEnvironment() error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.resetting || a.picker != nil || a.job != nil {
+		return errors.New("请先结束当前任务")
+	}
+	root, err := a.pickBrowser.Ensure(a.exe, filepath.Join(a.dir, "picker-profile"), false)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(root, 5*time.Second)
+	defer cancel()
+	pages, err := chromedp.Targets(ctx)
+	if err != nil {
+		return err
+	}
+	for _, tab := range pages {
+		if tab.Type == "page" && tab.Subtype == "" {
+			_, err = chromedp.CallBrowser(ctx, target.ActivateTarget, target.ActivateTargetParams{TargetID: tab.TargetID})
+			return err
+		}
+	}
+	return errors.New("请重新打开拾取环境")
+}
+
+func pickerPages(root context.Context) ([]PickerPage, error) {
+	if root == nil {
+		return nil, errors.New("请先打开拾取环境")
+	}
+	ctx, cancel := context.WithTimeout(root, 4*time.Second)
+	defer cancel()
+	tabs, err := chromedp.Targets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var pages []PickerPage
+	for _, tab := range tabs {
+		if tab.Type != "page" || tab.Subtype != "" {
+			continue
+		}
+		u, err := url.Parse(tab.URL)
+		if err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
+			pages = append(pages, PickerPage{string(tab.TargetID), tab.Title, u.Host})
+		}
+	}
+	if len(pages) == 0 {
+		return nil, errors.New("请在拾取环境中打开目标网页")
+	}
+	return pages, nil
+}
+
+func (a *App) PickerPages() ([]PickerPage, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return pickerPages(a.pickBrowser.Active())
+}
+
+func (a *App) ElementTask(token, data string, probe bool, pageID string) (string, error) {
 	var node steps.Node
 	if err := json.Unmarshal([]byte(data), &node); err != nil {
 		return "", errors.New("无法读取节点")
@@ -48,11 +128,24 @@ func (a *App) ElementTask(token, data string, probe bool) (string, error) {
 		a.mu.Unlock()
 		return "", errors.New("请先结束当前任务")
 	}
-	tab := a.manager.Active()
-	if tab == nil || a.manager.Headless() {
+	root := a.pickBrowser.Active()
+	pages, err := pickerPages(root)
+	if err != nil {
 		a.mu.Unlock()
-		return "", errors.New("请先启动有头环境并打开目标网页")
+		return "", err
 	}
+	var selected target.ID
+	for _, item := range pages {
+		if item.ID == pageID {
+			selected = target.ID(pageID)
+			break
+		}
+	}
+	if selected == "" {
+		a.mu.Unlock()
+		return "", errors.New("目标标签页已关闭，请重新选择")
+	}
+	tab, detach := browser.AttachTab(root, selected)
 	duration := 90 * time.Second
 	if probe {
 		duration = 5 * time.Second
@@ -63,6 +156,7 @@ func (a *App) ElementTask(token, data string, probe bool) (string, error) {
 	a.mu.Unlock()
 	defer func() {
 		cancel()
+		detach()
 		close(p.done)
 		a.mu.Lock()
 		if a.picker == p {
@@ -71,7 +165,9 @@ func (a *App) ElementTask(token, data string, probe bool) (string, error) {
 		a.mu.Unlock()
 	}()
 	var result any
-	var err error
+	if _, err = chromedp.Call(ctx, page.BringToFront, cdp.Empty{}); err != nil {
+		return "", errors.New("无法切换到目标标签页，请重新选择")
+	}
 	slog.Debug("element task", "step", node.ID, "intent", intent, "probe", probe)
 	if probe {
 		result, err = element.Probe(ctx, node.Element, intent)

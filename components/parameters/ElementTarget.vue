@@ -5,16 +5,23 @@ import NodeIcon from '../nodes/NodeIcon.vue'
 
 const props = defineProps({ node: Object })
 const phase = ref('')
+const pages = ref([])
+const opening = ref(false)
+const confirming = ref(false)
+const resetting = ref(false)
 const error = ref('')
 const status = ref('')
-const locked = computed(() => busy.value || !!elementToken.value)
+const locked = computed(() => busy.value || !!elementToken.value || opening.value || resetting.value)
 const messages = {
   starting: '正在连接浏览器',
+  listing: '正在获取标签页',
+  choosing: '请选择目标标签页',
   picking: '移到目标上，单击选取，Esc 取消',
   analyzing: '正在验证目标',
   testing: '正在测试定位',
 }
 let token = ''
+let testing = false
 const off = window.runtime?.EventsOn('element-phase', event => {
   if (token && event.token === token) phase.value = event.phase
 })
@@ -22,8 +29,14 @@ const off = window.runtime?.EventsOn('element-phase', event => {
 function cancel() {
   if (!token) return
   const old = token
+  const pending = phase.value === 'choosing' || phase.value === 'listing'
   token = ''
   phase.value = ''
+  pages.value = []
+  if (pending) {
+    elementToken.value = ''
+    return
+  }
   api.CancelElement(old).catch(e => { error.value = String(e) })
 }
 onBeforeUnmount(() => { off?.(); cancel() })
@@ -33,19 +46,67 @@ function clear() {
   status.value = error.value = ''
 }
 
+async function openEnvironment() {
+  opening.value = true
+  error.value = ''
+  try {
+    if (!api?.OpenPickerEnvironment) throw new Error('请使用新版桌面客户端')
+    await api.OpenPickerEnvironment()
+  } catch (e) {
+    error.value = String(e)
+  } finally {
+    opening.value = false
+  }
+}
+
+async function resetEnvironment() {
+  resetting.value = true
+  error.value = ''
+  try {
+    if (!api?.ResetPickerEnvironment) throw new Error('请使用新版桌面客户端')
+    await api.ResetPickerEnvironment()
+    status.value = ''
+    confirming.value = false
+  } catch (e) {
+    error.value = String(e)
+  } finally {
+    resetting.value = false
+  }
+}
+
 async function request(probe) {
   if (locked.value) return
-  if (!api?.ElementTask) {
+  if (!api?.PickerPages) {
     error.value = '请使用新版桌面客户端'
     return
   }
   const id = crypto.randomUUID()
   token = elementToken.value = id
+  testing = probe
+  phase.value = 'listing'
+  error.value = ''
+  try {
+    const tabs = await api.PickerPages()
+    if (token !== id) return
+    if (tabs.length === 1) return run(tabs[0].id)
+    pages.value = tabs
+    phase.value = 'choosing'
+  } catch (e) {
+    if (token !== id) return
+    error.value = String(e)
+    cancel()
+  }
+}
+
+async function run(pageId) {
+  const id = token
+  const probe = testing
+  pages.value = []
   phase.value = probe ? 'testing' : 'starting'
   error.value = ''
   const { id: step, name, element } = props.node
   try {
-    const reply = await api.ElementTask(id, JSON.stringify({ id: step, name, element: probe ? element : undefined }), probe)
+    const reply = await api.ElementTask(id, JSON.stringify({ id: step, name, element: probe ? element : undefined }), probe, pageId)
     if (id !== token) return
     const data = JSON.parse(reply)
     if (probe) {
@@ -69,14 +130,36 @@ async function request(probe) {
 
 <template>
   <section class="target" aria-label="网页元素">
-    <strong>网页元素</strong>
-    <div class="card">
+    <div class="heading">
+      <strong>网页元素</strong>
+      <button :disabled="locked || confirming" @click="openEnvironment">
+        <NodeIcon icon="browser" />{{ opening ? '正在打开' : '拾取环境' }}
+      </button>
+      <button :disabled="locked || confirming" aria-label="重置拾取环境" title="重置拾取环境" @click="confirming = true; error = ''">
+        <NodeIcon icon="refresh" />重置
+      </button>
+    </div>
+    <div v-if="confirming" class="card" role="group" aria-label="重置拾取环境">
+      <strong>重置拾取环境？</strong>
+      <span>将清除缓存、Cookie 和本地存储，所有拾取标签页返回起始页。</span>
+      <span v-if="error" class="failure" role="alert">{{ error }}</span>
+      <div class="buttons">
+        <button :disabled="resetting" @click="confirming = false; error = ''">取消</button>
+        <button class="failure" :disabled="locked" @click="resetEnvironment">{{ resetting ? '重置中…' : '确认重置' }}</button>
+      </div>
+    </div>
+    <div v-else class="card">
       <div v-if="node.element" class="identity">
         <NodeIcon :icon="node.icon" tone="blue" />
         <span>{{ node.element.name }}</span>
       </div>
       <div aria-live="polite" :class="{ failure: error }">
         {{ messages[phase] || error || (node.element ? status || '上次验证 · 唯一匹配' : '请选择网页元素') }}
+      </div>
+      <div v-if="pages.length" class="pages">
+        <button v-for="tab in pages" :key="tab.id" @click="run(tab.id)">
+          <NodeIcon icon="globe" /><span>{{ tab.title || tab.host }}<small>{{ tab.host }}</small></span>
+        </button>
       </div>
       <div class="buttons">
         <button v-if="phase" @click="cancel">
@@ -101,6 +184,13 @@ async function request(probe) {
 <style scoped>
 .target { display: grid; gap: 8px; min-width: 0; }
 strong { font-weight: 600; }
+.heading { display: flex; align-items: center; flex-wrap: wrap; }
+.heading strong { margin-right: auto; }
+.heading button { color: var(--accent-pressed); border-color: transparent; min-height: 28px; }
+.pages { display: grid; gap: 4px; max-height: 170px; overflow: auto; }
+.pages button { min-width: 0; justify-content: start; text-align: left; padding-block: 5px; }
+.pages button span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pages small { display: block; color: var(--text-secondary); }
 .card {
   display: grid;
   gap: 10px;

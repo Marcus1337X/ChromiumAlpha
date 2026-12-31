@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 )
 
@@ -18,7 +19,47 @@ func (m *Manager) Active() context.Context {
 	return m.targetCtx
 }
 
-func (m *Manager) Headless() bool { return m.headless }
+// AttachTab leaves the user's tab open when the temporary session ends.
+func AttachTab(root context.Context, id target.ID) (context.Context, context.CancelFunc) {
+	if id == chromedp.FromContext(root).Target.TargetID {
+		return context.WithCancel(root)
+	}
+	return chromedp.NewContext(root, chromedp.WithTargetID(id), chromedp.WithDetachOnCancel())
+}
+
+// ResetPicker unloads every picking page before clearing the shared profile.
+func (m *Manager) ResetPicker(profile string) error {
+	root := m.Active()
+	if root == nil {
+		return m.Reset(profile)
+	}
+	ctx, cancel := context.WithTimeout(root, 45*time.Second)
+	defer cancel()
+	tabs, err := chromedp.Targets(ctx)
+	if err != nil {
+		return err
+	}
+	var pages []target.ID
+	for _, tab := range tabs {
+		if tab.Type == "page" && tab.Subtype == "" {
+			pages = append(pages, tab.TargetID)
+		}
+	}
+	if len(pages) == 0 {
+		return fmt.Errorf("没有可重置的拾取页面")
+	}
+	for _, id := range pages[1:] {
+		tab, detach := AttachTab(ctx, id)
+		err = showStartPage(tab)
+		detach()
+		if err != nil {
+			return err
+		}
+	}
+	tab, detach := AttachTab(ctx, pages[0])
+	defer detach()
+	return clearRunning(tab)
+}
 
 // Unload the old document before clearing site data so it cannot write data back.
 func clearRunning(ctx context.Context) error {

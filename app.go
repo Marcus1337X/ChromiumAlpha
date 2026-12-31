@@ -16,15 +16,16 @@ import (
 )
 
 type App struct {
-	emit      func(string, any)
-	exe       string
-	dir       string
-	manager   browser.Manager
-	mu        sync.Mutex
-	job       *task
-	picker    *elementTask
-	resetting bool
-	latest    atomic.Pointer[status]
+	emit        func(string, any)
+	exe         string
+	dir         string
+	manager     browser.Manager
+	pickBrowser browser.Manager
+	mu          sync.Mutex
+	job         *task
+	picker      *elementTask
+	resetting   bool
+	latest      atomic.Pointer[status]
 }
 
 type task struct {
@@ -155,6 +156,7 @@ func (a *App) shutdown() {
 		<-t.done
 	}
 	a.manager.Close()
+	a.pickBrowser.Close()
 }
 
 type status struct {
