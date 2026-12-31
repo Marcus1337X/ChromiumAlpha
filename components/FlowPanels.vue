@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import FlowIcon from './FlowIcon.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
+import NodeParameters from './parameters/NodeParameters.vue'
 
 defineProps({ nodes: Array })
 const selectedNode = ref(null)
@@ -40,7 +41,7 @@ function onBackgroundClick(event) {
           参数设置
           <span :key="selectedNode.id" class="current-node" aria-live="polite">{{ selectedNode.name }}</span>
         </h2>
-        <p class="description">{{ selectedNode.description || '此操作已移除，请删除该节点。' }}</p>
+        <NodeParameters :key="selectedNode.id" :node="selectedNode" />
       </aside>
     </Transition>
   </div>
@@ -52,6 +53,7 @@ function onBackgroundClick(event) {
   display: grid;
   /* Keep settings at full width while the canvas moves its left edge. */
   grid-template-columns: 100% 40%;
+  grid-template-rows: minmax(0, 1fr);
   overflow: clip;
   transition: grid-template-columns var(--slide);
   height: 100%;
@@ -103,6 +105,9 @@ section {
 }
 
 aside {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
   z-index: 1;
   border-left: 1px solid var(--card-border);
   background: var(--content-background);
@@ -124,13 +129,12 @@ h2 {
   line-height: 20px;
 }
 
-.description {
-  margin: 16px;
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-
 .current-node {
+  min-width: 0;
+  max-width: 50%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   animation: appear 140ms ease-out;
   padding: 0 8px;
   border: 1px solid var(--accent);
