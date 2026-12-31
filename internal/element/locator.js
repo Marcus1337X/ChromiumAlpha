@@ -73,7 +73,14 @@ globalThis.locator ??= (() => {
   }
 
   function peers(root, id) {
-    return [...root.querySelectorAll(CSS.escape(id.tag))].filter(n => !differences(n,id).length)
+    const matches = [...root.querySelectorAll(CSS.escape(id.tag))].filter(n => !differences(n,id).length)
+    // A wrapper and its child often have identical text. Prefer the saved stable key
+    // while it exists, and only consider missing keys when the original key is gone.
+    if (id.key) {
+      const exact = matches.filter(n => identity(n).key === id.key)
+      if (exact.length) return exact
+    }
+    return matches
   }
 
   async function pick(hit, intent) {
@@ -158,12 +165,14 @@ globalThis.locator ??= (() => {
     if (page.origin !== spec.page.origin || page.path !== spec.page.path) return error('PAGE_CHANGED')
     const root = boundary(spec.scope, spec.contextPath)
     if (!root) return error('SCOPE_MISSING')
+    const candidates = peers(root,spec.identity)
     let node, rule
     for (const r of [spec.primary,...spec.fallbacks]) {
+      if (r.kind === 'aria' && !globalThis.recorderBindings) return error('ARIA_UNAVAILABLE')
       let found
       try { found = await query(r, root) } catch { return error('INVALID_RULE') }
       if (!found.length) continue
-      const verified = found.filter(n => valid(n,spec.intent) && !differences(n,spec.identity).length)
+      const verified = found.filter(n => valid(n,spec.intent) && candidates.includes(n))
       if (!verified.length || (node && !verified.includes(node))) {
         const conflicts = verified.length ? ['node'] : [...new Set(found.flatMap(n=>differences(n,spec.identity)))]
         return {...error('IDENTITY_CONFLICT',found.length),rule:r.kind,conflicts}
@@ -171,7 +180,6 @@ globalThis.locator ??= (() => {
       if (verified.length !== 1) return error('AMBIGUOUS', verified.length)
       if (!node) { node = verified[0]; rule = r.kind }
     }
-    const candidates = peers(root,spec.identity)
     if (!node) {
       const result = error(candidates.length ? 'IDENTITY_CONFLICT' : 'NOT_FOUND', candidates.length)
       if (phase === 'probe') result.suggestions = suggest(root, spec.identity)

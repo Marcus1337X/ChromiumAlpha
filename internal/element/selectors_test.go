@@ -16,9 +16,9 @@ func TestOfflineAndLegacyReplay(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Original v2 shape from 3570916, before contextPath was introduced.
+	// Original v2 shape from 3570916, with an empty host path.
 	var legacy Spec
-	if err := json.Unmarshal([]byte(`{"version":2,"generator":{"source":"devtools-recorder","revision":"ce43d32f95704058b19f2a15bc27464838851d38","adapterVersion":1},"intent":"appear","page":{"path":"/"},"scope":[],"identity":{"tag":"a","role":"link","label":"详情"},"primary":{"kind":"css","segments":["a"]},"fallbacks":[]}`), &legacy); err != nil {
+	if err := json.Unmarshal([]byte(`{"version":2,"generator":{"source":"devtools-recorder","revision":"ce43d32f95704058b19f2a15bc27464838851d38","adapterVersion":1},"intent":"appear","page":{"path":"/"},"contextPath":[],"scope":[],"identity":{"tag":"a","role":"link","label":"详情"},"primary":{"kind":"css","segments":["a"]},"fallbacks":[]}`), &legacy); err != nil {
 		t.Fatal(err)
 	}
 	legacy.Page.Origin = eval[string](t, ctx, "location.origin")
@@ -68,6 +68,29 @@ func TestIndependentRules(t *testing.T) {
 		}
 	}
 	t.Log("independently replayed", seen)
+	w, err = open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = w.load(ctx, bundle+"\n;delete globalThis.recorderBindings"); err != nil {
+		t.Fatal(err)
+	}
+	var limited bool
+	if err = w.call(ctx, "", `function(){return !recorder.generate(document.querySelector('a')).some(r=>r.kind==='aria')}`, nil, &limited); err != nil || !limited {
+		t.Fatal("unavailable ARIA", err)
+	}
+	for _, rule := range rules {
+		if rule.Kind != "aria" {
+			continue
+		}
+		only := *spec
+		only.Primary = rule
+		only.Fallbacks = []Rule{}
+		if r, err := w.resolve(ctx, &only, "probe"); err != nil || r.Code != "ARIA_UNAVAILABLE" {
+			t.Fatal(r, err)
+		}
+	}
+	w.release(ctx)
 	bad := *spec
 	bad.Primary = Rule{Kind: "css", Segments: []string{"#no-such-link"}}
 	bad.Fallbacks = []Rule{}

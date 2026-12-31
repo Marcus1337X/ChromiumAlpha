@@ -30,6 +30,7 @@ globalThis.roots ??= (() => {
     return root === document ? path : null
   }
   function follow(path) {
+    if (!Array.isArray(path)) return null
     let root = document
     for (const step of path) {
       if (owner().origin !== step.origin || owner().path !== step.path) return null

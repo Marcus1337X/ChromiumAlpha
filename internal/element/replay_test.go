@@ -1,15 +1,45 @@
 package element
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/cdproto/performance"
+	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 )
+
+func TestSensitiveValues(t *testing.T) {
+	ctx := session(t)
+	var logs bytes.Buffer
+	previous := slog.Default()
+	defer slog.SetDefault(previous)
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	check(t, ctx, `(document.cookie='private=DO_NOT_CAPTURE',query.type='password',query.value='DO_NOT_CAPTURE',true)`)
+	field, err := Pick(ctx, "input", selectAt(t, ctx, "label"), func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Execute(ctx, field, "SENSITIVE_TYPED_VALUE"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(field)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, marker := range []string{"DO_NOT_CAPTURE", "SENSITIVE_TYPED_VALUE", "<form", "outerHTML", "backendNodeId", "objectId", "sessionId"} {
+		if bytes.Contains(raw, []byte(marker)) || strings.Contains(logs.String(), marker) {
+			t.Fatal("unexpected private data in diagnostics or spec")
+		}
+	}
+}
 
 func pick(t *testing.T, ctx context.Context, selector, intent string) *Spec {
 	t.Helper()
@@ -133,13 +163,40 @@ func TestScope(t *testing.T) {
 
 func TestCancel(t *testing.T) {
 	ctx := session(t)
+	if _, err := chromedp.Call(ctx, performance.Enable, performance.EnableParams{}); err != nil {
+		t.Fatal(err)
+	}
+	listeners := func() float64 {
+		metrics, err := chromedp.Call(ctx, performance.GetMetrics, cdp.Empty{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range metrics.Metrics {
+			if m.Name == "JSEventListeners" {
+				return m.Value
+			}
+		}
+		t.Fatal("missing listener metric")
+		return 0
+	}
+	before := listeners()
 	for i := 0; i < 50; i++ {
+		sentinel, e := chromedp.Call(ctx, runtime.Evaluate, runtime.EvaluateParams{Expression: "({})", ObjectGroup: group})
+		if e != nil || sentinel.Result == nil || sentinel.Result.ObjectID == "" {
+			t.Fatal("object group", e)
+		}
 		c, cancel := context.WithTimeout(ctx, 3*time.Second)
 		_, err := Pick(c, "appear", cancel, func() {})
 		cancel()
 		if err == nil {
 			t.Fatal("cancel saved target")
 		}
+		if _, e = chromedp.Call(ctx, runtime.GetProperties, runtime.GetPropertiesParams{ObjectID: sentinel.Result.ObjectID}); e == nil {
+			t.Fatal("retained inspection object", i)
+		}
+	}
+	if after := listeners(); after > before {
+		t.Fatal("listener growth", before, after)
 	}
 	c, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()

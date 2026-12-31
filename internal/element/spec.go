@@ -57,7 +57,7 @@ func (s *Spec) Validate(intent string) error {
 	if s.Version != 2 || s.Generator.Adapter != 1 || s.Generator.Source != "devtools-recorder" {
 		return errors.New("不支持此元素版本，请重新拾取")
 	}
-	if len(s.ContextPath) > 16 {
+	if s.ContextPath == nil || len(s.ContextPath) > 16 {
 		return unsupported
 	}
 	for _, host := range s.ContextPath {
@@ -140,6 +140,7 @@ var messages = map[string]string{
 	"NOT_READY":             "目标当前不可操作，请检查禁用、只读或可见状态",
 	"BLOCKED":               "目标被其他内容遮挡，请检查弹窗或加载遮罩",
 	"REPLACED":              "目标已被替换，请重新定位",
+	"ARIA_UNAVAILABLE":      "当前浏览器无法验证无障碍定位规则",
 	"ACTION_UNCERTAIN":      "操作可能已经生效，请核实后再继续",
 	"RECORDER_UNAVAILABLE":  unavailable.Error(),
 	"PAGE_CHANGED":          changed.Error(),
