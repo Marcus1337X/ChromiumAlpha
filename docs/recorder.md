@@ -45,7 +45,7 @@
 
 [框架路由](../internal/element/frames.go) 按页面上的框架宿主匹配 Chrome 返回的 FrameID。同进程框架使用各自的隔离上下文，跨进程框架按目标 ID 自动附加独立会话。拾取中框架树变化会取消本次请求，重新拾取时再附加。刷新后重新解析宿主链。拾取和视口内测试逐层检查框架遮挡。执行等待只检查 DOM 存在性，框架丢失不视为元素消失。
 
-测试定位可选[局部预览](../internal/element/preview.go)，整块区域像素化，敏感控件另行覆盖。预览仅用于本次查看，不写入流程。精确规则全部未命中时，仅在原范围内按稳定标识、名称及标签给出至多三条建议，排除冲突并标出在所属视口的大致位置。建议不参与执行。
+测试定位可选[局部预览](../internal/element/preview.go)，按浏览器实际显示内容截取原图并标出目标，不额外遮挡输入框或周边内容。预览仅用于本次查看，不写入流程。精确规则全部未命中时，仅在原范围内按稳定标识、名称及标签给出至多三条建议，排除冲突并标出在所属视口的大致位置。建议不参与执行。
 
 [上游目录](../internal/element/upstream) 收录同一固定提交的 Recorder 选择器及其依赖，Text 和 Pierce 仅调整模块引用路径。Chromium 源码遵循 BSD-3-Clause，Puppeteer 的 PierceQuerySelector、TextContent 和 TextQuerySelector 遵循 Apache-2.0。构建使用 package-lock.json 中的 Rolldown，将两份许可全文附在生成脚本中。运行无需打开 DevTools 或下载选择器。升级时核对源码、依赖、文件头、默认属性和候选形状，更新 revision 及校验值，再验证新旧目标。
 

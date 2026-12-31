@@ -176,7 +176,7 @@ func TestTarget(ctx context.Context, s *Spec, intent string, preview bool) (Repo
 			return r, errors.New("目标在视口外或框架被遮挡")
 		}
 		if preview {
-			r.Preview, err = maskedPreview(route.frames[0].ctx, f, rect)
+			r.Preview, err = capturePreview(route.frames[0].ctx, rect)
 			if err != nil {
 				return r, err
 			}

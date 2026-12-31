@@ -175,7 +175,7 @@ async function run(pageId) {
       <div aria-live="polite" :class="{ failure: error }">
         {{ messages[phase] || error || (node.element ? status || '上次验证 · 唯一匹配' : '请选择网页元素') }}
       </div>
-      <img v-if="preview" class="preview" :src="'data:image/png;base64,' + preview" alt="已遮蔽的目标区域">
+      <img v-if="preview" class="preview" :src="'data:image/png;base64,' + preview" alt="目标元素及周边网页内容">
       <ol v-if="suggestions.length" class="suggestions">
         <li v-for="(item, index) in suggestions" :key="index">
           {{ item.evidence.join('、') }}一致 · {{ item.position }}
