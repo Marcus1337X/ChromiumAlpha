@@ -10,6 +10,13 @@
   user-select: text;
 }
 .parameters:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.parameters:not(:has(> .param-group)) {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  text-align: center;
+  color: var(--text-muted);
+}
 .parameters * { box-sizing: border-box; }
 .parameters .param-group {
   display: grid;

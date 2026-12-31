@@ -13,16 +13,6 @@ defineProps({
       <slot name="inputs" />
       <slot name="choices" />
     </div>
-    <p v-else class="empty">{{ emptyText }}</p>
+    <span v-else>{{ emptyText }}</span>
   </div>
 </template>
-
-<style scoped>
-.empty {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  margin: 0;
-  color: var(--text-muted);
-}
-</style>
