@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/chromedp/chromedp"
 )
 
 func TestBrowserFlow(t *testing.T) {
@@ -32,7 +30,6 @@ func TestBrowserFlow(t *testing.T) {
 		}
 		events <- v.(status)
 	}}
-	a.manager.Options = []chromedp.ExecAllocatorOption{chromedp.Flag("no-proxy-server", true)}
 	defer a.shutdown()
 	await := func(state, detail string) {
 		t.Helper()

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 )
 
@@ -21,7 +22,6 @@ const (
 // Manager owns one Chrome process and its initial automation target.
 // Calls to Ensure and Close must be serialized by the caller.
 type Manager struct {
-	Options         []chromedp.ExecAllocatorOption
 	allocatorCancel context.CancelFunc
 	targetCancel    context.CancelFunc
 	targetCtx       context.Context
@@ -71,6 +71,7 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		chromedp.UserDataDir(profile),
 		chromedp.StartTimeout(startTimeout),
 		chromedp.Flag("no-first-run", true),
+		chromedp.Flag("no-startup-window", true),
 		chromedp.Flag("enable-automation", true),
 		chromedp.Flag("disable-background-networking", true),
 		chromedp.Flag("disable-default-apps", true),
@@ -82,10 +83,14 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		options = append(options, chromedp.Flag("headless", true))
 	}
 
-	allocatorCtx, allocatorCancel := chromedp.NewExecAllocator(context.Background(), append(options, m.Options...)...)
+	allocatorCtx, allocatorCancel := chromedp.NewExecAllocator(context.Background(), options...)
 	targetCtx, targetCancel := chromedp.NewContext(allocatorCtx)
-	// Configure the managed target before its first workflow navigation.
-	_, err = chromedp.Call(targetCtx, emulation.SetLocaleOverride, emulation.SetLocaleOverrideParams{Locale: "en_US"})
+	// Own the first tab instead of racing Chrome's startup navigation.
+	newWindow := true
+	_, err = chromedp.CallBrowser(targetCtx, target.CreateTarget, target.CreateTargetParams{URL: "about:blank", NewWindow: &newWindow})
+	if err == nil {
+		_, err = chromedp.Call(targetCtx, emulation.SetLocaleOverride, emulation.SetLocaleOverrideParams{Locale: "en_US"})
+	}
 	if err == nil {
 		_, err = chromedp.Call(targetCtx, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: "America/New_York"})
 	}

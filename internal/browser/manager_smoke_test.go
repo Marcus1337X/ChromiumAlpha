@@ -2,7 +2,6 @@ package browser
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -54,38 +53,6 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 	}
 
 	m := new(Manager)
-	netlog := filepath.Join(t.TempDir(), "netlog.json")
-	m.Options = []chromedp.ExecAllocatorOption{chromedp.Flag("log-net-log", netlog)}
-	defer func() {
-		if !t.Failed() {
-			return
-		}
-		var log struct {
-			Constants struct{ LogEventTypes map[string]int }
-			Events    []struct {
-				Type   int
-				Params map[string]any
-			}
-		}
-		data, err := os.ReadFile(netlog)
-		if err != nil {
-			t.Log(err)
-			return
-		}
-		if err = json.Unmarshal(data, &log); err != nil {
-			t.Log(err)
-			return
-		}
-		names := map[int]string{}
-		for k, v := range log.Constants.LogEventTypes {
-			names[v] = k
-		}
-		for _, e := range log.Events {
-			if e.Params["net_error"] != nil || strings.Contains(fmt.Sprint(e.Params["url"]), "localhost") {
-				t.Log("NetLog", names[e.Type], e.Params["net_error"], e.Params["url"])
-			}
-		}
-	}()
 	profile := filepath.Join(t.TempDir(), "profile")
 	if err := os.MkdirAll(filepath.Join(profile, "Default"), 0700); err != nil {
 		t.Fatal(err)
