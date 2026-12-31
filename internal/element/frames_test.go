@@ -12,6 +12,52 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
+func TestScrolledFrame(t *testing.T) {
+	ctx := session(t)
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<!doctype html><style>
+ body{margin:0} #pane{overflow:auto;height:200px;width:500px}
+ iframe{display:block;border:4px solid black;transform:scale(1.25);transform-origin:top left}
+ </style><div id="pane"><div style="height:600px"></div>
+ <iframe id="embedded" srcdoc="<body style='margin:0'><button style='display:block;width:144px;height:64px'>Scaled</button>"></iframe>
+ <div style="height:400px"></div></div><script>pane.scrollTop=600</script>`)
+	}))
+	defer site.Close()
+	if err := chromedp.Do(ctx, chromedp.Navigate(site.URL)); err != nil {
+		t.Fatal(err)
+	}
+	c, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	spec, err := Pick(c, "appear", func() {
+		if err := chromedp.Do(ctx, chromedp.MouseEvent(chromedp.MouseMoved, 95, 45), chromedp.MouseClickXY(95, 45)); err != nil {
+			t.Fatal(err)
+		}
+	}, func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spec.Page.Path != "about:srcdoc" || spec.Identity.Label != "Scaled" {
+		t.Fatal("unexpected frame target", spec)
+	}
+	if err := chromedp.Do(ctx, chromedp.Reload()); err != nil {
+		t.Fatal(err)
+	}
+	var route route
+	defer route.close()
+	f, local, err := route.follow(ctx, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := f.resolve(f.ctx, local, "probe")
+	if err != nil || report.Code != "OK" {
+		t.Fatal(report, err)
+	}
+	rect, ok := f.project(report)
+	if !ok || rect.X != 95 || rect.Y != 45 || rect.Width != 180 || rect.Height != 80 {
+		t.Fatal("scaled frame bounds", rect)
+	}
+}
+
 func TestNested(t *testing.T) {
 	ctx := session(t)
 	var remote string

@@ -26,7 +26,7 @@ type world struct {
 const group = "ChromiumAlpha.Elements"
 
 var changed = errors.New("页面已切换，请回到目标页面重新拾取")
-var unsupported = errors.New("当前版本暂不支持这个嵌套区域")
+var unsupported = errors.New("无法定位此区域，请选择框架或开放式组件内的具体元素")
 var unavailable = errors.New("定位组件未能加载，原目标已保留")
 
 func enter(ctx context.Context) (world, error) {
@@ -100,7 +100,7 @@ func (w world) call(ctx context.Context, object runtime.RemoteObjectID, fn strin
 func (w world) release(ctx context.Context) {
 	clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 	defer cancel()
-	w.load(clean, "globalThis.locator?.clear()")
+	w.load(clean, "globalThis.locator?.clear();delete globalThis.roots?.owners")
 	chromedp.Call(clean, runtime.ReleaseObjectGroup, runtime.ReleaseObjectGroupParams{ObjectGroup: group})
 }
 
@@ -127,10 +127,8 @@ func (w world) inspect(ctx context.Context, ready func()) (id cdp.BackendNodeID,
 			r.id = e.BackendNodeID
 		case *overlay.EventInspectModeCanceled:
 			r.err = errors.New("已取消拾取，原目标已保留")
-		case *page.EventFrameNavigated:
-			if e.Frame.ID != w.frame {
-				return
-			}
+		case *page.EventFrameNavigated, *page.EventFrameAttached, *page.EventFrameDetached:
+			// A changed frame tree invalidates the active set of inspection sessions.
 			r.err = changed
 		case *page.EventNavigatedWithinDocument:
 			if e.FrameID != w.frame {

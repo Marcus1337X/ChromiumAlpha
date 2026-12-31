@@ -178,7 +178,8 @@ func TestDocument(t *testing.T) {
 	if err = w.load(ctx, bundle); err != nil {
 		t.Fatal(err)
 	}
-	for _, expr := range []string{"document.querySelector('iframe')", "document.getElementById('host')"} {
+	for _, expr := range []string{"document.querySelector('iframe')", "document.getElementById('host')",
+		`(()=>{const h=document.createElement('div');document.body.append(h);const root=h.attachShadow({mode:'closed'});root.innerHTML='<button>private</button>';return root.firstChild})()`} {
 		var report Report
 		if err := w.call(ctx, "", "function(){return locator.pick("+expr+",'appear')}", nil, &report); err != nil || report.Code != "CONTEXT_UNSUPPORTED" {
 			t.Fatal(report, err)

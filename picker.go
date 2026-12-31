@@ -175,7 +175,8 @@ func (a *App) ElementTask(token, data string, probe bool, pageID string) (string
 	if probe {
 		report, failure := element.TestTarget(ctx, node.Element, intent, node.Preview)
 		result, err = report, failure
-		if len(report.Suggestions) > 0 {
+		// Return the structured failure to the panel so it can offer manual re-picking.
+		if (report.Code == "NOT_FOUND" || report.Code == "IDENTITY_CONFLICT") && len(report.Suggestions) > 0 {
 			err = nil
 		}
 	} else {

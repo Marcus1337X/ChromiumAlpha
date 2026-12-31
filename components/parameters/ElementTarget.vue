@@ -178,7 +178,7 @@ async function run(pageId) {
       <img v-if="preview" class="preview" :src="'data:image/png;base64,' + preview" alt="已遮蔽的目标区域">
       <ol v-if="suggestions.length" class="suggestions">
         <li v-for="(item, index) in suggestions" :key="index">
-          {{ item.evidence.join('、') }}一致 · {{ item.visible ? '可见' : '已隐藏' }}
+          {{ item.evidence.join('、') }}一致 · {{ item.position }}
         </li>
       </ol>
       <div v-if="pages.length" class="pages">

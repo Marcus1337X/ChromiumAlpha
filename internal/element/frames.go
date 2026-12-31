@@ -172,11 +172,11 @@ func (r *route) selectNode(ctx context.Context, ready func()) (*frame, runtime.R
 	for i := 0; i < len(r.frames); i++ {
 		f := r.frames[i]
 		var count int
-		if err := f.call(f.ctx, "", "function(){return roots.frames().length}", nil, &count); err != nil {
+		if err := f.call(f.ctx, "", "function(){roots.owners=roots.frames();return roots.owners.length}", nil, &count); err != nil {
 			return nil, "", err
 		}
 		for j := 0; j < count; j++ {
-			owner, err := f.reference("function(i){return roots.frames()[i]}", j)
+			owner, err := f.reference("function(i){return roots.owners[i]}", j)
 			if err != nil {
 				return nil, "", err
 			}

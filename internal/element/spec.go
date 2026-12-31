@@ -67,7 +67,8 @@ func (s *Spec) Validate(intent string) error {
 	}
 	u, err := url.Parse(s.Page.Origin)
 	id := s.Identity
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || !strings.HasPrefix(s.Page.Path, "/") {
+	embedded := s.Page.Path == "about:srcdoc" || s.Page.Path == "about:blank"
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || (!embedded && !strings.HasPrefix(s.Page.Path, "/")) {
 		return reason("INVALID_RULE")
 	}
 	if s.Intent != intent || s.Scope == nil || len(s.Scope) > 6 || s.Fallbacks == nil || len(s.Fallbacks) > 2 {
@@ -120,7 +121,7 @@ type Report struct {
 	Height      float64 `json:"height"`
 	Suggestions []struct {
 		Evidence []string `json:"evidence"`
-		Visible  bool     `json:"visible"`
+		Position string   `json:"position"`
 	} `json:"suggestions,omitempty"`
 	Preview   string  `json:"preview,omitempty"`
 	X         float64 `json:"x"`

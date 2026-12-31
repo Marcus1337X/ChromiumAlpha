@@ -1,9 +1,14 @@
 // Host descriptions survive document replacement. Live nodes never leave this world.
 globalThis.roots ??= (() => {
-  const owner = () => ({origin:location.origin, path:location.pathname})
+  function owner() {
+    const embedded = window !== top && location.protocol === 'about:' && ['srcdoc','blank'].includes(location.pathname)
+    return {origin:self.origin, path:embedded ? 'about:' + location.pathname : location.pathname}
+  }
   const keys = ['data-order-id','data-key','data-testid','name','id','aria-label','title']
-  const safe = value => value && value.length <= 128 && !/password|secret|cookie|token|[a-z0-9_-]{36,}|https?:\/\//i.test(value)
+  const sensitive = /password|secret|cookie|token|[a-z0-9_-]{36,}|https?:\/\/|[\w.+-]+@[\w.-]+\.\w+|\d{11,}/i
+  const safe = value => value && value.length <= 128 && !sensitive.test(value)
   function describe(node, kind) {
+    if (!/^https?:/.test(owner().origin) || sensitive.test(owner().path)) return null
     const root = node.getRootNode()
     const tag = node.localName
     const peers = [...root.querySelectorAll(CSS.escape(tag))]
@@ -27,7 +32,7 @@ globalThis.roots ??= (() => {
   function follow(path) {
     let root = document
     for (const step of path) {
-      if (location.origin !== step.origin || location.pathname !== step.path) return null
+      if (owner().origin !== step.origin || owner().path !== step.path) return null
       const hosts = [...root.querySelectorAll(CSS.escape(step.tag))].filter(n =>
         !step.name || n.getAttribute(step.name) === step.value)
       if (hosts.length !== 1) return null
@@ -52,9 +57,8 @@ globalThis.roots ??= (() => {
   }
   function view(node) {
     const r = node.getBoundingClientRect()
-    const x = r.left + node.clientLeft, y = r.top + node.clientTop
-    const width = node.clientWidth, height = node.clientHeight
-    return {x,y,width,height,scaleX:r.width/node.offsetWidth || 1,scaleY:r.height/node.offsetHeight || 1}
+    const scaleX = r.width/node.offsetWidth || 1, scaleY = r.height/node.offsetHeight || 1
+    return {x:r.left + node.clientLeft*scaleX, y:r.top + node.clientTop*scaleY, scaleX, scaleY}
   }
   function topAt(node,x,y) {
     let child = node
@@ -65,5 +69,5 @@ globalThis.roots ??= (() => {
     }
     return true
   }
-  return {chain,follow,frames,inspectFrame,view,topAt}
+  return {owner,chain,follow,frames,inspectFrame,view,topAt}
 })()

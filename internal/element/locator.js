@@ -106,12 +106,13 @@ globalThis.locator ??= (() => {
       rules.splice(1)
       rules.unshift(...first)
     }
-    if (!rules.length || !/^https?:$/.test(location.protocol) || sensitive.test(location.pathname)) return error('NO_SUPPORTED_SELECTOR')
+    const page = roots.owner()
+    if (!rules.length || !/^https?:/.test(page.origin) || sensitive.test(page.path)) return error('NO_SUPPORTED_SELECTOR')
     const kind = id.role === 'textbox' ? '输入框' : ({button:'按钮',link:'链接'})[id.role] || '元素'
     const spec = {
       version:2, generator:{source:'devtools-recorder',revision:recorder.revision,adapterVersion:1},
       intent, name:(id.label || id.name || id.key) + ' · ' + kind,
-      page:{origin:location.origin,path:location.pathname}, contextPath, scope,
+      page, contextPath, scope,
       identity:id, primary:rules[0], fallbacks:rules.slice(1),
     }
     const report = await resolve(spec, 'probe')
@@ -136,14 +137,21 @@ globalThis.locator ??= (() => {
       if (id.role !== a.role || id.type !== a.type || !valid(n)) continue
       if (['key','name','label'].some(k => id[k] && a[k] && id[k] !== a[k])) continue
       const evidence = [['key','标识'],['name','名称'],['label','标签']].filter(([key]) => id[key] && id[key] === a[key])
-      if (evidence.length) ranked.push({evidence:evidence.map(pair=>pair[1]),visible:geometry(n).visible})
+      if (!evidence.length) continue
+      const {visible,viewport,x,y} = geometry(n)
+      const row = y < innerHeight/3 ? 0 : y < innerHeight*2/3 ? 1 : 2
+      const column = x < innerWidth/3 ? 0 : x < innerWidth*2/3 ? 1 : 2
+      const position = !visible ? '已隐藏' : !viewport ? '视口外' :
+        ['左上方','上方','右上方','左侧','中央','右侧','左下方','下方','右下方'][row*3+column]
+      ranked.push({evidence:evidence.map(pair=>pair[1]),visible,position})
     }
     ranked.sort((a,b)=>b.evidence.length-a.evidence.length || Number(b.visible)-Number(a.visible))
     return ranked.slice(0,3)
   }
 
   async function resolve(spec, phase) {
-    if (location.origin !== spec.page.origin || location.pathname !== spec.page.path) return error('PAGE_CHANGED')
+    const page = roots.owner()
+    if (page.origin !== spec.page.origin || page.path !== spec.page.path) return error('PAGE_CHANGED')
     const root = boundary(spec.scope, spec.contextPath)
     if (!root) return error('SCOPE_MISSING')
     let node, rule
