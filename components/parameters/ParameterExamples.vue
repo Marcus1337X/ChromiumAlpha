@@ -1,8 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import ParameterInput from './ParameterInput.vue'
-import ParameterChoices from './ParameterChoices.vue'
-import ParameterSwitch from './ParameterSwitch.vue'
+import { ParameterForm, ParameterInput, ParameterChoices, ParameterSwitch } from './index.js'
 
 const url = ref('')
 const checked = ref({})
@@ -30,28 +28,24 @@ const fields = [
 </script>
 
 <template>
-  <section class="param-group" aria-label="参数控件示例">
-    <div class="example-heading">
-      <h3>控件示例</h3>
-      <span class="param-hint">仅供预览，不保存到流程</span>
-    </div>
-    <ParameterInput v-model="url" label="网页地址" type="url" placeholder="https://example.com" @blur="checked.url = true"
-                    :error="urlError" />
-    <div class="param-pair">
-      <ParameterInput v-model="timeout" label="超时时间" type="number" unit="秒" min="1" max="300" required
-                      @blur="checked.timeout = true"
-                      :error="checked.timeout && (!Number.isInteger(timeout) || timeout < 1 || timeout > 300) ? '请输入 1 至 300 的整数' : ''" />
-      <ParameterInput v-model="retries" label="重试次数" type="number" min="0" max="5"
-                      hint="0 表示不重试" @blur="checked.retries = true"
-                      :error="checked.retries && retries !== '' && (!Number.isInteger(retries) || retries < 0 || retries > 5) ? '请输入 0 至 5 的整数' : ''" />
-    </div>
-    <ParameterInput v-model="note" label="备注" type="textarea" placeholder="例如，打开订单列表后核对日期" />
-    <ParameterChoices v-model="target" label="打开位置" :options="targets" inline />
-    <ParameterSwitch v-model="wait" label="等待页面加载完成" />
-    <ParameterChoices v-model="records" label="记录内容（可多选）" :options="fields" multiple />
-  </section>
+  <ParameterForm label="参数控件示例">
+    <template #inputs>
+      <ParameterInput v-model="url" label="网页地址" type="url" placeholder="https://example.com"
+                      :error="urlError" @blur="checked.url = true" />
+      <div class="param-pair">
+        <ParameterInput v-model="timeout" label="超时时间" type="number" unit="秒" min="1" max="300" required
+                        @blur="checked.timeout = true"
+                        :error="checked.timeout && (!Number.isInteger(timeout) || timeout < 1 || timeout > 300) ? '请输入 1 至 300 的整数' : ''" />
+        <ParameterInput v-model="retries" label="重试次数" type="number" min="0" max="5"
+                        hint="0 表示不重试" @blur="checked.retries = true"
+                        :error="checked.retries && retries !== '' && (!Number.isInteger(retries) || retries < 0 || retries > 5) ? '请输入 0 至 5 的整数' : ''" />
+      </div>
+      <ParameterInput v-model="note" label="备注" type="textarea" />
+    </template>
+    <template #choices>
+      <ParameterChoices v-model="target" label="打开位置" :options="targets" inline />
+      <ParameterSwitch v-model="wait" label="等待页面加载完成" />
+      <ParameterChoices v-model="records" label="记录内容（可多选）" :options="fields" multiple />
+    </template>
+  </ParameterForm>
 </template>
-
-<style scoped>
-.example-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-</style>

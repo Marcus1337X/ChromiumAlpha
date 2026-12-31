@@ -34,4 +34,7 @@ ChromiumAlpha 是编排和执行浏览器自动化任务的桌面软件。「流
 
 采用 Windows 11 Fluent Design System 浅色模式。新增或修改界面前，先阅读并遵循[界面配色规范](COLORS.md)。
 
-新增或修改节点、参数设置和相关提示时，先查阅[参数组件与规范](components/parameters/README.md)，遵循[文案规范](components/parameters/COPY.md)和[布局规范](components/parameters/LAYOUT.md)。参数面板默认输入在上、选择在下。仅当选择项决定输入框是否显示时，才将它放在对应输入框之前。只展示真实参数，常用项平铺，保留留白，不放控件示例或重复说明。
+新增或修改节点、参数设置和相关提示时，先查阅[参数组件与规范](components/parameters/README.md)，遵循[文案规范](components/parameters/COPY.md)和[布局规范](components/parameters/LAYOUT.md)。
+
+- 从[组件库入口](components/parameters/index.js)复用现有控件。使用 `ParameterForm` 统一布局，输入在上、选择在下。仅当选择项决定输入框是否显示时，才将它放在对应输入框之前。
+- 只展示真实参数，常用项平铺，保留留白，不放控件示例或重复说明。

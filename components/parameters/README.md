@@ -4,9 +4,19 @@
 
 ## 入口
 
+- 统一从 [index.js](index.js) 按需导入。每个节点表单只使用一个 [ParameterForm](ParameterForm.vue)，由它加载公共样式并固定字段顺序。
 - [NodeParameters.vue](NodeParameters.vue) 接收当前节点。标题由外层 [FlowPanels.vue](../FlowPanels.vue) 提供，切换节点时重建参数内容，清除旧节点的临时提示。
 - [ParameterExamples.vue](ParameterExamples.vue) 只作开发参考。预览和正式版都不在节点面板中加载示例。
 - [parameters.css](parameters.css) 集中管理通用尺寸、间距和输入状态。颜色沿用 [COLORS.md](../../COLORS.md) 和 [App.vue](../../App.vue) 中的变量。
+
+## 排列规则
+
+| 位置 | 内容 |
+| --- | --- |
+| `#inputs` | 单行、多行、数字输入框。两个关联短数值可用 `param-pair` 并排 |
+| `#choices` | 单选、多选、分段选择器、开关。若某个选择决定输入框是否显示，将该输入框紧跟在控制项后 |
+
+只提供需要的插槽。两个插槽都省略时显示「无需设置」。`label` 是面板的无障碍名称，不额外渲染标题。不要用 CSS 改变字段顺序，也不要为每个操作复制边框、间距或窄栏样式。
 
 ## 组件选择
 
@@ -31,8 +41,20 @@
 以下仅示意结构，字段和范围以真实操作为准。
 
 ```vue
-<section class="param-group" aria-label="页面加载">
-  <ParameterInput v-model="node.url" type="url" label="网页地址" />
-  <ParameterSwitch v-model="node.waitForLoad" label="等待页面加载完成" />
-</section>
+<script setup>
+import { ParameterForm, ParameterInput, ParameterSwitch } from './index.js'
+
+defineProps({ node: Object })
+</script>
+
+<template>
+  <ParameterForm label="页面加载参数">
+    <template #inputs>
+      <ParameterInput v-model="node.url" type="url" label="网页地址" />
+    </template>
+    <template #choices>
+      <ParameterSwitch v-model="node.waitForLoad" label="等待页面加载完成" />
+    </template>
+  </ParameterForm>
+</template>
 ```
