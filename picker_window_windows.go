@@ -1,9 +1,9 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"runtime"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -13,20 +13,22 @@ import (
 var (
 	user32          = windows.NewLazySystemDLL("user32.dll")
 	findWindow      = user32.NewProc("FindWindowExW")
-	createWindow    = user32.NewProc("CreateWindowExW")
-	destroyWindow   = user32.NewProc("DestroyWindow")
-	windowRect      = user32.NewProc("GetWindowRect")
-	windowDPI       = user32.NewProc("GetDpiForWindow")
-	isMinimized     = user32.NewProc("IsIconic")
+	getPlacement    = user32.NewProc("GetWindowPlacement")
+	setPlacement    = user32.NewProc("SetWindowPlacement")
+	getStyle        = user32.NewProc("GetWindowLongW")
+	getWindow       = user32.NewProc("GetWindow")
 	positionWindow  = user32.NewProc("SetWindowPos")
-	peekMessage     = user32.NewProc("PeekMessageW")
-	dispatchMessage = user32.NewProc("DispatchMessageW")
-	sendMessage     = user32.NewProc("SendMessageW")
-	dwmAttribute    = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmGetWindowAttribute")
+	windowFromPoint = user32.NewProc("WindowFromPoint")
+	ancestor        = user32.NewProc("GetAncestor")
+	setHook         = user32.NewProc("SetWindowsHookExW")
+	unhook          = user32.NewProc("UnhookWindowsHookEx")
+	nextHook        = user32.NewProc("CallNextHookEx")
+	getMessage      = user32.NewProc("GetMessageW")
+	postThread      = user32.NewProc("PostThreadMessageW")
 )
 
-func pickerWindow(pid uint32) uintptr {
-	class, _ := windows.UTF16PtrFromString("Chrome_WidgetWin_1")
+func visibleWindow(pid uint32, name string) uintptr {
+	class, _ := windows.UTF16PtrFromString(name)
 	var hwnd uintptr
 	for {
 		hwnd, _, _ = findWindow.Call(0, hwnd, uintptr(unsafe.Pointer(class)), 0)
@@ -41,27 +43,68 @@ func pickerWindow(pid uint32) uintptr {
 	}
 }
 
-// DWM caption bounds are window-relative. Chrome can draw its own caption
-// buttons, in which case use the visible frame and three 46-DIP controls.
-func cancelBounds(owner uintptr) (windows.Rect, bool) {
-	var frame, buttons windows.Rect
-	ok, _, _ := windowRect.Call(owner, uintptr(unsafe.Pointer(&frame)))
-	minimized, _, _ := isMinimized.Call(owner)
-	if ok == 0 || minimized != 0 {
-		return windows.Rect{}, false
+// WINDOWPLACEMENT keeps normal bounds in workspace coordinates and records
+// maximisation separately, so restoring it never mixes monitor coordinate systems.
+type placement struct {
+	length, flags, show    uint32
+	minX, minY, maxX, maxY int32
+	normal                 windows.Rect
+}
+type clientState struct {
+	hwnd, previous     uintptr
+	placement          placement
+	pinned, foreground bool
+}
+
+func pinned(hwnd uintptr) bool {
+	style, _, _ := getStyle.Call(hwnd, ^uintptr(19)) // GWL_EXSTYLE
+	return style&8 != 0                              // WS_EX_TOPMOST
+}
+func captureClient(hwnd uintptr) (clientState, error) {
+	w := clientState{hwnd: hwnd}
+	w.placement.length = uint32(unsafe.Sizeof(w.placement))
+	if ok, _, _ := getPlacement.Call(hwnd, uintptr(unsafe.Pointer(&w.placement))); ok == 0 {
+		return w, errors.New("无法读取客户端窗口状态")
 	}
-	dpi, _, _ := windowDPI.Call(owner)
-	px := func(value int32) int32 { return (value*int32(dpi) + 48) / 96 }
-	hr, _, _ := dwmAttribute.Call(owner, 5, uintptr(unsafe.Pointer(&buttons)), unsafe.Sizeof(buttons))
-	x, y := frame.Left+buttons.Left, frame.Top+buttons.Top
-	if hr != 0 || buttons.Right-buttons.Left < px(90) || buttons.Bottom <= buttons.Top {
-		var visible windows.Rect
-		if hr, _, _ := dwmAttribute.Call(owner, 9, uintptr(unsafe.Pointer(&visible)), unsafe.Sizeof(visible)); hr == 0 {
-			frame = visible
+	w.foreground = uintptr(windows.GetForegroundWindow()) == hwnd
+	w.pinned = pinned(hwnd)
+	w.previous, _, _ = getWindow.Call(hwnd, 3) // GW_HWNDPREV
+	return w, nil
+}
+
+func (w clientState) restore(show func(bool)) error {
+	const flags = 1 | 2 | 16 // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+	const topmost, notTopmost = ^uintptr(0), ^uintptr(1)
+	if !w.foreground && w.placement.show != 3 {
+		w.placement.show = 4 // SW_SHOWNOACTIVATE
+	}
+	if ok, _, _ := setPlacement.Call(w.hwnd, uintptr(unsafe.Pointer(&w.placement))); ok == 0 {
+		show(true)
+		return errors.New("无法还原客户端窗口状态")
+	}
+	if w.foreground {
+		show(true)
+	}
+	place := func(after uintptr) bool {
+		ok, _, _ := positionWindow.Call(w.hwnd, after, 0, 0, 0, 0, flags)
+		return ok != 0
+	}
+	// A Chrome click can deny foreground activation. Return a formerly
+	// foreground client to the front of its own band, preserving its pin state.
+	if w.pinned || w.foreground && uintptr(windows.GetForegroundWindow()) != w.hwnd {
+		if !place(topmost) {
+			return errors.New("无法还原客户端窗口层级")
 		}
-		x, y = frame.Right-px(138), frame.Top
 	}
-	return windows.Rect{Left: x - px(66), Top: y + px(4), Right: x - px(6), Bottom: y + px(30)}, true
+	if !w.pinned && pinned(w.hwnd) && !place(notTopmost) {
+		return errors.New("无法取消临时置顶")
+	}
+	if !w.foreground && w.previous != 0 && windows.IsWindowVisible(windows.HWND(w.previous)) && pinned(w.previous) == w.pinned {
+		if !place(w.previous) {
+			return errors.New("无法还原客户端窗口层级")
+		}
+	}
+	return nil
 }
 
 type pickerMessage struct {
@@ -73,92 +116,103 @@ type pickerMessage struct {
 	private        uint32
 }
 
-// An owned, non-activating popup stays above only this Chrome window, without
-// modifying its process, tab contents, focus or native caption controls.
-func showPickerCancel(ctx context.Context, pid uint32, cancel context.CancelFunc) (func(), error) {
-	owner := pickerWindow(pid)
+type rightCancel struct {
+	owner    uintptr
+	cancel   func()
+	pressed  atomic.Bool
+	released chan struct{}
+}
+
+var currentCancel atomic.Pointer[rightCancel]
+
+func (c *rightCancel) press(hwnd uintptr) bool {
+	root, _, _ := ancestor.Call(hwnd, 2) // GA_ROOT
+	if root != c.owner {
+		return false
+	}
+	c.pressed.Store(true)
+	c.cancel()
+	return true
+}
+
+// Chrome's inspect overlay consumes page mouse events. Intercept only a
+// right-button press over the selected Chrome window, before it reaches CDP.
+var mouseCallback = windows.NewCallback(func(code int32, msg uintptr, point *uint64) uintptr {
+	if code == 0 && (msg == 0x204 || msg == 0x205) {
+		if c := currentCancel.Load(); c != nil {
+			if msg == 0x205 && c.pressed.Swap(false) {
+				select {
+				case c.released <- struct{}{}:
+				default:
+				}
+				return 1
+			}
+			if msg == 0x204 { // WM_RBUTTONDOWN, POINT is first in MSLLHOOKSTRUCT.
+				hwnd, _, _ := windowFromPoint.Call(uintptr(*point))
+				if c.press(hwnd) {
+					return 1
+				}
+			}
+		}
+	}
+	result, _, _ := nextHook.Call(0, uintptr(code), msg, uintptr(unsafe.Pointer(point)))
+	return result
+})
+
+func listenRightClick(owner uintptr, cancel func()) (func(), error) {
 	if owner == 0 {
 		return nil, errors.New("找不到拾取环境窗口")
 	}
-	live, stop := context.WithCancel(ctx)
-	ready := make(chan error, 1)
+	const stopMessage = 0x8001
+	c := &rightCancel{owner: owner, cancel: cancel, released: make(chan struct{}, 1)}
+	ready := make(chan uint32)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
-		class, _ := windows.UTF16PtrFromString("BUTTON")
-		label, _ := windows.UTF16PtrFromString("取消")
-		const noActivateTool = 0x08000080
-		const popup = 0x80000000
-		hwnd, _, _ := createWindow.Call(noActivateTool, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(label)), popup, 0, 0, 0, 0, owner, 0, 0, 0)
-		if hwnd == 0 {
-			ready <- errors.New("无法创建取消按钮")
-			return
-		}
-		defer destroyWindow.Call(hwnd)
-		var previous windows.Rect
-		follow := func() bool {
-			rect, ok := cancelBounds(owner)
-			if !ok {
-				return false
-			}
-			if rect != previous {
-				const showWithoutActivation = 0x0050
-				placed, _, _ := positionWindow.Call(hwnd, 0, uintptr(rect.Left), uintptr(rect.Top), uintptr(rect.Right-rect.Left), uintptr(rect.Bottom-rect.Top), showWithoutActivation)
-				if placed == 0 {
-					return false
-				}
-				previous = rect
-			}
-			return true
-		}
-		if !follow() {
-			ready <- errors.New("无法定位拾取环境窗口")
-			return
-		}
-		ready <- nil
-		tick := time.NewTicker(20 * time.Millisecond)
-		defer tick.Stop()
 		var msg pickerMessage
-		pressed := false
+		// Ensure the worker has a message queue before the caller may stop it.
+		user32.NewProc("PeekMessageW").Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0, 0)
+		var module windows.Handle
+		if windows.GetModuleHandleEx(windows.GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, nil, &module) != nil {
+			ready <- 0
+			return
+		}
+		hook, _, _ := setHook.Call(14, mouseCallback, uintptr(module), 0) // WH_MOUSE_LL
+		if hook == 0 {
+			ready <- 0
+			return
+		}
+		defer unhook.Call(hook)
+		currentCancel.Store(c)
+		defer currentCancel.Store(nil)
+		ready <- windows.GetCurrentThreadId()
 		for {
-			select {
-			case <-live.Done():
+			ok, _, _ := getMessage.Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0)
+			if int32(ok) <= 0 {
+				cancel()
 				return
-			case <-tick.C:
-				if !follow() {
-					cancel()
-					return
-				}
-				for {
-					found, _, _ := peekMessage.Call(uintptr(unsafe.Pointer(&msg)), hwnd, 0, 0, 1)
-					if found == 0 {
-						break
-					}
-					switch msg.message {
-					case 0x201: // WM_LBUTTONDOWN
-						pressed = true
-						sendMessage.Call(hwnd, 0x00F3, 1, 0) // BM_SETSTATE
-					case 0x202: // WM_LBUTTONUP
-						if pressed {
-							cancel()
-							return
-						}
-					case 0x10: // WM_CLOSE
-						cancel()
-						return
-					default:
-						dispatchMessage.Call(uintptr(unsafe.Pointer(&msg)))
-					}
-				}
+			}
+			if msg.message == stopMessage {
+				return
 			}
 		}
 	}()
-	closeButton := func() { stop(); <-done }
-	if err := <-ready; err != nil {
-		closeButton()
-		return nil, err
+	thread := <-ready
+	if thread == 0 {
+		return nil, errors.New("无法启用右键取消拾取")
 	}
-	return closeButton, nil
+	return func() {
+		// The client has already been restored. Consume the matching release
+		// so it cannot open a context menu on either window.
+		if c.pressed.Load() {
+			select {
+			case <-c.released:
+			case <-time.After(400 * time.Millisecond):
+			}
+		}
+		postThread.Call(uintptr(thread), stopMessage, 0, 0)
+		<-done
+	}, nil
 }

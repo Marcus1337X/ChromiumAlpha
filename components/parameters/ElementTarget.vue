@@ -19,7 +19,7 @@ const messages = {
   starting: '正在连接浏览器',
   listing: '正在获取标签页',
   choosing: '请选择目标标签页',
-  picking: '移到目标上，单击选取，Esc 取消',
+  picking: '左键选取，右键或 Esc 取消',
   analyzing: '正在验证目标',
   testing: '正在测试定位',
 }

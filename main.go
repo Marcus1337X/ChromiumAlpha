@@ -43,6 +43,9 @@ func main() {
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) { runtime.WindowUnminimise(window); runtime.WindowShow(window) }},
 		OnStartup: func(ctx context.Context) {
 			window = ctx
+			app.clientHandle = func() uintptr {
+				return visibleWindow(uint32(os.Getpid()), "wailsWindow")
+			}
 			app.showClient = func(show bool) {
 				if show {
 					runtime.WindowShow(ctx)

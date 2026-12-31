@@ -125,7 +125,7 @@ func (a *App) PickerPages() ([]PickerPage, error) {
 	return pickerPages(a.pickBrowser.Active())
 }
 
-func (a *App) ElementTask(token, data string, probe bool, pageID string) (string, error) {
+func (a *App) ElementTask(token, data string, probe bool, pageID string) (reply string, err error) {
 	var node struct {
 		steps.Node
 		Endpoint bool `json:"endpoint"`
@@ -182,9 +182,23 @@ func (a *App) ElementTask(token, data string, probe bool, pageID string) (string
 		a.mu.Unlock()
 	}()
 	var result any
+	var stop func()
+	defer func() {
+		if stop != nil {
+			stop()
+		}
+	}()
 	if a.showClient != nil {
+		if !probe && a.clientHandle != nil {
+			state, e := captureClient(a.clientHandle())
+			if e != nil {
+				return "", e
+			}
+			defer func() { err = errors.Join(err, state.restore(a.showClient)) }()
+		} else {
+			defer a.showClient(true)
+		}
 		a.showClient(false)
-		defer a.showClient(true)
 	}
 	info, err := chromedp.CallBrowser(ctx, protocol.GetWindowForTarget, protocol.GetWindowForTargetParams{TargetID: selected})
 	if err != nil {
@@ -200,11 +214,10 @@ func (a *App) ElementTask(token, data string, probe bool, pageID string) (string
 	}
 	if a.showClient != nil {
 		pid := chromedp.FromContext(root).Browser.Process().Pid
-		stop, e := showPickerCancel(ctx, uint32(pid), cancel)
-		if e != nil {
-			return "", e
+		stop, err = listenRightClick(visibleWindow(uint32(pid), "Chrome_WidgetWin_1"), cancel)
+		if err != nil {
+			return "", err
 		}
-		defer stop()
 	}
 	slog.Debug("element task", "step", node.ID, "intent", intent, "probe", probe)
 	if probe {

@@ -17,17 +17,18 @@ import (
 )
 
 type App struct {
-	emit        func(string, any)
-	showClient  func(bool)
-	exe         string
-	dir         string
-	manager     browser.Manager
-	pickBrowser browser.Manager
-	mu          sync.Mutex
-	job         *task
-	picker      *elementTask
-	resetting   bool
-	latest      atomic.Pointer[status]
+	emit         func(string, any)
+	showClient   func(bool)
+	clientHandle func() uintptr
+	exe          string
+	dir          string
+	manager      browser.Manager
+	pickBrowser  browser.Manager
+	mu           sync.Mutex
+	job          *task
+	picker       *elementTask
+	resetting    bool
+	latest       atomic.Pointer[status]
 }
 
 type task struct {

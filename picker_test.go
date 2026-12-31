@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -107,42 +108,18 @@ func TestPickerEnvironment(t *testing.T) {
 	if !slices.Equal(shown, []bool{false, true, false, true}) {
 		t.Fatal("window visibility", shown)
 	}
-	label, _ := windows.UTF16PtrFromString("取消")
-	class, _ := windows.UTF16PtrFromString("BUTTON")
-	findCancel := func() uintptr {
-		var hwnd uintptr
-		for {
-			hwnd, _, _ = findWindow.Call(0, hwnd, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(label)))
-			if hwnd == 0 {
-				return 0
-			}
-			var pid uint32
-			windows.GetWindowThreadProcessId(windows.HWND(hwnd), &pid)
-			if pid == uint32(os.Getpid()) && windows.IsWindowVisible(windows.HWND(hwnd)) {
-				return hwnd
-			}
-		}
-	}
 	a.emit = func(name string, v any) {
 		if name != "element-phase" || v.(map[string]string)["phase"] != "picking" {
 			return
 		}
-		button := findCancel()
-		if button == 0 {
+		c := currentCancel.Load()
+		if c == nil || c.press(0) || !c.press(visibleWindow(uint32(chromedp.FromContext(root).Browser.Process().Pid), "Chrome_WidgetWin_1")) {
 			a.CancelElement("cancel")
-			t.Error("no visible cancel button")
-			return
-		}
-		post := user32.NewProc("PostMessageW")
-		for _, message := range []uintptr{0x201, 0x202} {
-			if ok, _, err := post.Call(button, message, 0, 0x00050005); ok == 0 {
-				a.CancelElement("cancel")
-				t.Error(err)
-			}
+			t.Error("right-click window filtering")
 		}
 	}
 	_, err = a.ElementTask("cancel", `{"name":"元素出现"}`, false, id)
-	if err == nil || err.Error() != "已取消拾取，原目标已保留" || findCancel() != 0 || !a.PickerOpen() || !slices.Equal(shown, []bool{false, true, false, true, false, true}) {
+	if err == nil || err.Error() != "已取消拾取，原目标已保留" || currentCancel.Load() != nil || !a.PickerOpen() || !slices.Equal(shown, []bool{false, true, false, true, false, true}) {
 		t.Fatal("cancel", err, shown)
 	}
 	must(a.ResetPickerEnvironment())
@@ -155,7 +132,7 @@ func TestPickerEnvironment(t *testing.T) {
 	check(root, `!localStorage.fixture && !document.cookie`)
 	check(workflow, `localStorage.fixture==="workflow"`)
 	chrome := chromedp.FromContext(root).Browser
-	owner := pickerWindow(uint32(chrome.Process().Pid))
+	owner := visibleWindow(uint32(chrome.Process().Pid), "Chrome_WidgetWin_1")
 	if owner == 0 {
 		t.Fatal("no picker window")
 	}
@@ -172,5 +149,43 @@ func TestPickerEnvironment(t *testing.T) {
 	}
 	if a.PickerOpen() {
 		t.Fatal("stale picker state")
+	}
+}
+
+func TestClientRestore(t *testing.T) {
+	if os.Getenv("GITHUB_ACTIONS") != "true" {
+		t.Skip("desktop test")
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	class, _ := windows.UTF16PtrFromString("STATIC")
+	hwnd, _, e := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), 0, 0x10cf0000, 45, 52, 480, 360, 0, 0, 0, 0)
+	if hwnd == 0 {
+		t.Fatal(e)
+	}
+	defer user32.NewProc("DestroyWindow").Call(hwnd)
+	show := user32.NewProc("ShowWindow")
+	for _, mode := range []uintptr{1, 3} {
+		for _, pin := range []bool{false, true} {
+			show.Call(hwnd, mode)
+			band, other := ^uintptr(1), ^uintptr(0)
+			if pin {
+				band, other = other, band
+			}
+			positionWindow.Call(hwnd, band, 0, 0, 0, 0, 3)
+			before, err := captureClient(hwnd)
+			if err != nil || before.pinned != pin {
+				t.Fatal("capture", before, err)
+			}
+			show.Call(hwnd, 0)
+			positionWindow.Call(hwnd, other, 170, 142, 350, 240, 16)
+			if err = before.restore(func(bool) { show.Call(hwnd, 5) }); err != nil {
+				t.Fatal(err)
+			}
+			after, err := captureClient(hwnd)
+			if err != nil || after.pinned != pin || after.placement.normal != before.placement.normal || after.placement.show != before.placement.show || !windows.IsWindowVisible(windows.HWND(hwnd)) {
+				t.Fatal("restore", before, after, err)
+			}
+		}
 	}
 }
