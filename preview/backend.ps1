@@ -15,6 +15,15 @@ $run = gh run list -R $repo --workflow preview.yml --branch main --commit $revis
 if ($LASTEXITCODE -or !$run) { throw "未找到匹配的开发版，请检查 GitHub Actions 构建状态。版本 $revision" }
 
 New-Item -ItemType Directory -Force -Path $bin | Out-Null
-gh run download $run -R $repo -n ChromiumAlphaPreview -D $bin
-if ($LASTEXITCODE -or !(Test-Path $exe)) { throw 'GitHub Actions 开发版下载失败。' }
-Set-Content -LiteralPath $stamp -Value $revision -Encoding ASCII
+$temp = Join-Path $bin ([IO.Path]::GetRandomFileName())
+$download = Join-Path $temp 'ChromiumAlphaPreview.exe'
+New-Item -ItemType Directory -Path $temp | Out-Null
+try {
+    gh run download $run -R $repo -n ChromiumAlphaPreview -D $temp
+    if ($LASTEXITCODE -or !(Test-Path $download)) { throw 'GitHub Actions 开发版下载失败。' }
+    Move-Item -LiteralPath $download -Destination $exe -Force
+    Set-Content -LiteralPath $stamp -Value $revision -Encoding ASCII
+} finally {
+    if (Test-Path $download) { Remove-Item -LiteralPath $download }
+    Remove-Item -LiteralPath $temp
+}
