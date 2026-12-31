@@ -26,7 +26,6 @@ func main() {
 	}
 	app := &App{dir: filepath.Join(root, "ChromiumAlpha")}
 	app.exe = filepath.Join(app.dir, "159.0.8154.112", "chrome-win64", "chrome.exe")
-	var window context.Context
 	if err = os.MkdirAll(app.dir, 0700); err != nil {
 		log.Fatal(err)
 	}
@@ -34,7 +33,14 @@ func main() {
 	if _, err := os.Stat(filepath.Join(wv, "msedgewebview2.exe")); os.IsNotExist(err) {
 		wv = ""
 	}
-	err = wails.Run(&options.App{
+	if err = wails.Run(desktopOptions(app, wv)); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func desktopOptions(app *App, wv string) *options.App {
+	var window context.Context
+	return &options.App{
 		Windows: &windows.Options{WebviewBrowserPath: wv},
 		Title:   "ChromiumAlpha", Width: windowWidth, Height: windowHeight,
 		MinWidth: windowWidth, MinHeight: windowHeight, Frameless: true,
@@ -57,8 +63,5 @@ func main() {
 		},
 		OnShutdown: func(context.Context) { app.shutdown() },
 		Bind:       []interface{}{app},
-	})
-	if err != nil {
-		log.Fatal(err)
 	}
 }

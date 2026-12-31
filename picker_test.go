@@ -179,7 +179,7 @@ func TestClientRestore(t *testing.T) {
 			}
 			show.Call(hwnd, 0)
 			positionWindow.Call(hwnd, other, 170, 142, 350, 240, 16)
-			if err = before.restore(func(bool) { show.Call(hwnd, 5) }); err != nil {
+			if err = before.restore(func(bool) { show.Call(hwnd, 5) }, 0); err != nil {
 				t.Fatal(err)
 			}
 			after, err := captureClient(hwnd)

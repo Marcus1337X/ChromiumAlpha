@@ -51,9 +51,9 @@ type placement struct {
 	normal                 windows.Rect
 }
 type clientState struct {
-	hwnd, previous     uintptr
-	placement          placement
-	pinned, foreground bool
+	hwnd      uintptr
+	placement placement
+	pinned    bool
 }
 
 func pinned(hwnd uintptr) bool {
@@ -66,43 +66,62 @@ func captureClient(hwnd uintptr) (clientState, error) {
 	if ok, _, _ := getPlacement.Call(hwnd, uintptr(unsafe.Pointer(&w.placement))); ok == 0 {
 		return w, errors.New("无法读取客户端窗口状态")
 	}
-	w.foreground = uintptr(windows.GetForegroundWindow()) == hwnd
 	w.pinned = pinned(hwnd)
-	w.previous, _, _ = getWindow.Call(hwnd, 3) // GW_HWNDPREV
 	return w, nil
 }
 
-func (w clientState) restore(show func(bool)) error {
-	const flags = 1 | 2 | 16 // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
-	const topmost, notTopmost = ^uintptr(0), ^uintptr(1)
-	if !w.foreground && w.placement.show != 3 {
-		w.placement.show = 4 // SW_SHOWNOACTIVATE
+// Compare actual desktop Z order. Foreground activation and visibility
+// above the picker are independent on Windows.
+func behind(client, chrome uintptr) bool {
+	if chrome == 0 {
+		return false
 	}
-	if ok, _, _ := setPlacement.Call(w.hwnd, uintptr(unsafe.Pointer(&w.placement))); ok == 0 {
-		show(true)
-		return errors.New("无法还原客户端窗口状态")
-	}
-	if w.foreground {
-		show(true)
-	}
-	place := func(after uintptr) bool {
-		ok, _, _ := positionWindow.Call(w.hwnd, after, 0, 0, 0, 0, flags)
-		return ok != 0
-	}
-	// A Chrome click can deny foreground activation. Return a formerly
-	// foreground client to the front of its own band, preserving its pin state.
-	if w.pinned || w.foreground && uintptr(windows.GetForegroundWindow()) != w.hwnd {
-		if !place(topmost) {
-			return errors.New("无法还原客户端窗口层级")
+	for h := client; h != 0; {
+		h, _, _ = getWindow.Call(h, 3) // GW_HWNDPREV
+		if h == chrome {
+			return true
 		}
 	}
-	if !w.pinned && pinned(w.hwnd) && !place(notTopmost) {
-		return errors.New("无法取消临时置顶")
+	return false
+}
+
+func (w clientState) restore(show func(bool), chrome uintptr) error {
+	// Use the same Wails show path as locator tests. WindowShow queues work
+	// on the UI thread, so wait for visibility before inspecting the result.
+	show(true)
+	deadline := time.Now().Add(time.Second)
+	for !windows.IsWindowVisible(windows.HWND(w.hwnd)) && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
 	}
-	if !w.foreground && w.previous != 0 && windows.IsWindowVisible(windows.HWND(w.previous)) && pinned(w.previous) == w.pinned {
-		if !place(w.previous) {
-			return errors.New("无法还原客户端窗口层级")
+	now, err := captureClient(w.hwnd)
+	if err != nil {
+		return err
+	}
+	if !windows.IsWindowVisible(windows.HWND(w.hwnd)) || now.placement.normal != w.placement.normal || now.placement.show != w.placement.show {
+		if ok, _, _ := setPlacement.Call(w.hwnd, uintptr(unsafe.Pointer(&w.placement))); ok == 0 {
+			return errors.New("无法还原客户端窗口状态")
 		}
+	}
+	const flags = 1 | 2 | 16 | 0x200 // no resize, move, activation or owner reordering
+	if pinned(w.hwnd) != w.pinned {
+		band := ^uintptr(1)
+		if w.pinned {
+			band = ^uintptr(0)
+		}
+		if ok, _, _ := positionWindow.Call(w.hwnd, band, 0, 0, 0, 0, flags); ok == 0 {
+			return errors.New("无法恢复置顶状态")
+		}
+	}
+	// Only reorder the two windows involved. Do not pin an ordinary client
+	// or activate it over another application the user switched to.
+	for behind(w.hwnd, chrome) {
+		if pinned(chrome) != w.pinned || time.Now().After(deadline) {
+			return errors.New("拾取环境仍遮挡客户端，请检查窗口置顶状态")
+		}
+		if ok, _, _ := positionWindow.Call(chrome, w.hwnd, 0, 0, 0, 0, flags); ok == 0 {
+			return errors.New("无法还原拾取窗口层级")
+		}
+		time.Sleep(15 * time.Millisecond)
 	}
 	return nil
 }

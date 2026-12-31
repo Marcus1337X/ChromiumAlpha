@@ -171,9 +171,19 @@ func (a *App) ElementTask(token, data string, probe bool, pageID string) (reply 
 	p := &elementTask{token, cancel, make(chan struct{})}
 	a.picker = p
 	a.mu.Unlock()
+	var result any
+	var chrome uintptr
+	var stop func()
+	var restore func() error
 	defer func() {
 		cancel()
 		detach()
+		if restore != nil {
+			err = errors.Join(err, restore())
+		}
+		if stop != nil {
+			stop()
+		}
 		close(p.done)
 		a.mu.Lock()
 		if a.picker == p {
@@ -181,22 +191,15 @@ func (a *App) ElementTask(token, data string, probe bool, pageID string) (reply 
 		}
 		a.mu.Unlock()
 	}()
-	var result any
-	var stop func()
-	defer func() {
-		if stop != nil {
-			stop()
-		}
-	}()
 	if a.showClient != nil {
 		if !probe && a.clientHandle != nil {
 			state, e := captureClient(a.clientHandle())
 			if e != nil {
 				return "", e
 			}
-			defer func() { err = errors.Join(err, state.restore(a.showClient)) }()
+			restore = func() error { return state.restore(a.showClient, chrome) }
 		} else {
-			defer a.showClient(true)
+			restore = func() error { a.showClient(true); return nil }
 		}
 		a.showClient(false)
 	}
@@ -214,7 +217,8 @@ func (a *App) ElementTask(token, data string, probe bool, pageID string) (reply 
 	}
 	if a.showClient != nil {
 		pid := chromedp.FromContext(root).Browser.Process().Pid
-		stop, err = listenRightClick(visibleWindow(uint32(pid), "Chrome_WidgetWin_1"), cancel)
+		chrome = visibleWindow(uint32(pid), "Chrome_WidgetWin_1")
+		stop, err = listenRightClick(chrome, cancel)
 		if err != nil {
 			return "", err
 		}
