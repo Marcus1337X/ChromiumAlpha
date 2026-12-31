@@ -94,7 +94,11 @@ func TestBrowserFlow(t *testing.T) {
 	if page != a.manager.Active() || page.Err() != nil {
 		t.Fatal("reset replaced Chrome or its automation target")
 	}
-	check(page, `(async()=>window.pageMarker===42 && localStorage.test===undefined && document.cookie==="" && !(await caches.has("probe")))()`)
+	check(page, `document.querySelector("form").action==="https://www.google.com/search" && !window.pageMarker && history.length===1`)
+	if _, err := chromedp.Run(page, chromedp.Navigate(site.URL)); err != nil {
+		t.Fatal(err)
+	}
+	check(page, `(async()=>localStorage.test===undefined && document.cookie==="" && !(await caches.has("probe")))()`)
 	control("resume")
 	await("completed")
 	if a.manager.Active() != nil {

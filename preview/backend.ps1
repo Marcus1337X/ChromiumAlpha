@@ -6,7 +6,7 @@ $exe = Join-Path $bin 'ChromiumAlphaPreview.exe'
 $stamp = Join-Path $bin 'preview.commit'
 
 # Only backend or workflow changes require a new host.
-$revision = git log -1 --format=%H -- '*.go' go.mod go.sum .github/workflows/preview.yml
+$revision = git log -1 --format=%H -- '*.go' 'internal/browser/start/**' go.mod go.sum .github/workflows/preview.yml
 if (!$revision) { throw '无法确定预览后端版本。' }
 if ((Test-Path $exe) -and (Test-Path $stamp) -and (Get-Content $stamp) -eq $revision) { return }
 

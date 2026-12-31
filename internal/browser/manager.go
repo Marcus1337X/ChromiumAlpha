@@ -68,9 +68,9 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		return nil, fmt.Errorf("configure Chrome language: %w", err)
 	}
 
-	extension, err := prepareResetExtension(profile)
+	extension, err := prepareStartPage(profile)
 	if err != nil {
-		return nil, fmt.Errorf("prepare browser reset: %w", err)
+		return nil, fmt.Errorf("prepare start page: %w", err)
 	}
 	options := []chromedp.ExecAllocatorOption{
 		chromedp.Flag("load-extension", extension),
@@ -153,8 +153,7 @@ func checkNavigation(target context.Context) error {
 	if err != nil {
 		return fmt.Errorf("check Chrome navigation: %w", err)
 	}
-	_, err = chromedp.Run(ctx, chromedp.Navigate("about:blank"))
-	return err
+	return showStartPage(ctx)
 }
 
 // Close shuts down Chrome and waits for its process and allocator to exit.

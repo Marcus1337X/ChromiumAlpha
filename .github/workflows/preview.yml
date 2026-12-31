@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '**/*.go'
+      - 'internal/browser/start/**'
       - 'go.mod'
       - 'go.sum'
       - 'preview/**'

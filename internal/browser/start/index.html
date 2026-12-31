@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>ChromiumAlpha</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at 50% 45%, #fff, #f3f6fa);
+      font: 16px "Segoe UI", sans-serif;
+    }
+    form {
+      box-sizing: border-box;
+      width: min(568px, 100% - 40px);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 7px 8px 7px 20px;
+      background: #fff;
+      border: 1px solid #d1d1d1;
+      border-radius: 32px;
+      box-shadow: 0 2px 5px #0000000d, 0 8px 30px #3e4c6310;
+      transition: border-color 150ms, box-shadow 150ms;
+    }
+    form:focus-within {
+      border-color: #0078d4;
+      box-shadow: 0 0 0 3px #e5f1fb, 0 8px 30px #3e4c6314;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      padding: 0;
+      font: inherit;
+      color: #1a1a1a;
+      border: none;
+      outline: none;
+      background: transparent;
+    }
+    input::placeholder { color: #757575; }
+    button {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: #0078d4;
+      cursor: pointer;
+      transition: background-color 120ms;
+    }
+    button:hover { background: #e5f1fb; }
+    button:active { background: #0078d4; color: white; }
+    button:focus-visible { outline: 2px solid #60cdff; }
+  </style>
+</head>
+<body>
+  <form role="search" action="https://www.google.com/search" method="get" autocomplete="off">
+    <img src="google.svg" width="22" height="22" alt="">
+    <input type="search" name="q" placeholder="Search Google" aria-label="Search Google" required pattern=".*\S.*" autofocus>
+    <button type="submit" aria-label="Search">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="10.5" cy="10.5" r="7.5"/>
+        <path d="m16 16 5 5"/>
+      </svg>
+    </button>
+  </form>
+</body>
+</html>

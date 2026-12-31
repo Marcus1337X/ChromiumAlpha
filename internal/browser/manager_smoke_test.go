@@ -14,6 +14,7 @@ import (
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
 )
 
 func TestEnsureRequiresMatchingModeAndProfile(t *testing.T) {
@@ -78,6 +79,7 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 	if reused != ctx {
 		t.Fatal("same configuration did not reuse its target")
 	}
+	checkStartPage(t, ctx)
 	checkUSLocale(t, ctx)
 
 	if _, err := chromedp.Run(ctx, chromedp.Navigate("data:text/html,<title>smoke</title>")); err != nil {
@@ -122,9 +124,39 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 	if next != m.Active() {
 		t.Fatal("reset replaced the visible browser target")
 	}
-	kept, err := chromedp.Run(next, chromedp.Evaluate[bool](`window.beforeReset === true && document.visibilityState === 'visible' && localStorage.marker === undefined`))
+	kept, err := chromedp.Run(next, chromedp.Evaluate[bool](`!window.beforeReset && document.visibilityState === 'visible' && document.querySelector('input[name=q]').value === ''`))
 	if err != nil || !kept {
-		t.Fatalf("visible page did not survive reset with clean storage: %v, %v", kept, err)
+		t.Fatalf("expected the original window to show the start page: %v, %v", kept, err)
+	}
+}
+
+func checkStartPage(t *testing.T, target context.Context) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(target, 10*time.Second)
+	defer cancel()
+	// Observe both submit paths without sending a query to Google.
+	ready, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(()=>{
+ const form=document.querySelector('form')
+ window.queries=[]
+ form.addEventListener('submit',event=>{
+   event.preventDefault()
+   window.queries.push(new FormData(form).get('q'))
+ })
+ return form.action==='https://www.google.com/search' && form.method==='get' &&
+   document.images[0].naturalWidth>0 && !document.querySelector('input').value
+ })()`))
+	if err != nil || !ready {
+		t.Fatalf("start page: %v %v", ready, err)
+	}
+	if _, err = chromedp.Run(ctx, chromedp.SendKeys("input", "alpha"+kb.Enter, chromedp.ByQuery)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = chromedp.Run(ctx, chromedp.Click("button", chromedp.ByQuery)); err != nil {
+		t.Fatal(err)
+	}
+	sent, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`window.queries.join(',')==='alpha,alpha'`))
+	if err != nil || !sent {
+		t.Fatalf("search submissions: %v %v", sent, err)
 	}
 }
 
