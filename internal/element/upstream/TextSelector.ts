@@ -4,10 +4,10 @@
 
 import {
   createTextContent,
-} from '../../../../third_party/puppeteer/package/lib/puppeteer/injected/TextContent.js';
+} from './TextContent.js';
 import {
   textQuerySelectorAll,
-} from '../../../../third_party/puppeteer/package/lib/puppeteer/injected/TextQuerySelector.js';
+} from './TextQuerySelector.js';
 
 import type {Selector} from './Selector.js';
 
