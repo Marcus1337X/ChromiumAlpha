@@ -89,10 +89,11 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		_, err = chromedp.Call(targetCtx, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: "America/New_York"})
 	}
 	if err == nil {
-		// Wait for Chrome's startup document to finish before handing over navigation.
-		ready, cancel := context.WithTimeout(targetCtx, startTimeout)
+		// Chrome's initial empty tab can lack a committed document. Establish
+		// a local document with a load event before the first network request.
+		ready, cancel := context.WithTimeout(targetCtx, 15*time.Second)
 		defer cancel()
-		_, err = chromedp.Run(ready, chromedp.Poll[bool](`document.readyState === "complete"`))
+		_, err = chromedp.Run(ready, chromedp.Navigate("data:text/html,<html lang=en-US><title>ChromiumAlpha</title><body></body></html>"))
 	}
 	if err != nil {
 		targetCancel()
