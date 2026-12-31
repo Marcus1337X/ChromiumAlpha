@@ -3,17 +3,16 @@ import { ref } from 'vue'
 import FlowSequence from './FlowSequence.vue'
 import OperationPicker from './OperationPicker.vue'
 
-const props = defineProps({ selected: Object })
+const props = defineProps({ selected: Object, nodes: Array })
 const emit = defineEmits(['select'])
-const nodes = ref([])
 const insertAt = defineModel('insertAt', Object)
 const menu = ref(null)
 let target
-let nextId = 1
 
 function addNode(operation) {
   const { list, index } = insertAt.value
-  const node = { id: nextId++, ...operation }
+  const node = { id: Date.now(), ...operation }
+  if (node.name === '定时等待') node.seconds = 1
   if (node.type === 'condition') {
     node.condition = ''
     node.branches = ['成立', '否则'].map(label => ({ label, nodes: [] }))

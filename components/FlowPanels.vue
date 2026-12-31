@@ -4,6 +4,7 @@ import FlowIcon from './FlowIcon.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
 import { conditions } from './nodes/operations.js'
 
+defineProps({ nodes: Array })
 const selectedNode = ref(null)
 const insertAt = ref(null)
 
@@ -22,7 +23,7 @@ function onBackgroundClick(event) {
         流程编排
       </h2>
       <div class="canvas">
-        <FlowNodes v-model:insert-at="insertAt" :selected="selectedNode"
+        <FlowNodes v-model:insert-at="insertAt" :nodes="nodes" :selected="selectedNode"
                    @select="selectedNode = $event?.type === 'end' ? null : $event" />
       </div>
       <svg v-if="selectedNode" class="collapse-hint" viewBox="0 0 20 20" aria-hidden="true">
@@ -46,6 +47,22 @@ function onBackgroundClick(event) {
             <option disabled value="">请选择条件</option>
             <option v-for="condition in conditions" :key="condition">{{ condition }}</option>
           </select>
+        </label>
+        <label v-if="selectedNode.name === '打开网页'" class="condition-field">
+          网址
+          <input v-model.trim="selectedNode.url" type="url" placeholder="https://example.com">
+        </label>
+        <label v-if="['点击元素','输入文本','等待元素'].includes(selectedNode.name) || selectedNode.condition === '元素存在'" class="condition-field">
+          CSS 选择器
+          <input v-model.trim="selectedNode.selector" placeholder="#search">
+        </label>
+        <label v-if="selectedNode.name === '输入文本' || ['文本匹配','网址匹配'].includes(selectedNode.condition)" class="condition-field">
+          {{ selectedNode.name === '输入文本' ? '输入内容' : '包含内容' }}
+          <input v-model="selectedNode.text">
+        </label>
+        <label v-if="selectedNode.name === '定时等待'" class="condition-field">
+          等待时间（秒）
+          <input v-model.number="selectedNode.seconds" type="number" min="0.1" max="3600" step="0.1">
         </label>
       </aside>
     </Transition>
@@ -137,7 +154,7 @@ h2 {
   font-size: 14px;
 }
 
-select {
+select, input {
   padding: 7px 10px;
   border: 1px solid var(--control-border);
   border-radius: 6px;
@@ -146,7 +163,7 @@ select {
   font: inherit;
 }
 
-select:focus-visible { outline: 2px solid var(--focus); }
+select:focus-visible, input:focus-visible { outline: 2px solid var(--focus); }
 
 .current-node {
   animation: appear 140ms ease-out;

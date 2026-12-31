@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import NodeIcon from './NodeIcon.vue'
+import { busy, status } from '../execution.js'
 
 const props = defineProps({
   nodes: { type: Array, required: true },
@@ -29,6 +30,7 @@ function addAfter(index) {
   <div class="sequence" :class="{ branch }">
     <template v-for="(node, index) in visibleNodes" :key="node.id">
       <button type="button" class="card" :aria-current="node === selected"
+              :class="{ executing: busy && status.Node === node.id }"
               @click="emit('select', node)"
               @contextmenu.prevent="emit('menu', { event: $event, list: nodes, index })">
         <NodeIcon :icon="node.icon" :tone="node.tone" />
@@ -101,6 +103,7 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
 
 .card[aria-current="true"] { border-color: var(--accent); }
+.card.executing { box-shadow: 0 0 0 2px var(--accent), 0 3px 8px var(--shadow-medium); }
 
 .condition {
   margin-left: auto;

@@ -2,11 +2,20 @@
 import { computed, ref } from 'vue'
 
 defineEmits(['reset'])
-const preview = import.meta.env.DEV
+const preview = import.meta.env.DEV && !window.runtime
 const maximized = ref(false)
 const toggleLabel = computed(() => maximized.value ? '还原' : '最大化')
 
 function send(action) {
+  if (window.runtime) {
+    if (action === 'close') window.runtime.Quit()
+    if (action === 'minimize') window.runtime.WindowMinimise()
+    if (action === 'toggle') {
+      window.runtime.WindowToggleMaximise()
+      maximized.value = !maximized.value
+    }
+    return
+  }
   import.meta.hot?.send('alpha:window', action)
 }
 
@@ -53,6 +62,7 @@ header, strong, div {
 strong { gap: 8px; }
 
 header {
+  --wails-draggable: drag;
   justify-content: space-between;
   height: 32px;
   padding-left: 14px;
@@ -63,6 +73,7 @@ header {
 }
 
 button {
+  --wails-draggable: no-drag;
   display: grid;
   place-items: center;
   width: 46px;
