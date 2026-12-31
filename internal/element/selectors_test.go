@@ -1,10 +1,7 @@
 package element
 
 import (
-	"bytes"
-	"encoding/base64"
 	"encoding/json"
-	"image/png"
 	"testing"
 
 	"github.com/chromedp/cdproto/network"
@@ -104,35 +101,10 @@ func TestIndependentRules(t *testing.T) {
 		t.Fatal("auto accepted suggestion")
 	}
 	input := pick(t, ctx, "input", "appear")
-	check(t, ctx, `(query.value="Preview",query.style.background="repeating-linear-gradient(90deg,red 0 3px,lime 3px 6px)",true)`)
-	report, err = TestTarget(ctx, input, "appear", true)
-	if err != nil {
-		t.Fatal(err)
+	check(t, ctx, `(query.value="unchanged",true)`)
+	report, err = Probe(ctx, input, "appear")
+	if err != nil || !report.Viewport {
+		t.Fatal(report, err)
 	}
-	raw, err := base64.StdEncoding.DecodeString(report.Preview)
-	if err != nil {
-		t.Fatal(err)
-	}
-	img, err := png.Decode(bytes.NewReader(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var red, green, outline int
-	for y := range img.Bounds().Dy() {
-		for x := range img.Bounds().Dx() {
-			r, g, b, _ := img.At(x, y).RGBA()
-			switch {
-			case r > 60000 && g < 5000 && b < 5000:
-				red++
-			case g > 60000 && r < 5000 && b < 5000:
-				green++
-			case r == 0 && g == 120*257 && b == 212*257:
-				outline++
-			}
-		}
-	}
-	if red < 100 || green < 100 || outline < 100 {
-		t.Fatal("missing fine stripes or highlight", red, green, outline)
-	}
-	check(t, ctx, `query.value==="Preview" && document.activeElement!==query && counts.click===0`)
+	check(t, ctx, `query.value==="unchanged" && document.activeElement!==query && counts.click===0`)
 }

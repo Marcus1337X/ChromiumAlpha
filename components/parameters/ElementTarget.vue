@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
-import { api, busy, elementToken } from '../execution.js'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { api, busy, elementToken, pickerOpen, syncPicker } from '../execution.js'
 import NodeIcon from '../nodes/NodeIcon.vue'
 
 const props = defineProps({ node: Object, label: { type: String, default: '网页元素' }, destination: Boolean })
@@ -13,7 +13,6 @@ const confirming = ref(false)
 const resetting = ref(false)
 const error = ref('')
 const status = ref('')
-const preview = ref('')
 const suggestions = ref([])
 const locked = computed(() => busy.value || !!elementToken.value || opening.value || resetting.value)
 const messages = {
@@ -26,7 +25,6 @@ const messages = {
 }
 let token = ''
 let testing = false
-let withPreview = false
 const off = window.runtime?.EventsOn('element-phase', event => {
   if (token && event.token === token) phase.value = event.phase
 })
@@ -46,19 +44,23 @@ function cancel() {
 }
 onBeforeUnmount(() => { off?.(); cancel() })
 
+watch(pickerOpen, open => {
+  if (!open && ['listing', 'choosing'].includes(phase.value)) cancel()
+})
+
 function clear() {
   delete props.node[field.value]
-  preview.value = ''
   suggestions.value = []
   status.value = error.value = ''
 }
 
-async function openEnvironment() {
+async function toggleEnvironment() {
   opening.value = true
   error.value = ''
   try {
-    if (!api?.OpenPickerEnvironment) throw new Error('请使用新版桌面客户端')
-    await api.OpenPickerEnvironment()
+    if (!api?.SetPickerOpen) throw new Error('请使用新版桌面客户端')
+    await api.SetPickerOpen(!pickerOpen.value)
+    await syncPicker()
   } catch (e) {
     error.value = String(e)
   } finally {
@@ -72,7 +74,6 @@ async function resetEnvironment() {
   try {
     if (!api?.ResetPickerEnvironment) throw new Error('请使用新版桌面客户端')
     await api.ResetPickerEnvironment()
-    preview.value = ''
     suggestions.value = []
     status.value = ''
     confirming.value = false
@@ -83,7 +84,7 @@ async function resetEnvironment() {
   }
 }
 
-async function request(probe, image = false) {
+async function request(probe) {
   if (locked.value) return
   if (!api?.PickerPages) {
     error.value = '请使用新版桌面客户端'
@@ -92,8 +93,6 @@ async function request(probe, image = false) {
   const id = crypto.randomUUID()
   token = elementToken.value = id
   testing = probe
-  withPreview = image
-  preview.value = ''
   suggestions.value = []
   phase.value = 'listing'
   error.value = ''
@@ -118,7 +117,7 @@ async function run(pageId) {
   error.value = ''
   const { id: step, name } = props.node
   try {
-    const reply = await api.ElementTask(id, JSON.stringify({ id: step, name, endpoint: props.destination, element: probe ? target.value : undefined, preview: withPreview }), probe, pageId)
+    const reply = await api.ElementTask(id, JSON.stringify({ id: step, name, endpoint: props.destination, element: probe ? target.value : undefined }), probe, pageId)
     if (id !== token) return
     const data = JSON.parse(reply)
     if (probe) {
@@ -127,7 +126,6 @@ async function run(pageId) {
         suggestions.value = data.suggestions
         return
       }
-      preview.value = data.preview || ''
       const state = !data.visible ? '已隐藏' : data.viewport ? '可见' : '目标在视口外'
       status.value = '唯一匹配 · ' + state
     } else {
@@ -151,8 +149,10 @@ async function run(pageId) {
     <div class="heading">
       <strong>{{ label }}</strong>
       <template v-if="!destination">
-        <button :disabled="locked || confirming" @click="openEnvironment">
-          <NodeIcon icon="browser" />{{ opening ? '正在打开' : '拾取环境' }}
+        <button class="environment" :disabled="locked || confirming" :aria-pressed="pickerOpen"
+                :title="pickerOpen ? '关闭拾取环境' : '打开拾取环境'" @click="toggleEnvironment">
+          <NodeIcon icon="power" />拾取环境
+          <span>{{ opening ? '切换中…' : pickerOpen ? '已开启' : '已关闭' }}</span>
         </button>
         <button :disabled="locked || confirming" aria-label="重置拾取环境" title="重置拾取环境" @click="confirming = true; error = ''">
           <NodeIcon icon="refresh" />重置
@@ -172,15 +172,11 @@ async function run(pageId) {
       <div v-if="target" class="identity">
         <NodeIcon :icon="node.icon" tone="blue" />
         <span>{{ target.name }}</span>
-        <button :disabled="locked" @click="preview ? preview = '' : request(true, true)">
-          {{ preview ? '收起预览' : '局部预览' }}
-        </button>
       </div>
       <div aria-live="polite" :class="{ failure: error }">
         {{ messages[phase] || error || (target ? status || '上次验证 · 唯一匹配' :
           ['input', 'clear'].includes(node.intent) ? '未拾取时使用当前焦点所在的输入框' : '请选择网页元素') }}
       </div>
-      <img v-if="preview" class="preview" :src="'data:image/png;base64,' + preview" alt="目标元素及周边网页内容">
       <ol v-if="suggestions.length" class="suggestions">
         <li v-for="(item, index) in suggestions" :key="index">
           {{ item.evidence.join('、') }}一致 · {{ item.position }}
@@ -196,10 +192,10 @@ async function run(pageId) {
           <NodeIcon icon="closeTab" />{{ phase === 'testing' ? '取消测试' : '取消拾取' }}
         </button>
         <template v-else>
-          <button class="primary" :disabled="locked" @click="request(false)">
+          <button class="primary" :disabled="locked || !pickerOpen" @click="request(false)">
             <NodeIcon icon="hover" />{{ target ? '重新拾取' : '拾取元素' }}
           </button>
-          <button v-if="target" :disabled="locked" @click="request(true)">
+          <button v-if="target" :disabled="locked || !pickerOpen" @click="request(true)">
             <NodeIcon icon="eye" />测试定位
           </button>
           <button v-if="target" :disabled="locked" @click="clear">
@@ -217,6 +213,10 @@ strong { font-weight: 600; }
 .heading { display: flex; align-items: center; flex-wrap: wrap; }
 .heading strong { margin-right: auto; }
 .heading button { color: var(--accent-pressed); border-color: transparent; min-height: 28px; }
+.heading .environment { color: var(--text-secondary); border-color: var(--control-border); }
+.environment span { font-size: 12px; }
+.heading .environment[aria-pressed="true"] { color: var(--accent-pressed); background: var(--accent-background); border-color: var(--accent); }
+.heading .environment[aria-pressed="true"]:enabled:hover { background: var(--accent); color: white; }
 .pages { display: grid; gap: 4px; max-height: 170px; overflow: auto; }
 .pages button { min-width: 0; justify-content: start; text-align: left; padding-block: 5px; }
 .pages button span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -233,8 +233,6 @@ strong { font-weight: 600; }
 .identity, .buttons, button { display: flex; align-items: center; gap: 6px; }
 .identity { font-weight: 600; color: var(--text-primary); gap: 10px; }
 .identity svg { box-sizing: content-box; flex: none; }
-.identity button { margin-left: auto; flex: none; font-weight: 400; }
-.preview { width: 100%; max-width: 320px; border-radius: 6px; }
 .suggestions { padding-left: 22px; margin: 0; }
 .failure { color: var(--danger); }
 .buttons { flex-wrap: wrap; }

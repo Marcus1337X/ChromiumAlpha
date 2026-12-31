@@ -4,11 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	protocol "github.com/chromedp/cdproto/browser"
+	"github.com/chromedp/cdproto/cdp"
+	"golang.org/x/sys/windows"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/browser"
 	"github.com/chromedp/cdproto/target"
@@ -41,16 +46,22 @@ func TestPickerEnvironment(t *testing.T) {
 			t.Fatal(js)
 		}
 	}
-	must(a.OpenPickerEnvironment())
+	must(a.SetPickerOpen(true))
 	first := a.pickBrowser.Active()
-	must(a.OpenPickerEnvironment())
+	must(a.SetPickerOpen(true))
 	if first != a.pickBrowser.Active() || a.manager.Active() != nil {
 		t.Fatal("unexpected browser reuse")
 	}
 	must(chromedp.Do(first, chromedp.Navigate(site.URL)))
 	check(first, `(localStorage.fixture="picker",document.cookie="fixture=picker; Max-Age=3600; Path=/",true)`)
-	must(a.pickBrowser.Close())
-	must(a.OpenPickerEnvironment())
+	if !a.PickerOpen() {
+		t.Fatal("picker state")
+	}
+	must(a.SetPickerOpen(false))
+	if a.PickerOpen() {
+		t.Fatal("picker stayed open")
+	}
+	must(a.SetPickerOpen(true))
 	root := a.pickBrowser.Active()
 	must(chromedp.Do(root, chromedp.Navigate(site.URL)))
 	check(root, `localStorage.fixture==="picker" && document.cookie.includes("fixture=picker")`)
@@ -70,6 +81,8 @@ func TestPickerEnvironment(t *testing.T) {
 	if len(tabs) != 2 {
 		t.Fatal("expected two picking pages", len(tabs))
 	}
+	var shown []bool
+	a.showClient = func(show bool) { shown = append(shown, show) }
 	var clickErr error
 	a.emit = func(name string, v any) {
 		if name == "element-phase" && v.(map[string]string)["phase"] == "picking" {
@@ -87,6 +100,47 @@ func TestPickerEnvironment(t *testing.T) {
 	}
 	_, err = a.ElementTask("probe", `{"name":"元素出现","element":`+raw+`}`, true, id)
 	must(err)
+	if !slices.Equal(shown, []bool{false, true, false, true}) {
+		t.Fatal("window visibility", shown)
+	}
+	label, _ := windows.UTF16PtrFromString("取消")
+	class, _ := windows.UTF16PtrFromString("BUTTON")
+	findCancel := func() uintptr {
+		var hwnd uintptr
+		for {
+			hwnd, _, _ = findWindow.Call(0, hwnd, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(label)))
+			if hwnd == 0 {
+				return 0
+			}
+			var pid uint32
+			windows.GetWindowThreadProcessId(windows.HWND(hwnd), &pid)
+			if pid == uint32(os.Getpid()) && windows.IsWindowVisible(windows.HWND(hwnd)) {
+				return hwnd
+			}
+		}
+	}
+	a.emit = func(name string, v any) {
+		if name != "element-phase" || v.(map[string]string)["phase"] != "picking" {
+			return
+		}
+		button := findCancel()
+		if button == 0 {
+			a.CancelElement("cancel")
+			t.Error("no visible cancel button")
+			return
+		}
+		post := user32.NewProc("PostMessageW")
+		for _, message := range []uintptr{0x201, 0x202} {
+			if ok, _, err := post.Call(button, message, 0, 0x00050005); ok == 0 {
+				a.CancelElement("cancel")
+				t.Error(err)
+			}
+		}
+	}
+	_, err = a.ElementTask("cancel", `{"name":"元素出现"}`, false, id)
+	if err == nil || err.Error() != "已取消拾取，原目标已保留" || findCancel() != 0 || !a.PickerOpen() || !slices.Equal(shown, []bool{false, true, false, true, false, true}) {
+		t.Fatal("cancel", err, shown)
+	}
 	must(a.ResetPickerEnvironment())
 	if root != a.pickBrowser.Active() {
 		t.Fatal("reset replaced browser")
@@ -96,4 +150,16 @@ func TestPickerEnvironment(t *testing.T) {
 	must(chromedp.Do(root, chromedp.Navigate(site.URL)))
 	check(root, `!localStorage.fixture && !document.cookie`)
 	check(workflow, `localStorage.fixture==="workflow"`)
+	_, err = chromedp.CallBrowser(root, protocol.Close, cdp.Empty{})
+	if err != nil && root.Err() == nil {
+		t.Log(err)
+	}
+	select {
+	case <-chromedp.FromContext(root).Browser.LostConnection:
+	case <-time.After(5 * time.Second):
+		t.Fatal("chrome did not close")
+	}
+	if a.PickerOpen() {
+		t.Fatal("stale picker state")
+	}
 }

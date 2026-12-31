@@ -9,6 +9,7 @@ const paths = {
   stop: 'M5 4h10q1 0 1 1v10q0 1-1 1H5q-1 0-1-1V5q0-1 1-1Z',
   branch: 'M10 2l4 4-4 4-4-4ZM10 10v3M4 18v-5h12v5M2 16l2 2 2-2m8 0 2 2 2-2',
   browser: 'M4 3h12q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM2 7h16M5 5h.5',
+  power: 'M10 2v8M6 4.5a7 7 0 1 0 8 0',
   mouse: 'M4.5 8a5.5 5.5 0 0 1 11 0v4a5.5 5.5 0 0 1-11 0ZM10 5v3',
   doubleClick: 'M7 7l10 4-4 1 2 4-2 1-2-4-3 3ZM3 3l2 2M8 1v3M1 8h3M11 5l2-2',
   rightClick: 'M4 8a6 6 0 0 1 12 0v4a6 6 0 0 1-12 0ZM4 9h12M10 2v7m2.5-4v1.5',

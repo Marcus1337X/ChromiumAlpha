@@ -50,7 +50,7 @@ func (w world) current(ctx context.Context) (runtime.RemoteObjectID, error) {
 	return r.Result.ObjectID, nil
 }
 
-func (w world) flash(ctx context.Context) error {
+func (w world) flash(ctx context.Context, duration time.Duration) error {
 	obj, err := w.current(ctx)
 	if err != nil {
 		return err
@@ -69,7 +69,7 @@ func (w world) flash(ctx context.Context) error {
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-time.After(450 * time.Millisecond):
+	case <-time.After(duration):
 		return nil
 	}
 }
@@ -111,7 +111,7 @@ func Pick(ctx context.Context, intent string, ready, analyzing func()) (*Spec, e
 	if err = r.Spec.Validate(intent); err != nil {
 		return nil, err
 	}
-	if err = w.flash(ctx); err != nil {
+	if err = w.flash(ctx, 450*time.Millisecond); err != nil {
 		return nil, err
 	}
 	if err = w.visible(ctx); err != nil {
@@ -149,10 +149,6 @@ func (w world) resolve(ctx context.Context, s *Spec, phase string) (Report, erro
 }
 
 func Probe(ctx context.Context, s *Spec, intent string) (Report, error) {
-	return TestTarget(ctx, s, intent, false)
-}
-
-func TestTarget(ctx context.Context, s *Spec, intent string, preview bool) (Report, error) {
 	if err := s.Validate(intent); err != nil {
 		return Report{}, err
 	}
@@ -171,17 +167,11 @@ func TestTarget(ctx context.Context, s *Spec, intent string, preview bool) (Repo
 		return r, reason(r.Code)
 	}
 	if r.Viewport {
-		rect, ok := f.project(r)
+		_, ok := f.project(r)
 		if !ok {
 			return r, errors.New("目标在视口外或框架被遮挡")
 		}
-		if preview {
-			r.Preview, err = capturePreview(route.frames[0].ctx, rect)
-			if err != nil {
-				return r, err
-			}
-		}
-		err = w.flash(ctx)
+		err = w.flash(ctx, 1500*time.Millisecond)
 	}
 	return r, err
 }

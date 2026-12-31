@@ -18,6 +18,7 @@ import (
 
 type App struct {
 	emit        func(string, any)
+	showClient  func(bool)
 	exe         string
 	dir         string
 	manager     browser.Manager

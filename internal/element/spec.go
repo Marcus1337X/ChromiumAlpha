@@ -124,7 +124,6 @@ type Report struct {
 		Evidence []string `json:"evidence"`
 		Position string   `json:"position"`
 	} `json:"suggestions,omitempty"`
-	Preview   string  `json:"preview,omitempty"`
 	X         float64 `json:"x"`
 	Y         float64 `json:"y"`
 	Code      string  `json:"code"`

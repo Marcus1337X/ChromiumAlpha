@@ -1,6 +1,13 @@
 import { computed, ref } from 'vue'
 
 export const api = window.go?.main.App
+export const pickerOpen = ref(false)
+let stateRequest = 0
+export async function syncPicker() {
+  const request = ++stateRequest
+  const open = await api.PickerOpen()
+  if (request === stateRequest) pickerOpen.value = open
+}
 export const elementToken = ref('')
 export const status = ref({ State: 'idle', Logs: [] })
 export const screenshot = ref('')
@@ -8,12 +15,18 @@ export const busy = computed(() => ['running', 'paused', 'disconnected', 'connec
 export const notify = error => window.alert(String(error))
 
 if (api) {
+  const refresh = () => api.PickerOpen && syncPicker().catch(notify)
+  const offPicker = window.runtime.EventsOn('picker-state', refresh)
+  window.addEventListener('focus', refresh)
+  refresh()
   const offExecution = window.runtime.EventsOn('execution', event => { status.value = event })
   const offSnapshot = window.runtime.EventsOn('snapshot', png => { screenshot.value = 'data:image/png;base64,' + png })
   api.Current().then(current => {
     if (current && status.value.State === 'idle') status.value = current
   }).catch(notify)
   import.meta.hot?.dispose(() => {
+    offPicker()
+    window.removeEventListener('focus', refresh)
     offExecution()
     offSnapshot()
   })

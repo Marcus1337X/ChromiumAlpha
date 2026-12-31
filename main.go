@@ -43,6 +43,13 @@ func main() {
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) { runtime.WindowUnminimise(window); runtime.WindowShow(window) }},
 		OnStartup: func(ctx context.Context) {
 			window = ctx
+			app.showClient = func(show bool) {
+				if show {
+					runtime.WindowShow(ctx)
+				} else {
+					runtime.WindowHide(ctx)
+				}
+			}
 			app.emit = func(event string, data any) { runtime.EventsEmit(ctx, event, data) }
 		},
 		OnShutdown: func(context.Context) { app.shutdown() },
