@@ -12,12 +12,20 @@ func TestValidateEnvironmentNodes(t *testing.T) {
 }
 
 func TestValidateWebAddress(t *testing.T) {
-	for _, addr := range []string{"", "https://", "example.com", "file:///a", "javascript:alert(1)"} {
+	for _, addr := range []string{"", "https://", "example", "a..com", "file:///a", "javascript:alert(1)", "ftp://example.com"} {
 		if Validate([]Node{{Name: Open, URL: addr}}) == nil {
 			t.Errorf("accepted %q", addr)
 		}
 	}
-	if err := Validate([]Node{{Name: Open, URL: "https://example.com/a?q=1#b"}}); err != nil {
-		t.Fatal(err)
+	for addr, want := range map[string]string{
+		"example.com":               "https://example.com",
+		" www.example.com/a?q=1#b ": "https://www.example.com/a?q=1#b",
+		"https://example.com":       "https://example.com",
+		"http://example.com:8080":   "http://example.com:8080",
+	} {
+		n := Node{Name: Open, URL: addr}
+		if got := n.webAddress(); got != want {
+			t.Errorf("%q resolved to %q, want %q", addr, got, want)
+		}
 	}
 }

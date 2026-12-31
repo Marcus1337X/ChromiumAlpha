@@ -3,6 +3,7 @@ package steps
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -31,15 +32,33 @@ const (
 	Forward = "页面前进"
 )
 
+func (n Node) webAddress() string {
+	addr := strings.TrimSpace(n.URL)
+	lower := strings.ToLower(addr)
+	short := !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://")
+	if short {
+		addr = "https://" + addr
+	}
+	u, err := url.Parse(addr)
+	if err != nil || u.Hostname() == "" {
+		return ""
+	}
+	if short {
+		labels := strings.Split(u.Hostname(), ".")
+		if u.User != nil || len(labels) < 2 || slices.Contains(labels, "") {
+			return ""
+		}
+	}
+	return addr
+}
+
 func Validate(nodes []Node) error {
 	for i, node := range nodes {
 		switch node.Name {
 		case Launch, Pause, Stop, Reset, Reload, Back, Forward:
 		case Open:
-			addr := strings.TrimSpace(node.URL)
-			u, err := url.Parse(addr)
-			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-				return fmt.Errorf("第 %d 步「%s」：请输入完整网址，例如 https://example.com", i+1, node.DisplayName())
+			if node.webAddress() == "" {
+				return fmt.Errorf("第 %d 步「%s」：请输入有效网址，例如 example.com", i+1, node.DisplayName())
 			}
 		default:
 			return fmt.Errorf("不支持的操作「%s」，请删除该节点", node.Name)

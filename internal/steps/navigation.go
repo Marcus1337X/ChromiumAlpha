@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/chromedp/cdproto/cdp"
@@ -25,7 +24,7 @@ func Navigate(flow, page context.Context, node Node) error {
 	var action chromedp.Action[chromedp.Void]
 	switch node.Name {
 	case Open:
-		action = chromedp.Navigate(strings.TrimSpace(node.URL))
+		action = chromedp.Navigate(node.webAddress())
 	case Reload:
 		action = chromedp.Reload()
 	case Back, Forward:
