@@ -2,14 +2,16 @@
 import { ref } from 'vue'
 import TitleBar from './components/TitleBar.vue'
 import FlowWorkspace from './components/FlowWorkspace.vue'
-import { api, status, screenshot, notify } from './components/execution.js'
+import { api, status, screenshot } from './components/execution.js'
 
 const workspaceKey = ref(0)
 const workspace = ref(null)
 const resetDialog = ref(null)
 const resetting = ref(false)
+const resetError = ref('')
 
 async function resetState() {
+  resetError.value = ''
   resetting.value = true
   try {
     await workspace.value.flush()
@@ -19,7 +21,7 @@ async function resetState() {
     workspaceKey.value++
     resetDialog.value.close()
   } catch (error) {
-    notify(error)
+    resetError.value = error.message || String(error)
   } finally {
     resetting.value = false
   }
@@ -31,9 +33,10 @@ async function resetState() {
   <main>
     <FlowWorkspace ref="workspace" :key="workspaceKey" />
   </main>
-  <dialog ref="resetDialog" aria-labelledby="reset-title" @cancel="resetting && $event.preventDefault()">
+  <dialog ref="resetDialog" aria-labelledby="reset-title" @close="resetError = ''" @cancel="resetting && $event.preventDefault()">
     <h2 id="reset-title">重置软件状态？</h2>
     <p>将停止当前流程，删除全部流程、运行记录和截图，并清空专用浏览器的缓存、Cookie 和本地存储。已打开的浏览器将返回起始页。此操作无法撤销。</p>
+    <p v-if="resetError" role="alert">{{ resetError }}</p>
     <footer>
       <button autofocus :disabled="resetting" @click="resetDialog.close()">取消</button>
       <button class="reset" :disabled="resetting" @click="resetState">{{ resetting ? '重置中…' : '重置' }}</button>
@@ -55,6 +58,7 @@ dialog::backdrop { background: #0000004D; }
 h2 { font-size: 17px; margin: 0; }
 p { margin: 10px 0 20px; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
 footer { display: flex; justify-content: flex-end; gap: 8px; }
+[role="alert"] { color: var(--danger); overflow-wrap: anywhere; }
 button {
   min-width: 88px;
   padding: 7px 12px;

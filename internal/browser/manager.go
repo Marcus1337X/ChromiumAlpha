@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -105,7 +103,7 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		_, err = chromedp.Call(targetCtx, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: "America/New_York"})
 	}
 	if err == nil {
-		err = checkNavigation(targetCtx)
+		err = openStartPage(targetCtx)
 	}
 	if err != nil {
 		targetCancel()
@@ -130,28 +128,16 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 	return targetCtx, nil
 }
 
-// Chrome can cancel the first HTTP navigation during cold startup. Only retry
-// our own loopback request, never a workflow URL.
-func checkNavigation(target context.Context) error {
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		return err
-	}
-	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		fmt.Fprint(w, "<!doctype html><title>ChromiumAlpha</title>")
-	})}
-	go server.Serve(listener)
-	defer server.Close()
-
-	ctx, cancel := context.WithTimeout(target, 8*time.Second)
+// Chrome may cancel its first navigation during cold startup. Only retry
+// the built-in start page, never a user URL.
+func openStartPage(target context.Context) error {
+	ctx, cancel := context.WithTimeout(target, 10*time.Second)
 	defer cancel()
-	url := "http://" + listener.Addr().String() + "/"
 	for {
-		_, err = chromedp.Run(ctx, chromedp.Navigate(url))
+		err := showStartPage(ctx)
 		var loadErr *chromedp.LoadError
 		if !errors.As(err, &loadErr) || loadErr.ErrorText != "net::ERR_ABORTED" {
-			break
+			return err
 		}
 		select {
 		case <-ctx.Done():
@@ -159,10 +145,6 @@ func checkNavigation(target context.Context) error {
 		case <-time.After(150 * time.Millisecond):
 		}
 	}
-	if err != nil {
-		return fmt.Errorf("check Chrome navigation: %w", err)
-	}
-	return showStartPage(ctx)
 }
 
 // Close shuts down Chrome and waits for its process and allocator to exit.

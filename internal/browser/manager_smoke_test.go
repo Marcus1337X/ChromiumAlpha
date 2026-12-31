@@ -128,6 +128,17 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 	if err != nil || !kept {
 		t.Fatalf("expected the original window to show the start page: %v, %v", kept, err)
 	}
+
+	// Browser exit outside Manager.Close leaves a disconnected session.
+	if err := chromedp.Cancel(ui); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Reset(profile); err != nil {
+		t.Fatalf("reset after browser exit: %v", err)
+	}
+	if m.targetCtx != nil || m.browser != nil {
+		t.Fatal("reset retained or relaunched a closed browser")
+	}
 }
 
 func checkStartPage(t *testing.T, target context.Context) {

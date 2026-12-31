@@ -41,6 +41,9 @@ func showStartPage(ctx context.Context) error {
 	if _, err := chromedp.Run(ctx, chromedp.Navigate(startURL)); err != nil {
 		return err
 	}
+	if _, err := chromedp.Run(ctx, chromedp.WaitReady(chromedp.CSS("form[role=search] input[name=q]"))); err != nil {
+		return err
+	}
 	_, err := chromedp.Call(ctx, page.ResetNavigationHistory, cdp.Empty{})
 	return err
 }

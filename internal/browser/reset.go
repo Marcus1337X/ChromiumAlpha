@@ -32,11 +32,20 @@ func clearRunning(ctx context.Context) error {
 }
 
 func (m *Manager) Reset(profile string) error {
+	if ctx := m.Active(); ctx != nil {
+		return clearRunning(ctx)
+	}
 	if m.targetCtx != nil {
-		if m.Active() == nil {
-			return fmt.Errorf("浏览器连接已中断，无法在线重置")
+		// Closing the last window disconnects CDP before Chrome has finished
+		// writing the profile. Only release the stale session after process exit.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(m.targetCtx), closeTimeout)
+		defer cancel()
+		if err := chromedp.WaitClosed(ctx); err != nil {
+			return fmt.Errorf("尚未确认浏览器已退出，请稍后重试：%w", err)
 		}
-		return clearRunning(m.targetCtx)
+		if err := m.Close(); err != nil {
+			return err
+		}
 	}
 	// Only touch files when no managed instance exists.
 	dir := filepath.Join(profile, "Default")
