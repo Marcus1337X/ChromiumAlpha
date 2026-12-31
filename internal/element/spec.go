@@ -17,6 +17,12 @@ type Anchor struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
 }
+type Host struct {
+	Anchor
+	Kind   string `json:"kind"`
+	Origin string `json:"origin"`
+	Path   string `json:"path"`
+}
 type Spec struct {
 	Version   int `json:"version"`
 	Generator struct {
@@ -30,7 +36,7 @@ type Spec struct {
 		Origin string `json:"origin"`
 		Path   string `json:"path"`
 	} `json:"page"`
-	ContextPath []Anchor `json:"contextPath"`
+	ContextPath []Host   `json:"contextPath"`
 	Scope       []Anchor `json:"scope"`
 	Identity    struct {
 		Tag   string `json:"tag"`
@@ -51,8 +57,13 @@ func (s *Spec) Validate(intent string) error {
 	if s.Version != 2 || s.Generator.Adapter != 1 || s.Generator.Source != "devtools-recorder" {
 		return errors.New("不支持此元素版本，请重新拾取")
 	}
-	if len(s.ContextPath) != 0 {
+	if len(s.ContextPath) > 16 {
 		return unsupported
+	}
+	for _, host := range s.ContextPath {
+		if (host.Kind != "frame" && host.Kind != "shadow") || host.Tag == "" || len(host.Tag) > 80 || len(host.Name) > 64 || len(host.Value) > 512 || host.Origin == "" || host.Path == "" {
+			return reason("INVALID_RULE")
+		}
 	}
 	u, err := url.Parse(s.Page.Origin)
 	id := s.Identity
@@ -71,21 +82,49 @@ func (s *Spec) Validate(intent string) error {
 		}
 	}
 	for _, r := range append([]Rule{s.Primary}, s.Fallbacks...) {
-		if (r.Kind != "css" && r.Kind != "xpath") || len(r.Segments) != 1 || len(r.Segments[0]) == 0 || len(r.Segments[0]) > 4096 {
+		if len(r.Segments) == 0 || len(r.Segments) > 16 {
 			return reason("INVALID_RULE")
+		}
+		switch r.Kind {
+		case "css":
+			depth := 1
+			for _, host := range s.ContextPath {
+				if host.Kind == "frame" {
+					depth = 1
+				} else {
+					depth++
+				}
+			}
+			if len(r.Segments) != depth {
+				return reason("INVALID_RULE")
+			}
+		case "xpath", "text":
+			if len(r.Segments) != 1 {
+				return reason("INVALID_RULE")
+			}
+		case "aria", "pierce":
+		default:
+			return reason("INVALID_RULE")
+		}
+		for _, part := range r.Segments {
+			if len(part) == 0 || len(part) > 4096 {
+				return reason("INVALID_RULE")
+			}
 		}
 	}
 	return nil
 }
 
 type Report struct {
-	Code      string `json:"code"`
-	Count     int    `json:"count"`
-	Rule      string `json:"rule"`
-	Visible   bool   `json:"visible"`
-	Viewport  bool   `json:"viewport"`
-	Readiness string `json:"readiness"`
-	Spec      *Spec  `json:"spec,omitempty"`
+	X         float64 `json:"x"`
+	Y         float64 `json:"y"`
+	Code      string  `json:"code"`
+	Count     int     `json:"count"`
+	Rule      string  `json:"rule"`
+	Visible   bool    `json:"visible"`
+	Viewport  bool    `json:"viewport"`
+	Readiness string  `json:"readiness"`
+	Spec      *Spec   `json:"spec,omitempty"`
 }
 
 var messages = map[string]string{

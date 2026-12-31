@@ -35,12 +35,17 @@ func enter(ctx context.Context) (world, error) {
 		return world{}, err
 	}
 	frame := tree.FrameTree.Frame.ID
+	return enterFrame(ctx, frame)
+}
+
+func enterFrame(ctx context.Context, frame cdp.FrameID) (world, error) {
 	r, err := chromedp.Call(ctx, page.CreateIsolatedWorld, page.CreateIsolatedWorldParams{FrameID: frame, WorldName: group})
 	return world{r.ExecutionContextID, frame}, err
 }
 
 func (w world) load(ctx context.Context, script string) error {
-	r, err := chromedp.Call(ctx, runtime.Evaluate, runtime.EvaluateParams{Expression: script, ContextID: w.id, ObjectGroup: group})
+	include := true
+	r, err := chromedp.Call(ctx, runtime.Evaluate, runtime.EvaluateParams{Expression: script, ContextID: w.id, ObjectGroup: group, IncludeCommandLineAPI: &include})
 	if err != nil {
 		return err
 	}
@@ -65,13 +70,18 @@ func (w world) object(ctx context.Context, id cdp.BackendNodeID) (runtime.Remote
 	return obj.Object.ObjectID, nil
 }
 
-func (w world) call(ctx context.Context, object runtime.RemoteObjectID, fn string, arg any, out any) error {
+func argument(arg any) (*runtime.CallArgument, error) {
 	raw, err := json.Marshal(arg)
+	return &runtime.CallArgument{Value: raw}, err
+}
+
+func (w world) call(ctx context.Context, object runtime.RemoteObjectID, fn string, arg any, out any) error {
+	param, err := argument(arg)
 	if err != nil {
 		return err
 	}
 	byValue := true
-	params := runtime.CallFunctionOnParams{FunctionDeclaration: fn, ObjectGroup: group, ReturnByValue: &byValue, Arguments: []*runtime.CallArgument{{Value: raw}}}
+	params := runtime.CallFunctionOnParams{FunctionDeclaration: fn, ObjectGroup: group, ReturnByValue: &byValue, AwaitPromise: &byValue, Arguments: []*runtime.CallArgument{param}}
 	if object != "" {
 		params.ObjectID = object
 	} else {

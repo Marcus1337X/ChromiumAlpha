@@ -1,4 +1,4 @@
-// Executed only in the managed top frame's isolated world. No page scripts or imported code.
+// The same query engine runs in each selected frame's isolated world.
 globalThis.locator ??= (() => {
   const groups = 'form,dialog,[role=dialog],tr,li,[role=row],[role=listitem],[data-order-id],[data-row-id],[data-key]'
   const keys = ['data-order-id','data-row-id','data-key','data-id','data-testid','name','aria-label','id']
@@ -6,7 +6,7 @@ globalThis.locator ??= (() => {
   const clean = s => (s || '').trim().replace(/\s+/g, ' ')
   const safe = s => s && s.length <= 128 && !sensitive.test(s)
   const error = (code, count = 0) => ({code, count})
-  const valid = node => node instanceof Element && node.getRootNode() === document &&
+  const valid = node => node instanceof Element && node.ownerDocument === document &&
     !node.matches('iframe,frame,object,embed,canvas,body,html') && !node.shadowRoot
   let current
 
@@ -15,7 +15,7 @@ globalThis.locator ??= (() => {
     const type = node.matches('input,button') ? node.type : ''
     const role = node.getAttribute('role') || ({button:'button',a:'link',input:'textbox',textarea:'textbox'})[tag] || tag
     const labelled = (node.getAttribute('aria-labelledby') || '').split(/\s+/)
-      .map(id => document.getElementById(id)?.textContent).join(' ')
+      .map(id => node.getRootNode().getElementById(id)?.textContent).join(' ')
     const label = clean(labelled) || clean(node.getAttribute('aria-label')) ||
       clean(node.labels?.[0]?.textContent) || clean(node.getAttribute('alt')) ||
       (node.isContentEditable || node.matches('input,textarea,select') || node.querySelector('input,textarea,[contenteditable]') ? '' : clean(node.textContent))
@@ -35,58 +35,66 @@ globalThis.locator ??= (() => {
     for (let n = node.parentElement; n; n = n.parentElement) {
       if (!n.matches(groups)) continue
       const name = keys.find(k => safe(n.getAttribute(k)) &&
-        document.querySelectorAll(n.localName + '[' + k + '="' + CSS.escape(n.getAttribute(k)) + '"]').length === 1)
+        node.getRootNode().querySelectorAll(n.localName + '[' + k + '="' + CSS.escape(n.getAttribute(k)) + '"]').length === 1)
       if (name) scope.unshift({ tag:n.localName, name, value:n.getAttribute(name) })
       else if (n.matches('tr,li,[role=row],[role=listitem]')) return null
     }
     return scope
   }
 
-  function boundary(scope) {
-    let root = document
+  function boundary(scope, path) {
+    let root = roots.follow(path)
+    if (!root) return null
     for (const entry of scope) {
-      const matches = [...root.getElementsByTagName(entry.tag)].filter(n => n.getAttribute(entry.name) === entry.value)
+      const matches = [...root.querySelectorAll(CSS.escape(entry.tag))].filter(n => n.getAttribute(entry.name) === entry.value)
       if (matches.length !== 1) return null
       root = matches[0]
     }
     return root
   }
 
-  function query(rule, root) {
+  async function query(rule, root) {
     const [s] = rule.segments
     let nodes
-    if (rule.kind === 'css') nodes = [...document.querySelectorAll(s)]
-    else {
+    if (rule.kind === 'css') {
+      let contexts = [document]
+      for (const part of rule.segments) {
+        nodes = contexts.flatMap(ctx => [...ctx.querySelectorAll(part)])
+        contexts = nodes.map(node => node.shadowRoot).filter(Boolean)
+      }
+    } else if (rule.kind === 'xpath') {
       const list = document.evaluate(s, document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null)
       nodes = Array.from({length:list.snapshotLength}, (_, i) => list.snapshotItem(i))
-    }
+    } else nodes = await queries.all(rule, document)
     return nodes.filter(n => n instanceof Element && root.contains(n))
   }
 
   function peers(root, id) {
-    return [...root.getElementsByTagName(id.tag)].filter(n => same(n, id))
+    return [...root.querySelectorAll(CSS.escape(id.tag))].filter(n => same(n, id))
   }
 
-  function pick(hit, intent) {
+  async function pick(hit, intent) {
     if (!globalThis.recorder) return error('RECORDER_UNAVAILABLE')
     if (document.hidden || !hit.isConnected) return error('PAGE_CHANGED')
     const node = hit instanceof Element ? hit : hit.parentElement
     if (!valid(node)) return error('CONTEXT_UNSUPPORTED')
+    const contextPath = roots.chain(node)
+    if (!contextPath) return error('CONTEXT_UNSUPPORTED')
     const id = identity(node)
     if (!id.label && !id.name && !id.key) return error('NO_SUPPORTED_SELECTOR')
     const scope = anchors(node)
     if (!scope || scope.length > 6) return error('AMBIGUOUS')
-    const root = boundary(scope)
+    const root = boundary(scope, contextPath)
     if (!root) return error('SCOPE_MISSING')
     const matches = peers(root, id)
     if (matches.length !== 1) return error('AMBIGUOUS', matches.length)
     const rules = []
     for (const r of recorder.generate(node)) {
-      if (r.segments.length !== 1 || !r.segments[0] || r.segments[0].length > 1024 || sensitive.test(r.segments[0])) continue
-      if (rules.some(x => x.kind === r.kind && x.segments[0] === r.segments[0])) continue
-      if (scope.length && /:nth-|\/(?:tr|li)\[\d+\]/.test(r.segments[0])) continue
+      if (!r.segments.length || r.segments.length > 16 || r.segments.some(s => !s || s.length > 1024 || sensitive.test(s))) continue
+      if (rules.some(x => x.kind === r.kind && JSON.stringify(x.segments) === JSON.stringify(r.segments))) continue
+      if (scope.length && r.segments.some(s => /:nth-|\/(?:tr|li)\[\d+\]/.test(s))) continue
       try {
-        const found = query(r, root)
+        const found = await query(r, root)
         if (found.length === 1 && found[0] === node) rules.push(r)
       } catch { continue } // Some valid DOM attribute strings cannot be represented in XPath 1.0.
       if (rules.length === 3) break
@@ -96,10 +104,10 @@ globalThis.locator ??= (() => {
     const spec = {
       version:2, generator:{source:'devtools-recorder',revision:recorder.revision,adapterVersion:1},
       intent, name:(id.label || id.name || id.key) + ' · ' + kind,
-      page:{origin:location.origin,path:location.pathname}, contextPath:[], scope,
+      page:{origin:location.origin,path:location.pathname}, contextPath, scope,
       identity:id, primary:rules[0], fallbacks:rules.slice(1),
     }
-    const report = resolve(spec, 'probe')
+    const report = await resolve(spec, 'probe')
     if (report.code !== 'OK' || current !== node) return error('IDENTITY_CONFLICT')
     return {...report, spec}
   }
@@ -110,17 +118,17 @@ globalThis.locator ??= (() => {
     const left = Math.max(0,r.left), right = Math.min(innerWidth,r.right)
     const top = Math.max(0,r.top), bottom = Math.min(innerHeight,r.bottom)
     const viewport = visible && right > left && bottom > top
-    return {visible,viewport,readiness:'OK'}
+    return {visible,viewport,readiness:'OK',x:(left+right)/2,y:(top+bottom)/2}
   }
 
-  function resolve(spec, phase) {
+  async function resolve(spec, phase) {
     if (location.origin !== spec.page.origin || location.pathname !== spec.page.path) return error('PAGE_CHANGED')
-    const root = boundary(spec.scope)
+    const root = boundary(spec.scope, spec.contextPath)
     if (!root) return error('SCOPE_MISSING')
     let node, rule
     for (const r of [spec.primary,...spec.fallbacks]) {
       let found
-      try { found = query(r, root) } catch { return error('INVALID_RULE') }
+      try { found = await query(r, root) } catch { return error('INVALID_RULE') }
       if (!found.length) continue
       const verified = found.filter(n => valid(n) && same(n, spec.identity))
       if (!verified.length || (node && !verified.includes(node))) return error('IDENTITY_CONFLICT', found.length)

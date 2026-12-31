@@ -18,13 +18,18 @@ func Wait(flow, tab context.Context, s *Spec, intent string) (string, error) {
 	defer cancel()
 	stop := context.AfterFunc(flow, cancel)
 	defer stop()
-	w, err := open(ctx)
-	if err != nil {
-		return "", err
-	}
-	defer w.release(ctx)
 	for first := true; ; first = false {
-		r, err := w.resolve(ctx, s, "find")
+		var route route
+		f, local, err := route.follow(ctx, s)
+		var r Report
+		if err == nil {
+			r, err = f.resolve(f.ctx, local, "find")
+		}
+		route.close()
+		if errors.Is(err, missingFrame) {
+			r.Code = "SCOPE_MISSING"
+			err = nil
+		}
 		if err != nil {
 			return "", err
 		}

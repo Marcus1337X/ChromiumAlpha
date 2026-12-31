@@ -16,12 +16,21 @@ import (
 //go:embed locator.js
 var locator string
 
+//go:embed roots.js
+var roots string
+
+func (w world) install(ctx context.Context) error {
+	return w.load(ctx, `if(typeof getAccessibleName==='function' && typeof getAccessibleRole==='function'){
+	globalThis.recorderBindings ??= {getAccessibleName,getAccessibleRole}
+	};`+roots+";"+locator+";void 0")
+}
+
 func open(ctx context.Context) (world, error) {
 	w, err := enter(ctx)
 	if err != nil {
 		return w, reason("SESSION_LOST")
 	}
-	if err = w.load(ctx, locator+";void 0"); err != nil {
+	if err = w.install(ctx); err != nil {
 		return w, unavailable
 	}
 	return w, nil
@@ -68,23 +77,21 @@ func (w world) visible(ctx context.Context) error {
 }
 
 func Pick(ctx context.Context, intent string, ready, analyzing func()) (*Spec, error) {
-	w, err := open(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer w.release(ctx)
-	if err = w.visible(ctx); err != nil {
-		return nil, err
-	}
-	if bundle == "" || w.load(ctx, "if(!globalThis.recorder){"+bundle+"\n}") != nil {
+	if bundle == "" {
 		return nil, unavailable
 	}
-	id, err := w.inspect(ctx, ready)
+	var route route
+	defer route.close()
+	f, obj, err := route.selectNode(ctx, ready)
 	if err != nil {
 		return nil, err
 	}
 	analyzing()
-	obj, err := w.object(ctx, id)
+	ctx, w := f.ctx, f.world
+	if w.load(ctx, "if(!globalThis.recorder){"+bundle+"\n}") != nil {
+		return nil, unavailable
+	}
+	path, err := f.path()
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +118,14 @@ func Pick(ctx context.Context, intent string, ready, analyzing func()) (*Spec, e
 	if check.Code != "OK" {
 		return nil, changed
 	}
-	return r.Spec, nil
+	if !f.unobstructed(check.X, check.Y) {
+		return nil, errors.New("框架被遮挡，请检查页面")
+	}
+	r.Spec.ContextPath = append(path, r.Spec.ContextPath...)
+	if r.Spec.ContextPath == nil {
+		r.Spec.ContextPath = []Host{}
+	}
+	return r.Spec, r.Spec.Validate(intent)
 }
 
 func (w world) resolve(ctx context.Context, s *Spec, phase string) (Report, error) {
@@ -132,12 +146,14 @@ func Probe(ctx context.Context, s *Spec, intent string) (Report, error) {
 	if err := s.Validate(intent); err != nil {
 		return Report{}, err
 	}
-	w, err := open(ctx)
+	var route route
+	defer route.close()
+	f, local, err := route.follow(ctx, s)
 	if err != nil {
 		return Report{}, err
 	}
-	defer w.release(ctx)
-	r, err := w.resolve(ctx, s, "probe")
+	ctx, w := f.ctx, f.world
+	r, err := w.resolve(ctx, local, "probe")
 	if err != nil {
 		return r, err
 	}
@@ -145,6 +161,9 @@ func Probe(ctx context.Context, s *Spec, intent string) (Report, error) {
 		return r, reason(r.Code)
 	}
 	if r.Viewport {
+		if !f.unobstructed(r.X, r.Y) {
+			return r, errors.New("目标在视口外或框架被遮挡")
+		}
 		err = w.flash(ctx)
 	}
 	return r, err
