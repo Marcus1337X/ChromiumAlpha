@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "ChromiumAlpha",
+  "version": "1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnklp8L7zRE7WpP/4MTPJrf7zdOIq2/TIuDgp5lWhOTjYMXAQwa72bxz5dy34f3BPjPcbda1p3hKWKBi6qfw3Ij3oZsX3LbMap4zzxWZIVCWuiCRjhIfoTJoCG5jvl8qbRHpuPyMG4EcuEjrcOXc8RALVJdu54DQWM5k5wj02hGiACN+WrfNRq/U6fEQOtoIKW115gwUM6R06brpGR15aZgAA1SOdvp+Luco0jbv/bfWNeRdCVUH6YonUDOqtBL1tAwZwaQMlFf8ABKf3omSeSqa/qaWU1exOsOGG3LhmC+4PKHNysGvtuh7yd8bT+Tu8YqYILVF8cbBAYy1ik3QK2wIDAQAB",
+  "permissions": [
+    "browsingData"
+  ]
+}

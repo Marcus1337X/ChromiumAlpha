@@ -68,7 +68,12 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		return nil, fmt.Errorf("configure Chrome language: %w", err)
 	}
 
+	extension, err := prepareResetExtension(profile)
+	if err != nil {
+		return nil, fmt.Errorf("prepare browser reset: %w", err)
+	}
 	options := []chromedp.ExecAllocatorOption{
+		chromedp.Flag("load-extension", extension),
 		chromedp.ExecPath(executable),
 		chromedp.UserDataDir(profile),
 		chromedp.StartTimeout(startTimeout),

@@ -67,10 +67,7 @@ func TestBrowserFlow(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		if _, err := chromedp.Run(ctx, chromedp.Navigate(site.URL)); err != nil {
-			t.Fatal(err)
-		}
-		if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](js)); err != nil || !ok {
+		if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](js, chromedp.EvalAwaitPromise)); err != nil || !ok {
 			t.Fatalf("storage check: %v, %v", ok, err)
 		}
 	}
@@ -85,13 +82,19 @@ func TestBrowserFlow(t *testing.T) {
 	start(`[{"name":"启动环境"},{"name":"暂停环境"},{"name":"重置环境"},{"name":"暂停环境"},{"name":"终止环境"},{"name":"启动环境"}]`)
 	await("paused")
 	page := a.manager.Active()
-	check(page, `(()=>{localStorage.test="saved";document.cookie="test=1; Max-Age=3600";return localStorage.test==="saved" && document.cookie==="test=1"})()`)
+	if _, err := chromedp.Run(page, chromedp.Navigate(site.URL)); err != nil {
+		t.Fatal(err)
+	}
+	check(page, `(async()=>{window.pageMarker=42;await caches.open("probe");localStorage.test="saved";document.cookie="test=1; Max-Age=3600";return localStorage.test==="saved" && document.cookie==="test=1"})()`)
 	if a.Start("other", `[{"name":"启动环境"}]`, false) == nil {
 		t.Fatal("second task accepted while paused")
 	}
 	control("resume")
 	await("paused")
-	check(a.manager.Active(), `localStorage.test===undefined && document.cookie===""`)
+	if page != a.manager.Active() || page.Err() != nil {
+		t.Fatal("reset replaced Chrome or its automation target")
+	}
+	check(page, `(async()=>window.pageMarker===42 && localStorage.test===undefined && document.cookie==="" && !(await caches.has("probe")))()`)
 	control("resume")
 	await("completed")
 	if a.manager.Active() != nil {
