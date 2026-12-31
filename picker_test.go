@@ -4,9 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	protocol "github.com/chromedp/cdproto/browser"
-	"github.com/chromedp/cdproto/cdp"
-	"golang.org/x/sys/windows"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,6 +15,7 @@ import (
 	"github.com/Marcus1337X/ChromiumAlpha/internal/browser"
 	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
+	"golang.org/x/sys/windows"
 )
 
 func TestPickerEnvironment(t *testing.T) {
@@ -60,6 +58,12 @@ func TestPickerEnvironment(t *testing.T) {
 	must(a.SetPickerOpen(false))
 	if a.PickerOpen() {
 		t.Fatal("picker stayed open")
+	}
+	disconnected := make(chan bool, 1)
+	a.emit = func(name string, payload any) {
+		if name == "picker-state" {
+			disconnected <- payload.(bool)
+		}
 	}
 	must(a.SetPickerOpen(true))
 	root := a.pickBrowser.Active()
@@ -150,14 +154,21 @@ func TestPickerEnvironment(t *testing.T) {
 	must(chromedp.Do(root, chromedp.Navigate(site.URL)))
 	check(root, `!localStorage.fixture && !document.cookie`)
 	check(workflow, `localStorage.fixture==="workflow"`)
-	_, err = chromedp.CallBrowser(root, protocol.Close, cdp.Empty{})
-	if err != nil && root.Err() == nil {
-		t.Log(err)
+	chrome := chromedp.FromContext(root).Browser
+	owner := pickerWindow(uint32(chrome.Process().Pid))
+	if owner == 0 {
+		t.Fatal("no picker window")
+	}
+	if ok, _, e := user32.NewProc("PostMessageW").Call(owner, 0x10, 0, 0); ok == 0 {
+		t.Fatal(e)
 	}
 	select {
-	case <-chromedp.FromContext(root).Browser.LostConnection:
-	case <-time.After(5 * time.Second):
-		t.Fatal("chrome did not close")
+	case open := <-disconnected:
+		if open {
+			t.Fatal("incorrect close event")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("missing chrome close event")
 	}
 	if a.PickerOpen() {
 		t.Fatal("stale picker state")
