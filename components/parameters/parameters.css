@@ -44,7 +44,7 @@
 @container (max-width: 339px) {
   .parameters .param-pair { grid-template-columns: 1fr; gap: 20px; }
 }
-.parameters .param-field { display: grid; min-width: 0; gap: 8px; }
+.parameters .param-field { position: relative; display: grid; min-width: 0; gap: 8px; }
 .parameters :is(.param-field label, legend, .param-switch) { font-weight: 600; }
 .parameters .param-hint, .parameters .param-error, .parameters .param-required {
   color: var(--text-secondary);
@@ -67,7 +67,23 @@
   background: var(--content-background);
 }
 .parameters textarea { resize: vertical; }
-.parameters .param-field ::placeholder { color: var(--text-muted); }
+.parameters .param-example {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  background: var(--content-background);
+  box-shadow: 0 2px 4px var(--shadow-light), 0 4px 12px var(--shadow-medium);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-line;
+  pointer-events: none;
+}
 .parameters .param-field :is(input, textarea):enabled:hover { background: var(--panel-background); }
 .parameters .param-field :is(input, textarea):focus {
   outline: 2px solid var(--focus);

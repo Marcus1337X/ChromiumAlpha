@@ -50,7 +50,7 @@ defineProps({ node: Object })
 <template>
   <ParameterForm label="页面加载参数">
     <template #inputs>
-      <ParameterInput v-model="node.url" inputmode="url" spellcheck="false" label="网页地址" />
+      <ParameterInput v-model="node.url" inputmode="url" spellcheck="false" label="网页地址" example="example.com" />
     </template>
     <template #choices>
       <ParameterSwitch v-model="node.waitForLoad" label="等待页面加载完成" />

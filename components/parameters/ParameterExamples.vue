@@ -25,7 +25,7 @@ const fields = [
 <template>
   <ParameterForm label="参数控件示例">
     <template #inputs>
-      <ParameterInput v-model="url" label="网页地址" inputmode="url" spellcheck="false" placeholder="example.com" />
+      <ParameterInput v-model="url" label="网页地址" inputmode="url" spellcheck="false" example="example.com" />
       <div class="param-pair">
         <ParameterInput v-model="timeout" label="超时时间" type="number" unit="秒" min="1" max="300" required
                         @blur="checked.timeout = true"
