@@ -45,7 +45,7 @@ function toggle() {
         <path v-else d="M4 3a1 1 0 0 1 1.5-.87l8 5a1 1 0 0 1 0 1.74l-8 5A1 1 0 0 1 4 13Z" />
       </svg>
     </button>
-    <button type="button" class="stop" title="终止" aria-label="终止"
+    <button type="button" class="stop" title="停止" aria-label="停止"
             :disabled="!mine || !busy" @click="control(flow.id, 'stop')">
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />

@@ -5,10 +5,13 @@ import EmptyFlow from './EmptyFlow.vue'
 import FlowPanels from './FlowPanels.vue'
 import FlowControls from './FlowControls.vue'
 import FlowSwitcher from './FlowSwitcher.vue'
+import { categories } from './nodes/operations.js'
 
 const limit = 10
 const flows = ref([])
 const active = ref(null)
+let saving = Promise.resolve()
+defineExpose({ flush: () => saving })
 
 function nextFlowName() {
   const names = new Set(flows.value.map(flow => flow.name))
@@ -24,13 +27,17 @@ onMounted(async () => {
   try {
     flows.value = JSON.parse(await api.Load())
     active.value = flows.value[0]?.id
-    let saving = Promise.resolve()
     watch(flows, value => {
       const data = JSON.stringify(value)
       saving = saving.then(() => api.Save(data)).catch(notify)
     }, { deep: true })
     for (const flow of flows.value) {
       if (flow.name === '流程') flow.name = nextFlowName()
+      for (const node of flow.nodes) {
+        if (node.name === '终止环境') {
+          Object.assign(node, categories[0].actions.find(action => action.type === 'end'))
+        }
+      }
     }
   } catch (error) {
     notify(error)
@@ -44,7 +51,7 @@ function create() {
 }
 
 function remove(index) {
-  if (busy.value && flows.value[index].id === status.value.Flow) return notify('请先终止流程')
+  if (busy.value && flows.value[index].id === status.value.Flow) return notify('请先停止流程')
   const [removed] = flows.value.splice(index, 1)
   if (removed.id === active.value) {
     active.value = (flows.value[index] ?? flows.value[index - 1])?.id ?? null

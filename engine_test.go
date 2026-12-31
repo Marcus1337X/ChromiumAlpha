@@ -79,7 +79,7 @@ func TestBrowserFlow(t *testing.T) {
 	control("resume")
 	await("completed")
 
-	start(`[{"name":"启动环境"},{"name":"暂停环境"},{"name":"重置环境"},{"name":"暂停环境"},{"name":"终止环境"},{"name":"启动环境"}]`)
+	start(`[{"name":"启动环境"},{"name":"暂停环境"},{"name":"重置环境"},{"name":"暂停环境"},{"name":"停止环境"},{"name":"启动环境"}]`)
 	await("paused")
 	page := a.manager.Active()
 	if _, err := chromedp.Run(page, chromedp.Navigate(site.URL)); err != nil {
@@ -113,10 +113,47 @@ func TestBrowserFlow(t *testing.T) {
 	if page == nil || a.manager.Active() != page {
 		t.Fatal("stopping the flow closed the environment")
 	}
-	start(`[{"name":"终止环境"}]`)
+	check(page, `window.completedMarker=42; true`)
+	start(`[{"name":"启动环境"}]`)
+	await("completed")
+	if a.manager.Active() != page {
+		t.Fatal("normal completion replaced the browser target")
+	}
+	check(page, `window.completedMarker===42`)
+	start(`[{"name":"停止环境"}]`)
 	await("completed")
 	if page.Err() == nil {
 		t.Fatal("Chrome target is still active")
+	}
+}
+
+func TestResetState(t *testing.T) {
+	paused := make(chan struct{})
+	a := &App{dir: t.TempDir(), emit: func(_ string, v any) {
+		if v.(status).State == "paused" {
+			close(paused)
+		}
+	}}
+	defer a.shutdown()
+	if err := a.Save(`[{"name":"流程 01"}]`); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Start("test", `[{"name":"暂停环境"}]`, false); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-paused:
+	case <-time.After(5 * time.Second):
+		t.Fatal("flow did not pause")
+	}
+	if err := a.ResetState(); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := a.Load(); err != nil || data != "[]" || a.Current() != nil || a.job != nil {
+		t.Fatalf("reset left state behind: %s %v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(a.dir, "run.json")); !os.IsNotExist(err) {
+		t.Fatal("run log was not cleared")
 	}
 }
 

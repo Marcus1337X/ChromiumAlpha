@@ -2,16 +2,73 @@
 import { ref } from 'vue'
 import TitleBar from './components/TitleBar.vue'
 import FlowWorkspace from './components/FlowWorkspace.vue'
+import { api, status, screenshot, notify } from './components/execution.js'
 
 const workspaceKey = ref(0)
+const workspace = ref(null)
+const resetDialog = ref(null)
+const resetting = ref(false)
+
+async function resetState() {
+  resetting.value = true
+  try {
+    await workspace.value.flush()
+    if (api) await api.ResetState()
+    status.value = { State: 'idle', Logs: [] }
+    screenshot.value = ''
+    workspaceKey.value++
+    resetDialog.value.close()
+  } catch (error) {
+    notify(error)
+  } finally {
+    resetting.value = false
+  }
+}
 </script>
 
 <template>
-  <TitleBar @reset="workspaceKey++" />
+  <TitleBar @reset="resetDialog.showModal()" />
   <main>
-    <FlowWorkspace :key="workspaceKey" />
+    <FlowWorkspace ref="workspace" :key="workspaceKey" />
   </main>
+  <dialog ref="resetDialog" aria-labelledby="reset-title" @cancel="resetting && $event.preventDefault()">
+    <h2 id="reset-title">重置软件状态？</h2>
+    <p>将停止当前流程，删除全部流程、运行记录和截图，并清空专用浏览器的缓存、Cookie 和本地存储。已打开的浏览器将返回起始页。此操作无法撤销。</p>
+    <footer>
+      <button autofocus :disabled="resetting" @click="resetDialog.close()">取消</button>
+      <button class="reset" :disabled="resetting" @click="resetState">{{ resetting ? '重置中…' : '重置' }}</button>
+    </footer>
+  </dialog>
 </template>
+
+<style scoped>
+dialog {
+  width: min(360px, 80vw);
+  padding: 22px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  color: var(--text-primary);
+  background: #FCFCFC;
+  box-shadow: 0 12px 36px #00000029;
+}
+dialog::backdrop { background: #0000004D; }
+h2 { font-size: 17px; margin: 0; }
+p { margin: 10px 0 20px; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
+footer { display: flex; justify-content: flex-end; gap: 8px; }
+button {
+  min-width: 88px;
+  padding: 7px 12px;
+  background: white;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+button:hover { background: var(--control-hover); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.reset { background: var(--danger); color: white; border-color: transparent; }
+.reset:hover { background: var(--danger-background); color: var(--danger); }
+button:disabled { opacity: .65; cursor: default; }
+</style>
 
 <style>
 :root {

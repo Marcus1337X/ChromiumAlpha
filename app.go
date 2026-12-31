@@ -16,13 +16,14 @@ import (
 )
 
 type App struct {
-	emit    func(string, any)
-	exe     string
-	dir     string
-	manager browser.Manager
-	mu      sync.Mutex
-	job     *task
-	latest  atomic.Pointer[status]
+	emit      func(string, any)
+	exe       string
+	dir       string
+	manager   browser.Manager
+	mu        sync.Mutex
+	job       *task
+	resetting bool
+	latest    atomic.Pointer[status]
 }
 
 type task struct {
@@ -55,15 +56,48 @@ func (a *App) Load() (string, error) {
 func (a *App) Save(data string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.resetting {
+		return errors.New("正在重置软件状态")
+	}
 	if !json.Valid([]byte(data)) {
 		return errors.New("流程格式错误")
 	}
 	return a.save("flows.json", []byte(data))
 }
 
+// ResetState is invoked only after confirmation in the testing toolbar.
+func (a *App) ResetState() error {
+	a.mu.Lock()
+	if a.resetting {
+		a.mu.Unlock()
+		return errors.New("正在重置软件状态")
+	}
+	a.resetting = true
+	t := a.job
+	a.mu.Unlock()
+	if t != nil {
+		t.cancel()
+		<-t.done
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	defer func() { a.resetting = false }()
+	if err := a.manager.Reset(filepath.Join(a.dir, "profile")); err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Join(a.dir, "run.json")); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	a.latest.Store(nil)
+	return a.save("flows.json", []byte("[]"))
+}
+
 func (a *App) Start(flow, data string, headless bool) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.resetting {
+		return errors.New("正在重置软件状态")
+	}
 	if a.job != nil {
 		return errors.New("已有流程正在运行或暂停")
 	}
@@ -155,7 +189,7 @@ func (a *App) run(t *task) {
 	defer a.mu.Unlock()
 	switch {
 	case t.ctx.Err() != nil:
-		a.report(t, "stopped", "已终止")
+		a.report(t, "stopped", "已停止")
 	case err != nil:
 		a.report(t, "failed", "执行失败："+err.Error())
 	default:

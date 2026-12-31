@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -78,7 +79,15 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		chromedp.UserDataDir(profile),
 		chromedp.StartTimeout(startTimeout),
 		chromedp.Flag("no-first-run", true),
-		chromedp.Flag("enable-automation", true),
+		// Chrome for Testing omits its test banner in this launch mode.
+		chromedp.Flag("test-type", "gpu"),
+		chromedp.Flag("hide-crash-restore-bubble", true),
+		// On manual window close CDP can disconnect before Chrome finishes
+		// flushing its profile. Allow it to exit before forcing cancellation.
+		chromedp.ModifyCmdFunc(func(cmd *exec.Cmd) {
+			cmd.Cancel = nil
+			cmd.WaitDelay = closeTimeout
+		}),
 		chromedp.Flag("disable-background-networking", true),
 		chromedp.Flag("disable-default-apps", true),
 		chromedp.Flag("no-default-browser-check", true),

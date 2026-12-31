@@ -38,7 +38,7 @@ func (a *App) execute(t *task) error {
 			_, err = a.connect(t.headless)
 		case steps.Pause:
 			err = a.pause(t)
-		case steps.Terminate:
+		case steps.Stop:
 			return a.manager.Close()
 		case steps.Reset:
 			err = a.manager.Reset(filepath.Join(a.dir, "profile"))

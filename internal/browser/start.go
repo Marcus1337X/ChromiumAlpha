@@ -11,8 +11,7 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// The public key in the manifest gives the extension a stable ID.
-const startURL = "chrome-extension://fpfmeijcddgidpkmgpjoihkbckjdnjgm/index.html"
+const startURL = "chrome://newtab/"
 
 //go:embed start/*
 var startFiles embed.FS
