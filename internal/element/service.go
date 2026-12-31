@@ -19,13 +19,16 @@ var locator string
 //go:embed roots.js
 var roots string
 
+//go:embed intent.js
+var intents string
+
 //go:embed queries.gen.js
 var queries string
 
 func (w world) install(ctx context.Context) error {
 	return w.load(ctx, `if(typeof getAccessibleName==='function' && typeof getAccessibleRole==='function'){
 	globalThis.recorderBindings ??= {getAccessibleName,getAccessibleRole}
-	};if(!globalThis.queries){`+queries+"\n};"+roots+";"+locator+";void 0")
+	};if(!globalThis.queries){`+queries+"\n};"+roots+";"+intents+";"+locator+";void 0")
 }
 
 func open(ctx context.Context) (world, error) {
@@ -135,7 +138,7 @@ func (w world) resolve(ctx context.Context, s *Spec, phase string) (Report, erro
 	start := time.Now()
 	var r Report
 	err := w.call(ctx, "", "function(data){return locator.resolve(data.spec,data.phase)}", map[string]any{"spec": s, "phase": phase}, &r)
-	slog.Debug("element", "intent", s.Intent, "phase", phase, "rule", r.Rule, "matches", r.Count, "code", r.Code, "elapsed", time.Since(start))
+	slog.Debug("element", "intent", s.Intent, "phase", phase, "rule", r.Rule, "matches", r.Count, "code", r.Code, "conflicts", r.Conflicts, "document", w.id, "readiness", r.Readiness, "elapsed", time.Since(start))
 	if err != nil {
 		if ctx.Err() != nil {
 			return r, ctx.Err()

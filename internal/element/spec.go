@@ -117,8 +117,9 @@ func (s *Spec) Validate(intent string) error {
 }
 
 type Report struct {
-	Width       float64 `json:"width"`
-	Height      float64 `json:"height"`
+	Conflicts   []string `json:"conflicts,omitempty"`
+	Width       float64  `json:"width"`
+	Height      float64  `json:"height"`
 	Suggestions []struct {
 		Evidence []string `json:"evidence"`
 		Position string   `json:"position"`
@@ -136,6 +137,10 @@ type Report struct {
 }
 
 var messages = map[string]string{
+	"NOT_READY":             "目标当前不可操作，请检查禁用、只读或可见状态",
+	"BLOCKED":               "目标被其他内容遮挡，请检查弹窗或加载遮罩",
+	"REPLACED":              "目标已被替换，请重新定位",
+	"ACTION_UNCERTAIN":      "操作可能已经生效，请核实后再继续",
 	"RECORDER_UNAVAILABLE":  unavailable.Error(),
 	"PAGE_CHANGED":          changed.Error(),
 	"CONTEXT_UNSUPPORTED":   unsupported.Error(),

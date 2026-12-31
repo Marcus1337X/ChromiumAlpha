@@ -2,10 +2,34 @@ package element
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"testing"
 
+	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
+
+func TestOfflineAndLegacyReplay(t *testing.T) {
+	ctx := session(t)
+	if _, err := chromedp.Call(ctx, network.EmulateNetworkConditionsByRule, network.EmulateNetworkConditionsByRuleParams{
+		MatchedNetworkConditions: []*network.Conditions{{Offline: true, DownloadThroughput: -1, UploadThroughput: -1}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Original v2 shape from 3570916, before contextPath was introduced.
+	var legacy Spec
+	if err := json.Unmarshal([]byte(`{"version":2,"generator":{"source":"devtools-recorder","revision":"ce43d32f95704058b19f2a15bc27464838851d38","adapterVersion":1},"intent":"appear","page":{"path":"/"},"scope":[],"identity":{"tag":"a","role":"link","label":"详情"},"primary":{"kind":"css","segments":["a"]},"fallbacks":[]}`), &legacy); err != nil {
+		t.Fatal(err)
+	}
+	legacy.Page.Origin = eval[string](t, ctx, "location.origin")
+	if _, err := Wait(ctx, ctx, &legacy, "appear"); err != nil {
+		t.Fatal(err)
+	}
+	fresh := pick(t, ctx, "a", "appear")
+	if _, err := Wait(ctx, ctx, fresh, "appear"); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestIndependentRules(t *testing.T) {
 	ctx := session(t)

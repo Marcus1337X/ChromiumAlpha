@@ -119,6 +119,13 @@ func TestNested(t *testing.T) {
 			if r, err := Probe(ctx, spec, "appear"); err != nil || r.Count != 1 {
 				t.Fatal("probe", r, err)
 			}
+			click := *spec
+			click.Intent = "click"
+			if err := Execute(ctx, &click, ""); err != nil {
+				t.Fatal("nested click", err)
+			}
+			time.Sleep(100 * time.Millisecond)
+			check(t, ctx, "leaks===1")
 			check(t, ctx, `(document.body.insertAdjacentHTML("beforeend",'<div style="position:fixed;inset:0;background:white"></div>'),true)`)
 			if _, err := Probe(ctx, spec, "appear"); err == nil {
 				t.Fatal("covered frame")

@@ -6,12 +6,14 @@ globalThis.locator ??= (() => {
   const clean = s => (s || '').trim().replace(/\s+/g, ' ')
   const safe = s => s && s.length <= 128 && !sensitive.test(s)
   const error = (code, count = 0) => ({code, count})
-  const valid = node => node instanceof Element && node.ownerDocument === document &&
-    !node.matches('iframe,frame,object,embed,canvas,body,html') && !node.shadowRoot
+  const valid = (node,intent='') => node instanceof Element && node.ownerDocument === document &&
+    !node.matches('iframe,frame,object,embed,canvas') && !node.shadowRoot &&
+    (!node.matches('body,html') || (node === document.scrollingElement && intents.scrolling(intent)))
   let current
 
   function identity(node) {
     const tag = node.localName
+    if (node === document.scrollingElement) return {tag,type:'',role:'document',label:'页面',name:'',key:''}
     const type = node.matches('input,button') ? node.type : ''
     const role = node.getAttribute('role') || ({button:'button',a:'link',input:'textbox',textarea:'textbox'})[tag] || tag
     const labelled = (node.getAttribute('aria-labelledby') || '').split(/\s+/)
@@ -24,10 +26,11 @@ globalThis.locator ??= (() => {
     return { tag, type, role, label: safe(label) ? label : '', name: safe(name) ? name : '', key:safe(key) ? key : '' }
   }
 
-  function same(n, id) {
+  function differences(n, id) {
     const actual = identity(n)
-    if (id.key && actual.key !== id.key && (actual.key || (!id.label && !id.name))) return false
-    return ['tag','type','role','label','name'].every(k => actual[k] === id[k])
+    const fields = ['tag','type','role','label','name'].filter(k => actual[k] !== id[k])
+    if (id.key && actual.key !== id.key && (actual.key || (!id.label && !id.name))) fields.push('key')
+    return fields
   }
 
   function anchors(node) {
@@ -70,14 +73,15 @@ globalThis.locator ??= (() => {
   }
 
   function peers(root, id) {
-    return [...root.querySelectorAll(CSS.escape(id.tag))].filter(n => same(n, id))
+    return [...root.querySelectorAll(CSS.escape(id.tag))].filter(n => !differences(n,id).length)
   }
 
   async function pick(hit, intent) {
     if (!globalThis.recorder) return error('RECORDER_UNAVAILABLE')
     if (document.hidden || !hit.isConnected) return error('PAGE_CHANGED')
-    const node = hit instanceof Element ? hit : hit.parentElement
-    if (!valid(node)) return error('CONTEXT_UNSUPPORTED')
+    const node = intents.target(hit instanceof Element ? hit : hit.parentElement,intent,groups)
+    if (!node) return error('NOT_READY')
+    if (!valid(node,intent)) return error('CONTEXT_UNSUPPORTED')
     const contextPath = roots.chain(node)
     if (!contextPath) return error('CONTEXT_UNSUPPORTED')
     const id = identity(node)
@@ -159,8 +163,11 @@ globalThis.locator ??= (() => {
       let found
       try { found = await query(r, root) } catch { return error('INVALID_RULE') }
       if (!found.length) continue
-      const verified = found.filter(n => valid(n) && same(n, spec.identity))
-      if (!verified.length || (node && !verified.includes(node))) return error('IDENTITY_CONFLICT', found.length)
+      const verified = found.filter(n => valid(n,spec.intent) && !differences(n,spec.identity).length)
+      if (!verified.length || (node && !verified.includes(node))) {
+        const conflicts = verified.length ? ['node'] : [...new Set(found.flatMap(n=>differences(n,spec.identity)))]
+        return {...error('IDENTITY_CONFLICT',found.length),rule:r.kind,conflicts}
+      }
       if (verified.length !== 1) return error('AMBIGUOUS', verified.length)
       if (!node) { node = verified[0]; rule = r.kind }
     }
@@ -175,6 +182,7 @@ globalThis.locator ??= (() => {
     current = node
 
     const rect = geometry(node)
+    rect.readiness = intents.readiness(node,spec.intent,rect)
     return {code:'OK',count:1,rule,...rect}
   }
 
