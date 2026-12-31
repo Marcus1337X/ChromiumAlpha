@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element"
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
@@ -86,7 +87,7 @@ func (n Node) validateKeys() error {
 	return nil
 }
 
-func Keyboard(flow, tab context.Context, n Node) error {
+func Keyboard(flow, tab context.Context, n Node) (err error) {
 	if tab == nil {
 		return errors.New("请先启动环境")
 	}
@@ -97,6 +98,18 @@ func Keyboard(flow, tab context.Context, n Node) error {
 	if flow.Err() != nil {
 		return flow.Err()
 	}
+	// The managed tab may have an active editor without OS window focus.
+	// Emulate page focus without bringing Chrome to the foreground.
+	if _, err = chromedp.Call(ctx, emulation.SetFocusEmulationEnabled, emulation.SetFocusEmulationEnabledParams{Enabled: true}); err != nil {
+		return errors.New("无法聚焦流程网页，请检查浏览器连接")
+	}
+	defer func() {
+		clean, stop := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer stop()
+		if _, e := chromedp.Call(clean, emulation.SetFocusEmulationEnabled, emulation.SetFocusEmulationEnabledParams{}); e != nil && err == nil {
+			err = errors.New("网页焦点未恢复，请检查浏览器连接")
+		}
+	}()
 	if n.Name == TypeText || n.Name == ClearText {
 		if n.Element != nil {
 			return element.Execute(ctx, n.Element, n.Text)
