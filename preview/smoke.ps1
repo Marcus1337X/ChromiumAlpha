@@ -25,7 +25,7 @@ function Wait-PreviewVersion($version) {
         $data = Get-Content $state -Raw | ConvertFrom-Json
         if ($data.version -ne $version) { continue }
         Write-Host ($data | ConvertTo-Json -Compress)
-        if (!$data.mounted -or $data.size.w -ne 1080 -or $data.size.h -ne 720) { throw 'Unexpected window size or missing Vue app' }
+        if (!$data.mounted -or $data.size.w -ne 1080 -or $data.size.h -ne 768) { throw 'Unexpected window size or missing Vue app' }
         return $data.launch
     }
     throw "Timed out waiting for Vite update $version"

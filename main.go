@@ -17,7 +17,7 @@ import (
 //go:embed all:dist
 var assets embed.FS
 
-const windowWidth, windowHeight = 1080, 720
+const windowWidth, windowHeight = 1080, 768
 
 func main() {
 	root, err := os.UserCacheDir()
