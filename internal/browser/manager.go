@@ -21,6 +21,7 @@ const (
 // Manager owns one Chrome process and its initial automation target.
 // Calls to Ensure and Close must be serialized by the caller.
 type Manager struct {
+	Options         []chromedp.ExecAllocatorOption
 	allocatorCancel context.CancelFunc
 	targetCancel    context.CancelFunc
 	targetCtx       context.Context
@@ -81,19 +82,12 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		options = append(options, chromedp.Flag("headless", true))
 	}
 
-	allocatorCtx, allocatorCancel := chromedp.NewExecAllocator(context.Background(), options...)
+	allocatorCtx, allocatorCancel := chromedp.NewExecAllocator(context.Background(), append(options, m.Options...)...)
 	targetCtx, targetCancel := chromedp.NewContext(allocatorCtx)
 	// Configure the managed target before its first workflow navigation.
 	_, err = chromedp.Call(targetCtx, emulation.SetLocaleOverride, emulation.SetLocaleOverrideParams{Locale: "en_US"})
 	if err == nil {
 		_, err = chromedp.Call(targetCtx, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: "America/New_York"})
-	}
-	if err == nil {
-		// Chrome's initial empty tab can lack a committed document. Establish
-		// a local document with a load event before the first network request.
-		ready, cancel := context.WithTimeout(targetCtx, 15*time.Second)
-		defer cancel()
-		_, err = chromedp.Run(ready, chromedp.Navigate("data:text/html,<html lang=en-US><title>ChromiumAlpha</title><body></body></html>"))
 	}
 	if err != nil {
 		targetCancel()
