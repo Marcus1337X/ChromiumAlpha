@@ -11,6 +11,22 @@
 - [定位器](../internal/element/locator.js) 用同一引擎完成拾取反查、测试和回放。等待保留直接命中的对象。身份信息使用标签、类型、角色、关联文字、名称、稳定标识等。标签文字只作证据，不声称是完整的无障碍名称。查询必须位于原来的来源、路径、表单或业务行。无法可靠识别、冲突、同名歧义均拒绝。URL 不保存查询串或片段，不能区分仅通过这些字段切换且身份完全相同的页面。
 - [执行器](../engine.go) 调用 [时间与页面等待](../internal/steps/wait.go) 或 [元素等待](../internal/element/wait.go)。流程停止通过上下文取消。时间等待的暂停即时保留剩余时长，其余等待遵循原有节点间暂停规则。元素等待每 150 毫秒检查一次，5 秒共用一个截止时间，不滚动、不聚焦、不写入。隐藏仍算存在，允许明确记录初始未出现。
 
+## 通用元素服务
+
+业务节点仅调用等待。Go 层通过 Pick 按意图修正目标，Probe 只读返回匹配数、冲突字段、可见性和就绪状态。Execute、Drag 仅供内部调用，未导出为 Wails 绑定。
+
+| 意图 | 行为 |
+| --- | --- |
+| click、doubleClick、rightClick | 识别图标或文字所属的交互控件，鼠标移入后重新检查，再发送 CDP 按下和释放 |
+| input、clear | 解析关联标签，聚焦并复核真实焦点。输入在光标处插入，清空全选后退格 |
+| move、hover | 保留所指元素，向验证过的命中点移动 |
+| scrollUp、scrollDown、scrollLeft、scrollRight | 选最近可滚动容器。距离为正数，单位为 CSS 像素，默认 120 |
+| pageScrollUp、pageScrollDown、pageScrollLeft、pageScrollRight | 明确使用当前文档滚动容器 |
+| dragStart、dragEnd | 分别拾取。按下后定位终点，移动后再次验证，失败时取消拖动并释放鼠标 |
+| appear、gone | 只观察存在性，不自动提升到交互控件 |
+
+[动作准备](../internal/element/prepare.go) 与[执行](../internal/element/actions.go) 共用 5 秒预算。必要时滚动，确认节点有布局区域，按所属视口裁剪并逐层换算坐标。两次采样间隔 40 毫秒，容差 1 CSS 像素。验证目标身份、遮挡和独立子控件，禁止脚本强制点击。确认前的短暂重建可重查，发出后失联不重发。调用方取消当前上下文后，恢复时须重新准备目标。通用动作不新增流程类型。
+
 ## 上游与可重复构建
 
 [DevTools Frontend 固定提交](https://github.com/ChromeDevTools/devtools-frontend/tree/ce43d32f95704058b19f2a15bc27464838851d38/front_end/panels/recorder/injected) 为 `ce43d32f95704058b19f2a15bc27464838851d38`。此提交为独立选定的源码版本，未证明与 Chrome 159 内置面板完全同版。
@@ -33,7 +49,7 @@
 
 [上游目录](../internal/element/upstream) 收录同一固定提交的 Recorder 选择器及其依赖，Text 和 Pierce 仅调整模块引用路径。Chromium 源码遵循 BSD-3-Clause，Puppeteer 的 PierceQuerySelector、TextContent 和 TextQuerySelector 遵循 Apache-2.0。构建使用 package-lock.json 中的 Rolldown，将两份许可全文附在生成脚本中。运行无需打开 DevTools 或下载选择器。升级时核对源码、依赖、文件头、默认属性和候选形状，更新 revision 及校验值，再验证新旧目标。
 
-[Windows Actions](https://github.com/Marcus1337X/ChromiumAlpha/actions/runs/52926453146) 使用 Windows Server 2022、Node 24、Go 1.27.5、Wails 2.17.8、chromedp 0.25.0、cdproto 0.162.7、Chrome for Testing 159.0.8154.112，实测 CDP 1.3。先运行 npm ci 与 npm run build，prebuild 打包 recorder.gen.js 和 queries.gen.js，Go embed 把生成器和独立查询脚本嵌入应用。设置 CHROME_TEST_EXE 后运行以下检查。
+[Windows Actions](https://github.com/Marcus1337X/ChromiumAlpha/actions/runs/52928439794) 使用 Windows Server 2022、Node 24、Go 1.27.5、Wails 2.17.8、chromedp 0.25.0、cdproto 0.162.7、Chrome for Testing 159.0.8154.112，实测 CDP 1.3。先运行 npm ci 与 npm run build，prebuild 打包 recorder.gen.js 和 queries.gen.js，Go embed 把生成器和独立查询脚本嵌入应用。设置 CHROME_TEST_EXE 后运行以下检查。
 
 ```powershell
 go test -p 1 -count=1 -timeout 180s -v ./internal/element
@@ -50,30 +66,52 @@ go test -p 1 -count=1 -timeout 180s ./internal/browser ./internal/steps .
 
 | 用例 | 结果与限制 |
 | --- | --- |
-| T01 | 部分。验证 SVG 命中后上游生成按钮规则，业务计数为零。等待节点保留实际观察对象，无自动提升到按钮的要求 |
+| T01 | SVG 圆形和文字分别拾取到所属按钮，拾取时零点击，执行后只提交一次 |
 | T02 | 拾取链接、表单按钮无业务事件。退出检查后测试页点击只提交一次 |
-| T03 | Esc、主动取消和刷新有真实 Chrome 用例。组件测试验证取消后丢弃迟到结果，切换步骤未手工验证 |
-| T04 | 输入框定位不改变焦点或内容。关联标签到输入框的动作修正不在本次范围 |
+| T03 | 真实 Chrome 验证 Esc、取消与刷新。Vue 组件模拟切换节点和迟到回包，原节点和新节点均不被覆盖。断开连接另测 |
+| T04 | 从 label 定位输入框，测试定位不改变焦点或内容，执行输入后只修改关联输入框 |
 | T05 | 真实拾取后 JSON 往返，修改 ID 和 class 后由备用规则找回。另测 App.Save、Load 和刷新后执行 |
-| T06 | A102 重排后仍可定位，移除后报范围丢失 |
+| T06 | 重排行后点击 A102 一次，A101 零次。移除 A102 后报告范围丢失 |
 | T07 | 重复按钮缺乏唯一证据时拒绝 |
 | T08 | 主标识复用时报告身份冲突 |
-| T09、T10、T11 | 不在此次范围。等待不发送点击、聚焦和输入 |
+| T09 | 等待暂时禁用及动画结束，只提交一次。持续遮挡时超时，点击总数不增加 |
+| T10 | 125% 缩放的嵌套滚动容器内找回视口外按钮并点击。持续遮挡另测 |
+| T11 | 只读控件拒绝写入。聚焦时被替换的控件不向新输入框写入 |
 | T12 | 隐藏仍存在，移除才成功。初始缺失有记录，断线不报消失 |
-| T13 | 同源和跨进程 iframe 内外各嵌套一层开放式影子根。验证原生拾取、刷新、遮挡、宿主移除，另测滚动容器内 125% 缩放的 srcdoc 框架和封闭式根拒绝 |
-| T14 | 不在此次范围。无业务点击发送 |
-| T15 | 连续取消 50 次后可再次拾取，正常点击只触发一次。未直接测量浏览器内部对象数 |
-| T16 | 检查序列化目标不含测试表单值或会话句柄。页面可见业务文字仍可能包含隐私，未做全面隐私审计 |
-| T17 | 本次改为 20 次重载后延迟插入目标，交替使用 CSS 和 XPath 等待，业务事件均为零。未执行搜索提交流程 |
+| T13 | 真实点击同源和跨进程 iframe 内部按钮，框架内外分别嵌套开放式影子根。验证刷新、遮挡、宿主移除、缩放的 srcdoc 框架和封闭式根拒绝 |
+| T14 | 测试页真实点击一次，在调度函数返回前主动关闭连接并模拟回执丢失，报告结果未知且未补发。未模拟物理网络中断 |
+| T15 | 50 次取消后逐次确认对象组哨兵失效，页面监听器数无增长，退出后单击只提交一次 |
+| T16 | 检查密码框测试值、输入内容、Cookie 样本和临时句柄未写入目标 JSON 或调试日志。可见业务文字仍可能包含隐私 |
+| T17 | 20 轮清空、输入和点击，逐轮核对内容与提交次数，共 20 次提交。另测 20 次重载后延迟插入，交替使用 CSS 和 XPath 等待 |
 | T18 | 中文、引号、方括号、反斜杠的测试属性经真实拾取和 JSON 往返验证 |
-| R01 | 云端清洁构建，生成器本地嵌入。未做机器断网启动测试 |
+| R01 | 云端清洁构建。测试页载入后令该标签页离线，执行旧目标回放、新拾取和等待。未断开整台机器网络冷启动 |
 | R02 | 真实上游双路径验证。移除生成器时拒绝新拾取，可复用已有目标 |
-| R03 | 未手工对照原生 DevTools Recorder，见下方步骤 |
+| R03 | 使用 Chrome 安装包内原生录制客户端自动对照六个控件，见下文。未手动操作 DevTools 面板 |
 | R04 | CSS、XPath、ARIA、Text、Pierce 各自单独重载回放，拒绝错误段数和未知类型 |
 | R05 | 去掉测试属性后通过备用路径找回，行丢失另有覆盖 |
-| R06 | 既有节点和新版目标可加载，未知版本拒绝。未跨实际升级版本验证 |
+| R06 | 按 3570916 的 v2 格式加载旧目标，在新拾取前独立回放。未知版本拒绝。未执行整机跨版本安装升级 |
 | R07 | 刷新取消、断线和页面全局隔离已验证。未覆盖快速切换标签页的所有时序 |
-| R08 | 五类规则均经过真实页面反查。另测失效规则的候选仅用于提示，输入框预览不改变焦点或内容 |
+| R08 | 五类规则均独立反查。移除特权绑定后不生成 ARIA，已有 ARIA 规则报告不可用 |
+
+[滚动与拖拽](../internal/element/actions_test.go) 已验证内层容器滚动 120 CSS 像素，HTML5 拖动源和放置区域分别触发一次 dragstart 和 drop。[指针测试](../internal/element/dispatch_test.go) 另测悬停、双击和右键。未逐一覆盖所有方向、跨窗口拖动或第三方拖拽框架。
+
+### 原生录制对照
+
+[CI 专用读取脚本](../internal/element/native-recorder.mjs) 从固定版本 Chrome 的 resources.pak 读取 DevTools Recorder 资源 53069，校验 SHA-256 为 9dbbc053d8b6fd141946e99b102d8aa860a2dcde507c14b38b7ae382720ea115。脚本只在测试进程中使用，不随应用分发。升级 Chrome 后须重新核对该资源。
+
+[录制对照](../internal/element/comparison_test.go) 在隔离环境启动原生 RecordingClient，使用默认测试属性和五类选择器，依次点击测试属性按钮、普通按钮、关联标签、输入框和两个业务行的同名按钮。读取真实录制事件，仅剥离类型前缀并保留路径段。输入控件出于隐私考虑跳过 ARIA 和 Text。业务行另由作用域验证。
+
+| 控件 | Chrome 原生候选 | 与适配器一致 |
+| --- | --- | --- |
+| 带测试属性的搜索按钮 | ARIA、CSS、XPath、Pierce | 4/4 |
+| 普通按钮 | ARIA、CSS、XPath、Pierce、Text | 5/5 |
+| 关联标签 | CSS、XPath、Pierce、Text | 4/4 |
+| 输入框 | ARIA、CSS、XPath、Pierce | 3/4，主动排除 ARIA |
+| A101 与 A102 的同名按钮 | 各有 CSS、XPath、Pierce | 各 3/3 |
+
+### 候选找回评估
+
+[标注样本](../internal/element/suggestions_test.go) 中，七个候选的首位符合预期，前三位均无硬冲突，第一和第二名的证据数为 3 和 2。仅剩单个标签匹配的样本排在首位。两例均未自动执行。样本只说明受控页面排序结果，无法据此估计真实网页命中率。
 
 ### 手工对照方法
 
