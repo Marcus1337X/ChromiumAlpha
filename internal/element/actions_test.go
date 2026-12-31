@@ -80,13 +80,15 @@ func TestScrollIntentAndDrag(t *testing.T) {
 	ctx := session(t)
 	check(t, ctx, `(()=>{document.body.insertAdjacentHTML('beforeend','<div id="scrollbox" data-testid="scrollbox" style="height:100px;overflow:auto"><div style="height:400px">滚动区域</div></div><div id="drag-source" data-testid="drag-source" draggable="true">拖动</div><div id="drop-target" data-testid="drop-target">放置</div>');window.dragCounts={start:0,drop:0};const s=document.querySelector('#drag-source'),d=document.querySelector('#drop-target');s.addEventListener('dragstart',e=>{dragCounts.start++;e.dataTransfer.setData('text/plain','fixture')});d.addEventListener('dragover',e=>e.preventDefault());d.addEventListener('drop',e=>{e.preventDefault();dragCounts.drop++});return true})()`)
 	scroll := pick(t, ctx, "#scrollbox", "scrollDown")
-	if err := Execute(ctx, scroll, "120"); err != nil {
-		t.Fatal("scroll", err)
-	}
-	for until := time.Now().Add(time.Second); time.Now().Before(until) && !eval[bool](t, ctx, "scrollbox.scrollTop>=120"); {
-		time.Sleep(25 * time.Millisecond)
-	}
-	check(t, ctx, `document.querySelector('#scrollbox').scrollTop>=120`)
+	t.Run("wheel", func(t *testing.T) {
+		if err := Execute(ctx, scroll, "120"); err != nil {
+			t.Fatal("scroll", err)
+		}
+		for until := time.Now().Add(time.Second); time.Now().Before(until) && !eval[bool](t, ctx, "scrollbox.scrollTop>=120"); {
+			time.Sleep(25 * time.Millisecond)
+		}
+		check(t, ctx, `document.querySelector('#scrollbox').scrollTop>=120`)
+	})
 	source := pick(t, ctx, "#drag-source", "dragStart")
 	destination := pick(t, ctx, "#drop-target", "dragEnd")
 	if err := Drag(ctx, source, destination); err != nil {

@@ -60,7 +60,7 @@ func mouse(ctx context.Context, event input.DispatchMouseEventParams) error {
 	})
 }
 
-// Release outside the viewport on cancellation. Never repeat a release after a lost acknowledgement.
+// Release outside the viewport on cancellation.
 func release(ctx context.Context, button input.MouseButton) {
 	clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 	defer cancel()
@@ -154,58 +154,11 @@ func Execute(tab context.Context, s *Spec, value string) (err error) {
 	case "click", "doubleClick", "rightClick":
 		return p.click(ctx)
 	default:
-		wheel.X, wheel.Y = p.point.X, p.point.Y
-		return mouse(ctx, wheel)
-	}
-}
-
-func Drag(tab context.Context, source, destination *Spec) (err error) {
-	if tab == nil || source == nil || destination == nil || source.Intent != "dragStart" || destination.Intent != "dragEnd" {
-		return reason("INVALID_RULE")
-	}
-	if err := destination.Validate("dragEnd"); err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(tab, 5*time.Second)
-	defer cancel()
-	from, err := prepare(ctx, source)
-	if err != nil {
-		return err
-	}
-	a := from.point
-	from.route.close()
-	if err = mouse(ctx, input.DispatchMouseEventParams{Type: chromedp.MouseMoved, X: a.X, Y: a.Y}); err != nil {
-		return err
-	}
-	from, err = prepare(ctx, source)
-	if err != nil {
-		return err
-	}
-	a = from.point
-	from.route.close()
-	defer func() {
-		if err != nil {
-			release(ctx, input.MouseButtonLeft)
-			err = uncertain
-		}
-	}()
-	if err = mouse(ctx, input.DispatchMouseEventParams{Type: chromedp.MousePressed, Button: input.MouseButtonLeft, Buttons: 1, ClickCount: 1, X: a.X, Y: a.Y}); err != nil {
-		return err
-	}
-	to, err := prepare(ctx, destination)
-	if err != nil {
-		return err
-	}
-	defer to.route.close()
-	b := to.point
-	for i := 1; i <= 12; i++ {
-		u := float64(i) / 12
-		if err = mouse(ctx, input.DispatchMouseEventParams{Type: chromedp.MouseMoved, Button: input.MouseButtonLeft, Buttons: 1, X: a.X + (b.X-a.X)*u, Y: a.Y + (b.Y-a.Y)*u}); err != nil {
+		// Chrome requires both deltas. The generated mouse parameters omit a zero axis.
+		return dispatch(ctx, func() error {
+			command := cdp.Command[map[string]any, cdp.Empty]{Method: input.DispatchMouseEvent.Method}
+			_, err := chromedp.Call(ctx, command, map[string]any{"type": wheel.Type, "x": p.point.X, "y": p.point.Y, "deltaX": wheel.DeltaX, "deltaY": wheel.DeltaY})
 			return err
-		}
+		})
 	}
-	if err = to.verify(); err != nil {
-		return err
-	}
-	return mouse(ctx, input.DispatchMouseEventParams{Type: chromedp.MouseReleased, Button: input.MouseButtonLeft, ClickCount: 1, X: b.X, Y: b.Y})
 }
