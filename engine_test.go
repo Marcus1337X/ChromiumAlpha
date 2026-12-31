@@ -120,7 +120,7 @@ func TestBrowserFlow(t *testing.T) {
 		t.Fatal("normal completion replaced the browser target")
 	}
 	check(page, `window.completedMarker===42`)
-	start(fmt.Sprintf(`[{"name":"打开网页","url":"%s/first"},{"name":"打开网页","url":"%s/second"}]`, site.URL, site.URL))
+	start(fmt.Sprintf(`[{"name":"打开网页","url":"%s/first"},{"name":"打开网页","label":"打开订单页","url":"%s/second"}]`, site.URL, site.URL))
 	await("completed")
 	check(page, `location.pathname === "/second" && (window.reloadMarker = true)`)
 	start(`[{"name":"刷新网页"}]`)

@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import NodeIcon from './NodeIcon.vue'
+import { nodeLabel } from './operations.js'
 import { busy, status } from '../execution.js'
 
 const props = defineProps({
@@ -34,7 +35,7 @@ function addAfter(index) {
               @click="emit('select', node)"
               @contextmenu.prevent="emit('menu', { event: $event, list: nodes, index })">
         <NodeIcon :icon="node.icon" :tone="node.tone" />
-        {{ node.name }}
+        <span class="node-name" :title="nodeLabel(node)">{{ nodeLabel(node) }}</span>
         <span v-if="node.condition" class="condition">{{ node.condition }}</span>
       </button>
       <div v-if="node.branches" class="fork" :class="{
@@ -103,6 +104,8 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
 
 .card[aria-current="true"] { border-color: var(--accent); }
+.card > svg { flex: none; }
+.node-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .card.executing { box-shadow: 0 0 0 2px var(--accent), 0 3px 8px var(--shadow-medium); }
 
 .condition {

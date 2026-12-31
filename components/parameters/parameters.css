@@ -22,6 +22,14 @@
   display: grid;
   gap: 24px;
 }
+.parameters .param-group:has(> .param-empty) {
+  min-height: 100%;
+  grid-template-rows: auto 1fr;
+}
+.parameters .param-empty {
+  place-self: center;
+  color: var(--text-muted);
+}
 .parameters .param-group + .param-group {
   margin-top: 28px;
   border-top: 1px solid var(--divider);

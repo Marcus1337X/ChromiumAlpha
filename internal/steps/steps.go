@@ -7,9 +7,17 @@ import (
 )
 
 type Node struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
-	URL  string `json:"url"`
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
+func (n Node) DisplayName() string {
+	if label := strings.TrimSpace(n.Label); label != "" {
+		return label
+	}
+	return n.Name
 }
 
 const (
@@ -31,7 +39,7 @@ func Validate(nodes []Node) error {
 			addr := strings.TrimSpace(node.URL)
 			u, err := url.Parse(addr)
 			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-				return fmt.Errorf("第 %d 步「打开网页」：请输入完整网址，例如 https://example.com", i+1)
+				return fmt.Errorf("第 %d 步「%s」：请输入完整网址，例如 https://example.com", i+1, node.DisplayName())
 			}
 		default:
 			return fmt.Errorf("不支持的操作「%s」，请删除该节点", node.Name)

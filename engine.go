@@ -31,7 +31,7 @@ func (a *App) execute(t *task) error {
 		default:
 		}
 		node := t.pending[0]
-		a.report(t, "running", "执行 "+node.Name)
+		a.report(t, "running", "执行 "+node.DisplayName())
 		var err error
 		switch node.Name {
 		case steps.Launch:
@@ -46,7 +46,7 @@ func (a *App) execute(t *task) error {
 			err = steps.Navigate(t.ctx, a.manager.Active(), node)
 		}
 		if err != nil {
-			return fmt.Errorf("%s：%w", node.Name, err)
+			return fmt.Errorf("%s：%w", node.DisplayName(), err)
 		}
 		t.pending = t.pending[1:]
 		if page := a.manager.Active(); page != nil && t.headless && t.ctx.Err() == nil {

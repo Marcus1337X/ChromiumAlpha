@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import FlowIcon from './FlowIcon.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
+import { nodeLabel } from './nodes/operations.js'
 import NodeParameters from './parameters/NodeParameters.vue'
 
 defineProps({ nodes: Array })
@@ -40,7 +41,7 @@ function onBackgroundClick(event) {
             <circle cx="7.5" cy="14" r="2.5" />
           </svg>
           参数设置
-          <span :key="selectedNode.id" class="current-node" aria-live="polite">{{ selectedNode.name }}</span>
+          <span :key="selectedNode.id" class="current-node" :title="nodeLabel(selectedNode)">{{ nodeLabel(selectedNode) }}</span>
         </h2>
         <NodeParameters :key="selectedNode.id" :node="selectedNode" />
       </aside>

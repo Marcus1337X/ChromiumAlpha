@@ -1,3 +1,8 @@
+// Keep the operation name stable for the execution engine.
+export function nodeLabel(node) {
+  return node.label?.trim() || node.name
+}
+
 export const categories = [
   {
     name: '环境控制', icon: 'browser',
