@@ -16,17 +16,11 @@ function send(action) {
     }
     return
   }
-  import.meta.hot?.send('alpha:window', action)
-}
-
-if (import.meta.hot) {
-  import.meta.hot.on('alpha:state', value => { maximized.value = value })
-  send('state')
 }
 </script>
 
 <template>
-  <header @mousedown.left="send('drag')" @dblclick="send('toggle')">
+  <header @dblclick="send('toggle')">
     <strong>
       <img src="../assets/chrome.svg" width="18" height="18" alt="" draggable="false">
       ChromiumAlpha

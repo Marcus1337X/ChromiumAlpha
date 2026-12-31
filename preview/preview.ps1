@@ -1,4 +1,4 @@
-﻿param([string]$Action)
+﻿param([ValidateSet('start','stop')][string]$Action)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Split-Path $PSScriptRoot)
 $hash = [Security.Cryptography.SHA256]::Create().ComputeHash(
@@ -12,14 +12,18 @@ if ($Action -eq 'stop') {
 }
 if (!$created) { return }
 
-$profilePath = "$env:LOCALAPPDATA\VitePreview\$id"
-$log = "$profilePath\preview.log"
+function Get-FreeLoopbackPort {
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listener.Start()
+    try { return $listener.LocalEndpoint.Port } finally { $listener.Stop() }
+}
+
+$logDir = "$env:LOCALAPPDATA\VitePreview\$id"
 try {
-    New-Item -ItemType Directory -Force -Path $profilePath | Out-Null
-    $edge = @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA) |
-        ForEach-Object { "$_\Microsoft\Edge\Application\msedge.exe" } |
-        Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    if (!$edge) { throw '未找到 Microsoft Edge。' }
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+    if (Get-Process -Name ChromiumAlpha -ErrorAction SilentlyContinue) {
+        throw '正式版正在运行。为保护当前流程，请先关闭正式版，再启动预览。'
+    }
     $node = Get-Command node.exe -ErrorAction SilentlyContinue
     if (!$node -or !(Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
         throw '请安装包含 npm 的 Node.js 22.12 或更高版本。'
@@ -30,12 +34,15 @@ try {
     }
     node.exe -e "Promise.all(['vite', 'vue', '@vitejs/plugin-vue'].map(name => import(name))).catch(() => process.exit(1))"
     if ($LASTEXITCODE) {
-        cmd.exe /d /c "npm.cmd install --include=dev --no-fund --no-audit 2>&1" > $log
-        if ($LASTEXITCODE) { throw "依赖安装失败，请查看 $log" }
+        cmd.exe /d /c "npm.cmd ci --include=dev --no-fund --no-audit 2>&1" > "$logDir\npm.log"
+        if ($LASTEXITCODE) { throw "依赖安装失败，请查看 $logDir\npm.log" }
     }
+    if (!$env:GITHUB_ACTIONS) { & "$PSScriptRoot\backend.ps1" }
+    & .\install-chrome.ps1
     if ($stop.WaitOne(0)) { return }
 
-    $info = [Diagnostics.ProcessStartInfo]::new($node.Source, 'preview/server.js')
+    $port = Get-FreeLoopbackPort
+    $info = [Diagnostics.ProcessStartInfo]::new($node.Source, "preview/server.js $port")
     $info.WorkingDirectory = $PWD.Path
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
@@ -45,50 +52,38 @@ try {
     $server = [Diagnostics.Process]::Start($info)
     $errors = $server.StandardError.ReadToEndAsync()
     $url = $server.StandardOutput.ReadLine()
-    if (!$url) { throw $errors.Result }
-    Add-Type -Path "$PSScriptRoot\PreviewWindow.cs" -ReferencedAssemblies System.Drawing,System.Windows.Forms
+    if ($url -ne "http://127.0.0.1:$port/") { throw 'Vite 启动失败，请检查预览日志。' }
     if ($stop.WaitOne(0)) { return }
-    $browser = Start-Process -FilePath $edge -ArgumentList @(
-        "--user-data-dir=`"$profilePath`"", "--app=$url", '--no-first-run',
-        '--force-device-scale-factor=1', '--no-default-browser-check', '--disable-background-mode'
-    ) -PassThru
-    $line = $server.StandardOutput.ReadLineAsync()
-    while (!$stop.WaitOne(20)) {
-        if ($browser.HasExited) { break }
-        if ($server.HasExited) { throw "Vite 意外退出。$($errors.Result)" }
-        if ($window) { $window.UpdateFrame() }
-        if (!$line.IsCompleted) { continue }
-        $command = $line.Result
-        $line = $server.StandardOutput.ReadLineAsync()
-        if (!$window) {
-            $browser.Refresh()
-            $window = [PreviewWindow]::new($browser.MainWindowHandle)
+
+    $env:frontenddevserverurl = $url
+    $env:devserver = "127.0.0.1:$(Get-FreeLoopbackPort)"
+    $app = Start-Process -FilePath "$PWD\build\bin\ChromiumAlphaPreview.exe" -PassThru
+    while (!$stop.WaitOne(250)) {
+        if ($app.HasExited) {
+            if ($app.ExitCode) { throw "预览客户端异常退出，退出码 $($app.ExitCode)" }
+            break
         }
-        if ($command -eq 'close') { break }
-        switch ($command) {
-            'minimize' { $window.Minimize() }
-            'drag' { $window.Drag() }
-            'toggle' { $window.Toggle() }
-        }
-        if ($command -in 'state','toggle') {
-            $state = if ($window.Maximized) { 'maximized' } else { 'normal' }
-            $server.StandardInput.WriteLine($state)
-        }
+        if ($server.HasExited) { throw 'Vite 意外退出，请检查预览日志。' }
     }
 } catch {
     $failure = $_.Exception.Message
 } finally {
-    if ($browser -and !$browser.HasExited) {
-        [void]$browser.CloseMainWindow()
-        [void]$browser.WaitForExit(5000)
+    if ($app -and !$app.HasExited) {
+        $app.Refresh()
+        [void]$app.CloseMainWindow()
+        [void]$app.WaitForExit(10000)
     }
-    if ($server -and !$server.HasExited) {
-        $server.StandardInput.Close()
-        if (!$server.WaitForExit(5000)) { $server.Kill() }
+    if ($server) {
+        if (!$server.HasExited) {
+            $server.StandardInput.Close()
+            if (!$server.WaitForExit(5000)) { $server.Kill() }
+        }
+        Set-Content -LiteralPath "$logDir\vite.log" -Value $errors.Result -Encoding UTF8
     }
     $stop.Dispose()
 }
 if ($failure) {
-    Set-Content -LiteralPath "$profilePath\error.txt" -Value $failure -Encoding UTF8
+    Set-Content -LiteralPath "$logDir\error.txt" -Value $failure -Encoding UTF8
+    if ($env:GITHUB_ACTIONS) { throw $failure }
     (New-Object -ComObject WScript.Shell).Popup($failure, 0, '实时预览', 16)
 }

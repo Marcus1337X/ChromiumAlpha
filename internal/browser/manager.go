@@ -77,7 +77,9 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 
 	allocatorCtx, allocatorCancel := chromedp.NewExecAllocator(context.Background(), options...)
 	targetCtx, targetCancel := chromedp.NewContext(allocatorCtx)
-	_, err = chromedp.Run(targetCtx, chromedp.Navigate("about:blank"))
+	// ExecAllocator already opens about:blank. Wait for that document instead
+	// of starting a second navigation just before the first workflow step.
+	err = chromedp.Do(targetCtx, chromedp.WaitReady(chromedp.CSS("body")))
 	if err != nil {
 		targetCancel()
 		allocatorCancel()

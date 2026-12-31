@@ -1,18 +1,15 @@
-import { createInterface } from 'node:readline'
 import { createServer } from 'vite'
 
-const server = await createServer({ logLevel: 'error' })
-const actions = new Set(['state', 'drag', 'minimize', 'toggle', 'close'])
-server.ws.on('alpha:window', action => {
-  if (actions.has(action)) console.log(action)
+// The WebView serves modules from wails.localhost. Connect HMR directly to Vite.
+const port = Number(process.argv[2])
+const server = await createServer({
+  logLevel: 'error',
+  server: { host: '127.0.0.1', port, strictPort: true, ws: { host: '127.0.0.1', clientPort: port } },
 })
 await server.listen()
 console.log(server.resolvedUrls.local[0])
-
-// Only exchange window commands and state with the parent process.
-const input = createInterface({ input: process.stdin })
-input.on('line', state => server.ws.send('alpha:state', state === 'maximized'))
-input.on('close', async () => {
+process.stdin.resume()
+process.stdin.on('end', async () => {
   await server.close()
   process.exit(0)
 })

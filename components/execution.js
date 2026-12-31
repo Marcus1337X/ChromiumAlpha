@@ -7,8 +7,15 @@ export const busy = computed(() => ['running', 'paused', 'uncertain', 'disconnec
 export const notify = error => window.alert(String(error))
 
 if (api) {
-  window.runtime.EventsOn('execution', event => { status.value = event })
-  window.runtime.EventsOn('snapshot', png => { screenshot.value = 'data:image/png;base64,' + png })
+  const offExecution = window.runtime.EventsOn('execution', event => { status.value = event })
+  const offSnapshot = window.runtime.EventsOn('snapshot', png => { screenshot.value = 'data:image/png;base64,' + png })
+  api.Current().then(current => {
+    if (current && status.value.State === 'idle') status.value = current
+  }).catch(notify)
+  import.meta.hot?.dispose(() => {
+    offExecution()
+    offSnapshot()
+  })
 }
 
 export async function start(flow, time) {

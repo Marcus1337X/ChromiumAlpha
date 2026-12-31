@@ -30,14 +30,24 @@ jobs:
       - run: npm run build
       - name: Build Wails development host
         run: go build -tags desktop,dev -ldflags "-H windowsgui" -o build/bin/ChromiumAlphaPreview.exe .
+      - name: Build desktop client
+        run: go build -tags desktop,production -ldflags "-H windowsgui -s -w" -o build/bin/ChromiumAlpha.exe .
+      - run: ./install-chrome.ps1
+      - name: Check 960x600 window, Go bindings and Vite HMR
+        run: ./preview/smoke.ps1
       - name: Test browser automation
+        if: success() || failure()
         shell: pwsh
         run: |
-          ./install-chrome.ps1
           $env:CHROME_TEST_EXE = "$env:LOCALAPPDATA\ChromiumAlpha\159.0.8154.112\chrome-win64\chrome.exe"
           go test -p 1 -count=1 ./...
       - uses: actions/upload-artifact@v4
         with:
           name: ChromiumAlphaPreview
           path: build/bin/ChromiumAlphaPreview.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChromiumAlpha
+          path: build/bin/ChromiumAlpha.exe
           if-no-files-found: error

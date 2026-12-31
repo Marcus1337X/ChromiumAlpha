@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/browser"
@@ -21,6 +22,7 @@ type App struct {
 	manager browser.Manager
 	mu      sync.Mutex
 	job     *task
+	latest  atomic.Pointer[status]
 }
 
 type task struct {
@@ -126,6 +128,11 @@ type status struct {
 	Logs     []string
 }
 
+// Current restores the live task after Vite reloads the WebView.
+func (a *App) Current() *status {
+	return a.latest.Load()
+}
+
 func (a *App) report(t *task, state, message string) {
 	t.logs = append(t.logs, time.Now().Format("15:04:05")+"  "+message)
 	s := status{Flow: t.flow, State: state, Headless: t.headless, Logs: t.logs}
@@ -143,6 +150,7 @@ func (a *App) report(t *task, state, message string) {
 	if state == "paused" || state == "uncertain" {
 		s.LastURL = t.lastURL
 	}
+	a.latest.Store(&s)
 	a.emit("execution", s)
 }
 
