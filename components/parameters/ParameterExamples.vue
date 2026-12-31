@@ -37,7 +37,6 @@ const fields = [
     </div>
     <ParameterInput v-model="url" label="网页地址" type="url" placeholder="https://example.com" @blur="checked.url = true"
                     :error="urlError" />
-    <ParameterChoices v-model="target" label="打开位置" :options="targets" inline />
     <div class="param-pair">
       <ParameterInput v-model="timeout" label="超时时间" type="number" unit="秒" min="1" max="300" required
                       @blur="checked.timeout = true"
@@ -46,9 +45,10 @@ const fields = [
                       hint="0 表示不重试" @blur="checked.retries = true"
                       :error="checked.retries && retries !== '' && (!Number.isInteger(retries) || retries < 0 || retries > 5) ? '请输入 0 至 5 的整数' : ''" />
     </div>
-    <ParameterSwitch v-model="wait" label="等待页面加载完成" hint="关闭后，发出请求即执行下一步" />
-    <ParameterChoices v-model="records" label="记录内容（可多选）" :options="fields" multiple />
     <ParameterInput v-model="note" label="备注" type="textarea" placeholder="例如，打开订单列表后核对日期" />
+    <ParameterChoices v-model="target" label="打开位置" :options="targets" inline />
+    <ParameterSwitch v-model="wait" label="等待页面加载完成" />
+    <ParameterChoices v-model="records" label="记录内容（可多选）" :options="fields" multiple />
   </section>
 </template>
 

@@ -24,7 +24,7 @@
 ## 新增操作
 
 1. 确认执行器接受的参数、默认值、单位和校验条件。无可调参数时只显示「无需设置」。
-2. 在本目录为有参数的操作编写表单，复用下方结构。实际参数绑定节点数据，沿用工作区的自动保存。不要把错误、展开状态、示例值写入流程。
+2. 在本目录为有参数的操作编写表单，按[输入在上、选择在下](LAYOUT.md#输入在上选择在下)排列。实际参数绑定节点数据，沿用工作区的自动保存。不要把错误、展开状态、示例值写入流程。
 3. 在 NodeParameters 按操作接入表单。已有的四个环境节点无可调参数。新增真实表单时，不在同一节点下混排控件示例。
 4. 验证默认状态、修改与回读、清空、非法值、键盘操作和窄面板换行。涉及执行语义时同步核对 Go 端。
 
@@ -32,9 +32,7 @@
 
 ```vue
 <section class="param-group" aria-label="页面加载">
-  <h3>页面加载</h3>
+  <ParameterInput v-model="node.url" type="url" label="网页地址" />
   <ParameterSwitch v-model="node.waitForLoad" label="等待页面加载完成" />
-  <ParameterInput v-model="node.timeout" type="number" label="超时时间"
-                  unit="秒" :error="timeoutError" :disabled="!node.waitForLoad" />
 </section>
 ```
