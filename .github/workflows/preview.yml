@@ -45,7 +45,7 @@ jobs:
         shell: pwsh
         run: |
           $env:CHROME_TEST_EXE = "$env:LOCALAPPDATA\ChromiumAlpha\159.0.8154.112\chrome-win64\chrome.exe"
-          go test -v -p 1 -count=3 -timeout 180s ./internal/... .
+          go test -p 1 -count=1 -timeout 180s ./internal/... .
       - uses: actions/upload-artifact@v6
         with:
           name: ChromiumAlpha

@@ -148,10 +148,10 @@ func checkStartPage(t *testing.T, target context.Context) {
 	if err != nil || !ready {
 		t.Fatalf("start page: %v %v", ready, err)
 	}
-	if _, err = chromedp.Run(ctx, chromedp.SendKeys("input", "alpha"+kb.Enter, chromedp.ByQuery)); err != nil {
+	if _, err = chromedp.Run(ctx, chromedp.SendKeys(chromedp.CSS("input"), "alpha"+kb.Enter)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = chromedp.Run(ctx, chromedp.Click("button", chromedp.ByQuery)); err != nil {
+	if _, err = chromedp.Run(ctx, chromedp.Click(chromedp.CSS("button"))); err != nil {
 		t.Fatal(err)
 	}
 	sent, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`window.queries.join(',')==='alpha,alpha'`))
