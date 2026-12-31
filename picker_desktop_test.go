@@ -103,7 +103,12 @@ func exercisePicker(a *App, url string) error {
 			time.Sleep(10 * time.Millisecond)
 		}
 		// Reproduce the observed ordering without injecting desktop input.
-		positionWindow.Call(chrome, 0, 0, 0, 0, 0, 1|2|16)
+		// Let the Wails UI thread finish its asynchronous foreground request,
+		// then put the client directly behind the browser.
+		time.Sleep(100 * time.Millisecond)
+		if ok, _, e := positionWindow.Call(client, chrome, 0, 0, 0, 0, 1|2|16); ok == 0 {
+			clickErr = fmt.Errorf("fixture positioning: %w", e)
+		}
 		covered = behind(client, chrome)
 	}
 	_, pickErr := a.ElementTask("desktop", `{"name":"左键单击"}`, false, id)
@@ -116,7 +121,7 @@ func exercisePicker(a *App, url string) error {
 		return err
 	}
 	if !covered || behind(client, chrome) || before.pinned != after.pinned || before.placement.normal != after.placement.normal || !windows.IsWindowVisible(windows.HWND(client)) {
-		return fmt.Errorf("covered during show=%v, still covered=%v, before=%+v after=%+v", covered, behind(client, chrome), before, after)
+		return fmt.Errorf("picker=%v covered during show=%v, still covered=%v, before=%+v after=%+v", pickErr, covered, behind(client, chrome), before, after)
 	}
 	if pickErr != nil {
 		return fmt.Errorf("picker phase %s: %w", phase, pickErr)
