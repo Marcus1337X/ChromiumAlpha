@@ -1,27 +1,11 @@
-export const conditions = ['元素存在', '文本匹配', '网址匹配']
-
 export const categories = [
   {
-    name: '网页操作', icon: 'browser',
+    name: '环境控制', icon: 'browser',
     actions: [
-      { name: '打开网页', icon: 'globe', tone: 'blue' },
-      { name: '点击元素', icon: 'pointer', tone: 'green' },
-      { name: '输入文本', icon: 'text', tone: 'blue' },
-    ],
-  },
-  {
-    name: '等待控制', icon: 'clock',
-    actions: [
-      { name: '定时等待', icon: 'clock', tone: 'amber' },
-      { name: '等待加载', icon: 'browser', tone: 'amber' },
-      { name: '等待元素', icon: 'eye', tone: 'amber' },
-    ],
-  },
-  {
-    name: '流程控制', icon: 'branch',
-    actions: [
-      { name: '条件判断', icon: 'branch', tone: 'amber', type: 'condition' },
-      { name: '结束流程', icon: 'stop', tone: 'red', type: 'end' },
+      { name: '启动环境', icon: 'play', tone: 'green', description: '启动浏览器实例' },
+      { name: '暂停环境', icon: 'pause', tone: 'amber', description: '暂停自动化操作，保留当前状态' },
+      { name: '终止环境', icon: 'stop', tone: 'red', type: 'end', description: '终止自动化操作并关闭浏览器' },
+      { name: '重置环境', icon: 'refresh', tone: 'blue', description: '清除缓存、Cookie及本地存储' },
     ],
   },
 ]

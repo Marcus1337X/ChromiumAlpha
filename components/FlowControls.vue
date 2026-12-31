@@ -59,13 +59,8 @@ function toggle() {
       <strong>运行日志</strong>
       <div class="logs"><p v-for="(log, index) in status.Logs.slice().reverse()" :key="index">{{ log }}</p></div>
       <img v-if="screenshot" :src="screenshot" alt="最近一次页面截图">
-      <div class="actions" v-if="['paused','uncertain','disconnected'].includes(state)">
+      <div class="actions" v-if="['paused','disconnected'].includes(state)">
         <button v-if="status.Headless || state === 'disconnected'" @click="control(flow.id, 'inspect')">有头接管</button>
-        <button v-else-if="status.LastURL" :title="status.LastURL" @click="control(flow.id, 'restore')">重开原网址</button>
-        <template v-if="state === 'uncertain'">
-          <button @click="control(flow.id, 'retry')">重试本步</button>
-          <button v-if="status.CanSkip" @click="control(flow.id, 'skip')">跳过本步</button>
-        </template>
       </div>
     </div>
   </div>

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 export const api = window.go?.main.App
 export const status = ref({ State: 'idle', Logs: [] })
 export const screenshot = ref('')
-export const busy = computed(() => ['running', 'paused', 'uncertain', 'disconnected', 'connecting'].includes(status.value.State))
+export const busy = computed(() => ['running', 'paused', 'disconnected', 'connecting'].includes(status.value.State))
 export const notify = error => window.alert(String(error))
 
 if (api) {

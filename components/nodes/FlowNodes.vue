@@ -12,11 +12,6 @@ let target
 function addNode(operation) {
   const { list, index } = insertAt.value
   const node = { id: Date.now(), ...operation }
-  if (node.name === '定时等待') node.seconds = 1
-  if (node.type === 'condition') {
-    node.condition = ''
-    node.branches = ['成立', '否则'].map(label => ({ label, nodes: [] }))
-  }
   list.splice(index, 0, node)
   insertAt.value = null
   emit('select', null)

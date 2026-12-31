@@ -1,13 +1,16 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"strings"
+	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/chromedp/chromedp"
 )
 
 func TestBrowserFlow(t *testing.T) {
@@ -16,88 +19,123 @@ func TestBrowserFlow(t *testing.T) {
 		t.Skip("set CHROME_TEST_EXE to run real-browser tests")
 	}
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Log("Workflow request", r.Host, r.URL.Path)
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprint(w, `<!doctype html><meta charset=utf-8><input value="old"><button onclick="document.body.append(document.querySelector('input').value)">OK</button>`)
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, "<!doctype html><title>Environment</title>")
 	}))
 	defer site.Close()
 	events := make(chan status, 32)
-	snapshot := false
 	a := &App{dir: t.TempDir(), exe: exe, emit: func(name string, v any) {
-		if name == "snapshot" {
-			snapshot = strings.HasPrefix(v.(string), "iVBOR")
-			return
+		if name == "execution" {
+			events <- v.(status)
 		}
-		events <- v.(status)
 	}}
 	defer a.shutdown()
-	await := func(state, detail string) {
+	await := func(state string) {
 		t.Helper()
 		timeout := time.After(40 * time.Second)
 		for {
 			select {
 			case s := <-events:
-				msg := s.Logs[len(s.Logs)-1]
-				t.Log(s.State, msg)
+				t.Log(s.State, s.Logs[len(s.Logs)-1])
 				if s.State == "failed" {
-					t.Fatal(msg)
+					t.Fatal(s.Logs)
 				}
-				if s.State == state && strings.Contains(msg, detail) {
+				if s.State == state {
 					return
 				}
 			case <-timeout:
-				t.Fatal("timeout", state, detail)
+				t.Fatal("timeout", state)
 			}
 		}
 	}
-	nodes := fmt.Sprintf(`[
- {"name":"打开网页","url":%q},{"name":"等待加载"},{"name":"等待元素","selector":"input"},
- {"name":"输入文本","selector":"input","text":"Chrome测试"},{"name":"点击元素","selector":"button"},
- {"name":"条件判断","condition":"文本匹配","text":"Chrome测试","branches":[
- {"nodes":[{"name":"定时等待","seconds":1}]},{"nodes":[{"name":"结束流程"}]}]},
- {"name":"结束流程"}]`, strings.Replace(site.URL, "127.0.0.1", "localhost", 1))
-	if err := a.Start("test", nodes, true); err != nil {
-		t.Fatal(err)
+	start := func(nodes string) {
+		t.Helper()
+		if err := a.Start("test", nodes, true); err != nil {
+			t.Fatal(err)
+		}
 	}
-	await("running", "执行 定时等待")
-	if !snapshot {
-		t.Fatal("expected PNG snapshot")
+	control := func(cmd string) {
+		t.Helper()
+		if err := a.Control("test", cmd); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := a.Control("test", "pause"); err != nil {
-		t.Fatal(err)
+	check := func(ctx context.Context, js string) {
+		t.Helper()
+		if ctx == nil {
+			t.Fatal("Chrome is not active")
+		}
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		if _, err := chromedp.Run(ctx, chromedp.Navigate(site.URL)); err != nil {
+			t.Fatal(err)
+		}
+		if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](js)); err != nil || !ok {
+			t.Fatalf("storage check: %v, %v", ok, err)
+		}
 	}
-	await("paused", "")
-	if a.Start("other", nodes, true) == nil {
+	start(`[{"name":"重置环境"},{"name":"暂停环境"}]`)
+	await("paused")
+	if a.manager.Active() != nil {
+		t.Fatal("reset launched Chrome")
+	}
+	control("resume")
+	await("completed")
+
+	start(`[{"name":"启动环境"},{"name":"暂停环境"},{"name":"重置环境"},{"name":"暂停环境"},{"name":"终止环境"},{"name":"启动环境"}]`)
+	await("paused")
+	page := a.manager.Active()
+	check(page, `(()=>{localStorage.test="saved";document.cookie="test=1; Max-Age=3600";return localStorage.test==="saved" && document.cookie==="test=1"})()`)
+	if a.Start("other", `[{"name":"启动环境"}]`, false) == nil {
 		t.Fatal("second task accepted while paused")
 	}
-	if err := a.Control("test", "inspect"); err != nil {
+	control("resume")
+	await("paused")
+	check(a.manager.Active(), `localStorage.test===undefined && document.cookie===""`)
+	control("resume")
+	await("completed")
+	if a.manager.Active() != nil {
+		t.Fatal("environment termination left Chrome running")
+	}
+
+	start(`[{"name":"启动环境"},{"name":"暂停环境"}]`)
+	await("paused")
+	page = a.manager.Active()
+	control("stop")
+	await("stopped")
+	if page == nil || a.manager.Active() != page {
+		t.Fatal("stopping the flow closed the environment")
+	}
+	start(`[{"name":"终止环境"}]`)
+	await("completed")
+	if page.Err() == nil {
+		t.Fatal("Chrome target is still active")
+	}
+}
+
+func TestOfflineResetScope(t *testing.T) {
+	a := &App{dir: t.TempDir(), emit: func(string, any) {}}
+	dir := filepath.Join(a.dir, "profile", "Default")
+	for _, path := range []string{"Cache/data", "Code Cache/data", "Network/Cookies", "LocalStorage", "Bookmarks", "Preferences", "Network/TransportSecurity"} {
+		file := filepath.Join(dir, path)
+		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte("saved"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := a.manager.Reset(filepath.Dir(dir)); err != nil {
 		t.Fatal(err)
 	}
-	await("connecting", "")
-	await("paused", "")
-	if err := a.manager.Close(); err != nil {
-		t.Fatal(err)
+	for _, path := range []string{"Cache/data", "Code Cache/data", "Network/Cookies", "LocalStorage"} {
+		if _, err := os.Stat(filepath.Join(dir, path)); !os.IsNotExist(err) {
+			t.Fatalf("not cleared: %s", path)
+		}
 	}
-	await("disconnected", "")
-	if err := a.Control("test", "inspect"); err != nil {
-		t.Fatal(err)
+	for _, path := range []string{"Bookmarks", "Preferences", "Network/TransportSecurity"} {
+		if data, err := os.ReadFile(filepath.Join(dir, path)); err != nil || string(data) != "saved" {
+			t.Fatalf("unexpected change: %s", path)
+		}
 	}
-	await("paused", "")
-	if err := a.Control("test", "restore"); err != nil {
-		t.Fatal(err)
-	}
-	await("connecting", "重新打开")
-	await("paused", "")
-	if err := a.Control("test", "resume"); err != nil {
-		t.Fatal(err)
-	}
-	await("completed", "")
-	if err := a.Start("test", `[{"name":"定时等待","seconds":20}]`, false); err != nil {
-		t.Fatal(err)
-	}
-	await("running", "执行 定时等待")
-	if err := a.Control("test", "stop"); err != nil {
-		t.Fatal(err)
-	}
-	await("stopped", "")
 }

@@ -1,5 +1,7 @@
 <script>
 const paths = {
+  play: 'M6 3.5 16 10 6 16.5Z',
+  pause: 'M5 4h3v12H5zM12 4h3v12h-3z',
   stop: 'M5 4h10q1 0 1 1v10q0 1-1 1H5q-1 0-1-1V5q0-1 1-1Z',
   branch: 'M10 2l4 4-4 4-4-4ZM10 10v3M4 18v-5h12v5M2 16l2 2 2-2m8 0 2 2 2-2',
   browser: 'M4 3h12q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM2 7h16M5 5h.5',

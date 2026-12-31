@@ -1,24 +1,10 @@
-<script>
-const help = {
-  打开网页: ['在浏览器中访问指定网址。', '打开网站首页。'],
-  点击元素: ['单击页面中的指定元素。', '点击“登录”按钮。'],
-  输入文本: ['在指定输入框中填写文本。', '在搜索框中输入商品名称。'],
-  定时等待: ['暂停指定时长后继续执行。', '等待 3 秒后刷新页面。'],
-  等待加载: ['待页面加载完成后继续执行。', '待首页加载完成后搜索。'],
-  等待元素: ['待指定元素出现后继续执行。', '待提交按钮出现后点击。'],
-  条件判断: ['根据判断结果选择执行分支。', '若登录框存在，则输入账号。'],
-  结束流程: ['终止当前流程，跳过后续操作。', '若登录失败，则结束流程。'],
-}
-</script>
-
 <script setup>
 import { onBeforeUnmount, ref, useId } from 'vue'
 import NodeIcon from './NodeIcon.vue'
 
-const props = defineProps({ action: Object })
+defineProps({ action: Object })
 defineEmits(['choose'])
 
-const [description, example] = help[props.action.name]
 const id = useId()
 const visible = ref(false)
 let timer
@@ -48,8 +34,7 @@ onBeforeUnmount(() => clearTimeout(timer))
           <NodeIcon :icon="action.icon" :tone="action.tone" />
           {{ action.name }}
         </strong>
-        <p>{{ description }}</p>
-        <span>示例：{{ example }}</span>
+        <p>{{ action.description }}</p>
       </div>
     </Transition>
   </div>
@@ -99,7 +84,6 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 strong { font-size: 14px; }
 strong svg { width: 16px; height: 16px; padding: 4px; }
 p { margin: 8px 0 4px; }
-span { color: var(--text-secondary); font-size: 12px; }
 
 @media (max-width: 792px) {
   .item { position: static; }

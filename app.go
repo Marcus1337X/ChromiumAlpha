@@ -34,7 +34,6 @@ type task struct {
 	headless bool
 	pending  []steps.Node
 	logs     []string
-	lastURL  string
 }
 
 func (a *App) save(name string, data []byte) error {
@@ -95,7 +94,7 @@ func (a *App) Control(flow, command string) error {
 	switch command {
 	case "stop":
 		t.cancel()
-	case "pause", "resume", "retry", "skip", "inspect", "restore":
+	case "pause", "resume", "inspect":
 		select {
 		case t.commands <- command:
 		default:
@@ -123,8 +122,6 @@ type status struct {
 	State    string
 	Headless bool
 	Node     int
-	CanSkip  bool
-	LastURL  string
 	Logs     []string
 }
 
@@ -138,7 +135,6 @@ func (a *App) report(t *task, state, message string) {
 	s := status{Flow: t.flow, State: state, Headless: t.headless, Logs: t.logs}
 	if len(t.pending) > 0 {
 		s.Node = t.pending[0].ID
-		s.CanSkip = state == "uncertain" && t.pending[0].Name != "条件判断"
 	}
 	data, err := json.Marshal(s)
 	if err == nil {
@@ -146,9 +142,6 @@ func (a *App) report(t *task, state, message string) {
 	}
 	if err != nil {
 		s.Logs = append(s.Logs, fmt.Sprintf("进度保存失败：%v", err))
-	}
-	if state == "paused" || state == "uncertain" {
-		s.LastURL = t.lastURL
 	}
 	a.latest.Store(&s)
 	a.emit("execution", s)

@@ -2,7 +2,6 @@
 import { ref } from 'vue'
 import FlowIcon from './FlowIcon.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
-import { conditions } from './nodes/operations.js'
 
 defineProps({ nodes: Array })
 const selectedNode = ref(null)
@@ -24,7 +23,7 @@ function onBackgroundClick(event) {
       </h2>
       <div class="canvas">
         <FlowNodes v-model:insert-at="insertAt" :nodes="nodes" :selected="selectedNode"
-                   @select="selectedNode = $event?.type === 'end' ? null : $event" />
+                   @select="selectedNode = $event" />
       </div>
       <svg v-if="selectedNode" class="collapse-hint" viewBox="0 0 20 20" aria-hidden="true">
         <path d="m4 5 5 5-5 5m7-10 5 5-5 5" />
@@ -41,29 +40,7 @@ function onBackgroundClick(event) {
           参数设置
           <span :key="selectedNode.id" class="current-node" aria-live="polite">{{ selectedNode.name }}</span>
         </h2>
-        <label v-if="selectedNode.type === 'condition'" class="condition-field">
-          判断条件
-          <select v-model="selectedNode.condition">
-            <option disabled value="">请选择条件</option>
-            <option v-for="condition in conditions" :key="condition">{{ condition }}</option>
-          </select>
-        </label>
-        <label v-if="selectedNode.name === '打开网页'" class="condition-field">
-          网址
-          <input v-model.trim="selectedNode.url" type="url" placeholder="https://example.com">
-        </label>
-        <label v-if="['点击元素','输入文本','等待元素'].includes(selectedNode.name) || selectedNode.condition === '元素存在'" class="condition-field">
-          CSS 选择器
-          <input v-model.trim="selectedNode.selector" placeholder="#search">
-        </label>
-        <label v-if="selectedNode.name === '输入文本' || ['文本匹配','网址匹配'].includes(selectedNode.condition)" class="condition-field">
-          {{ selectedNode.name === '输入文本' ? '输入内容' : '包含内容' }}
-          <input v-model="selectedNode.text">
-        </label>
-        <label v-if="selectedNode.name === '定时等待'" class="condition-field">
-          等待时间（秒）
-          <input v-model.number="selectedNode.seconds" type="number" min="0.1" max="3600" step="0.1">
-        </label>
+        <p class="description">{{ selectedNode.description || '此操作已移除，请删除该节点。' }}</p>
       </aside>
     </Transition>
   </div>
@@ -147,23 +124,11 @@ h2 {
   line-height: 20px;
 }
 
-.condition-field {
-  display: grid;
-  gap: 8px;
+.description {
   margin: 16px;
   font-size: 14px;
+  color: var(--text-secondary);
 }
-
-select, input {
-  padding: 7px 10px;
-  border: 1px solid var(--control-border);
-  border-radius: 6px;
-  background: var(--content-background);
-  color: inherit;
-  font: inherit;
-}
-
-select:focus-visible, input:focus-visible { outline: 2px solid var(--focus); }
 
 .current-node {
   animation: appear 140ms ease-out;
