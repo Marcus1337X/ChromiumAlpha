@@ -123,7 +123,7 @@ func TestBrowserFlow(t *testing.T) {
 	start(fmt.Sprintf(`[{"name":"打开网页","url":"%s/first"},{"name":"打开网页","label":"打开订单页","url":"%s/second"}]`, site.URL, site.URL))
 	await("completed")
 	check(page, `location.pathname === "/second" && (window.reloadMarker = true)`)
-	start(`[{"name":"刷新网页"}]`)
+	start(`[{"name":"刷新网页"},{"name":"页面加载"}]`)
 	await("completed")
 	check(page, `location.pathname === "/second" && !window.reloadMarker`)
 	start(`[{"name":"页面后退"}]`)

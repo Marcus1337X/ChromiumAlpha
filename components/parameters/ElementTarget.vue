@@ -14,7 +14,6 @@ const messages = {
   analyzing: '正在验证目标',
   testing: '正在测试定位',
 }
-const readiness = { OK: '可操作', OFFSCREEN: '目标在视口外', BLOCKED: '目标被遮挡', NOT_READY: '暂不可操作' }
 let token = ''
 const off = window.runtime?.EventsOn('element-phase', event => {
   if (token && event.token === token) phase.value = event.phase
@@ -50,8 +49,7 @@ async function request(probe) {
     if (id !== token) return
     const data = JSON.parse(reply)
     if (probe) {
-      const state = ['appear', 'gone'].includes(props.node.intent)
-        ? (data.visible ? '可见' : '已隐藏') : readiness[data.readiness]
+      const state = !data.visible ? '已隐藏' : data.viewport ? '可见' : '目标在视口外'
       status.value = '唯一匹配 · ' + state
     } else {
       props.node.element = data

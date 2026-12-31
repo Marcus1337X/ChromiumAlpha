@@ -15,7 +15,10 @@ type Node struct {
 	Label   string        `json:"label"`
 	URL     string        `json:"url"`
 	Element *element.Spec `json:"element"`
-	Text    string        `json:"text"`
+	Mode    string        `json:"mode"`
+	Seconds string        `json:"seconds"`
+	Minimum string        `json:"minimum"`
+	Maximum string        `json:"maximum"`
 }
 
 func (n Node) DisplayName() string {
@@ -34,14 +37,13 @@ const (
 	Reload  = "刷新网页"
 	Back    = "页面后退"
 	Forward = "页面前进"
-	Click   = "单击元素"
-	Input   = "输入文本"
-	Clear   = "清空内容"
+	Delay   = "时间等待"
+	Loaded  = "页面加载"
 	Appear  = "元素出现"
 	Gone    = "元素消失"
 )
 
-var Intents = map[string]string{Click: "click", Input: "input", Clear: "clear", Appear: "appear", Gone: "gone"}
+var Intents = map[string]string{Appear: "appear", Gone: "gone"}
 
 func (n Node) webAddress() string {
 	addr := strings.TrimSpace(n.URL)
@@ -66,13 +68,14 @@ func (n Node) webAddress() string {
 func Validate(nodes []Node) error {
 	for i, node := range nodes {
 		switch node.Name {
-		case Launch, Pause, Stop, Reset, Reload, Back, Forward:
-		case Click, Input, Clear, Appear, Gone:
-			if err := node.Element.Validate(Intents[node.Name]); err != nil {
+		case Launch, Pause, Stop, Reset, Reload, Back, Forward, Loaded:
+		case Delay:
+			if _, _, err := node.bounds(); err != nil {
 				return fmt.Errorf("第 %d 步「%s」：%w", i+1, node.DisplayName(), err)
 			}
-			if node.Name == Input && node.Text == "" {
-				return fmt.Errorf("第 %d 步「%s」：请输入文本", i+1, node.DisplayName())
+		case Appear, Gone:
+			if err := node.Element.Validate(Intents[node.Name]); err != nil {
+				return fmt.Errorf("第 %d 步「%s」：%w", i+1, node.DisplayName(), err)
 			}
 		case Open:
 			if strings.TrimSpace(node.URL) == "" {

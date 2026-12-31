@@ -34,113 +34,97 @@ func pick(t *testing.T, ctx context.Context, selector, intent string) *Spec {
 	}
 	return &saved
 }
-
-func run(t *testing.T, ctx context.Context, s *Spec, text string) {
+func check(t *testing.T, ctx context.Context, expr string) {
 	t.Helper()
-	if s.Intent == "click" && testing.Verbose() {
-		w, err := open(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		r, err := w.resolve(ctx, s, "probe")
-		w.release(ctx)
-		t.Log("fixture click", r.X, r.Y, r.Readiness, err)
-	}
-	if _, err := Execute(ctx, ctx, s, s.Intent, text); err != nil {
-		t.Fatalf("run %s: %v", s.Intent, err)
-	}
-	if s.Intent == "click" && testing.Verbose() {
-		t.Log(eval[string](t, ctx, "JSON.stringify(counts)"))
-	}
-}
-func assertPage(t *testing.T, ctx context.Context, js string) {
-	t.Helper()
-	if !eval[bool](t, ctx, js) {
-		t.Fatal(js)
-	}
-}
-func reload(t *testing.T, ctx context.Context) {
-	t.Helper()
-	if err := chromedp.Do(ctx, chromedp.Reload()); err != nil {
-		t.Fatal(err)
+	if !eval[bool](t, ctx, expr) {
+		t.Fatal(expr)
 	}
 }
 
-func TestSearch(t *testing.T) {
+func TestWait(t *testing.T) {
 	ctx := session(t)
-	assertPage(t, ctx, `(query.value="DO_NOT_CAPTURE",true)`)
-	field := pick(t, ctx, "label", "input")
-	clear := pick(t, ctx, "input", "clear")
-	button := pick(t, ctx, "circle", "click")
-	caption := pick(t, ctx, "button span", "click")
-	if button.Name != caption.Name || button.Primary.Segments[0] != caption.Primary.Segments[0] {
-		t.Fatal("different targets")
-	}
-	pick(t, ctx, "a", "click")
-	if r, err := Probe(ctx, field, "input"); err != nil || r.Count != 1 || r.Readiness != "OK" {
+	check(t, ctx, `(query.value="DO_NOT_CAPTURE",true)`)
+	field := pick(t, ctx, "input", "appear")
+	link := pick(t, ctx, "a", "gone")
+	if r, err := Probe(ctx, field, "appear"); err != nil || r.Count != 1 || !r.Visible {
 		t.Fatal(r, err)
 	}
-	assertPage(t, ctx, `!location.hash && document.activeElement!==query && query.value==="DO_NOT_CAPTURE" && Object.values(counts).every(n=>n===0)`)
-	run(t, ctx, clear, "")
-	assertPage(t, ctx, `query.value===""`)
-	run(t, ctx, button, "")
-	result := pick(t, ctx, "output", "appear")
-	gone := pick(t, ctx, "output", "gone")
-	assertPage(t, ctx, `(document.querySelector("output").hidden=true,true)`)
-	run(t, ctx, result, "")
-	assertPage(t, ctx, `(setTimeout(()=>document.querySelector("output").remove(),300),true)`)
-	start := time.Now()
-	run(t, ctx, gone, "")
-	if time.Since(start) < 150*time.Millisecond {
-		t.Fatal("hidden counted as gone")
+	check(t, ctx, `!location.hash && document.activeElement!==query && query.value==="DO_NOT_CAPTURE" && Object.values(counts).every(n=>n===0)`)
+	check(t, ctx, `(document.querySelector('a').hidden=true,true)`)
+	if r, err := Probe(ctx, link, "gone"); err != nil || r.Count != 1 || r.Visible {
+		t.Fatal(r, err)
 	}
-	text := "中文 [a] ' \" \\"
-	literal, _ := json.Marshal(text)
+	check(t, ctx, `(setTimeout(()=>document.querySelector('a').remove(),350),true)`)
+	start := time.Now()
+	if note, err := Wait(ctx, ctx, link, "gone"); err != nil || note != "" || time.Since(start) < 150*time.Millisecond {
+		t.Fatal("removal", note, err)
+	}
+	if note, err := Wait(ctx, ctx, link, "gone"); err != nil || note != "初始未出现" {
+		t.Fatal("first absence", note, err)
+	}
+	check(t, ctx, `(query.className="fresh",query.id="newId",document.querySelector('label').htmlFor="newId",true)`)
+	if _, err := Wait(ctx, ctx, field, "appear"); err != nil {
+		t.Fatal(err)
+	}
+	check(t, ctx, `(document.querySelector('form button').style.paddingRight="105px",true)`)
+	button := pick(t, ctx, "form button", "appear")
+	if button.Primary.Kind != "css" || len(button.Fallbacks) == 0 || button.Fallbacks[0].Kind != "xpath" {
+		t.Fatal("missing recorder rules")
+	}
 	for i := 0; i < 20; i++ {
-		reload(t, ctx)
-		assertPage(t, ctx, `(query.className="fresh",query.id="newId",document.querySelector('label').htmlFor="newId",true)`)
-		run(t, ctx, field, text)
+		if err := chromedp.Do(ctx, chromedp.Reload()); err != nil {
+			t.Fatal(err)
+		}
+		check(t, ctx, `(()=>{const b=document.querySelector("form button");b.remove();setTimeout(()=>document.querySelector('form').append(b),80);return true})()`)
 		rule := *button
 		if i%2 == 1 {
 			rule.Primary = button.Fallbacks[0]
 		}
 		rule.Fallbacks = []Rule{}
-		run(t, ctx, &rule, "")
-		run(t, ctx, result, "")
-		assertPage(t, ctx, "newId.value==="+string(literal)+" && counts.submit===1 && counts.click===1 && !counts.A101 && !counts.A102")
+		if _, err := Wait(ctx, ctx, &rule, "appear"); err != nil {
+			t.Fatal(i, err)
+		}
+		check(t, ctx, "Object.values(counts).every(n=>n===0)")
 	}
-	t.Log("20 reloads, alternating CSS/XPath, one submission per iteration")
+	t.Log("20 reloads with delayed insertion, alternating CSS/XPath, no business events")
 }
 
-func TestScopeAndConflicts(t *testing.T) {
+func TestScope(t *testing.T) {
 	ctx := session(t)
-	row := pick(t, ctx, "tr:last-child button", "click")
-	assertPage(t, ctx, `(document.querySelector('tbody').append(document.querySelector('tr')),true)`)
-	run(t, ctx, row, "")
-	assertPage(t, ctx, `counts.A102===1 && counts.A101===0`)
-	assertPage(t, ctx, `(document.querySelector('tr').remove(),true)`)
-	if r, err := Probe(ctx, row, "click"); err == nil || r.Code != "SCOPE_MISSING" {
+	row := pick(t, ctx, "tr:last-child button", "appear")
+	check(t, ctx, `(document.querySelector('tbody').append(document.querySelector('tr')),true)`)
+	if _, err := Wait(ctx, ctx, row, "appear"); err != nil {
+		t.Fatal(err)
+	}
+	if len(row.Scope) != 1 || row.Scope[0].Value != "A102" {
+		t.Fatal("wrong scope")
+	}
+	check(t, ctx, `(document.querySelector('tr').remove(),true)`)
+	if r, err := Probe(ctx, row, "appear"); err == nil || r.Code != "SCOPE_MISSING" {
 		t.Fatal(r, err)
 	}
-	assertPage(t, ctx, `(document.querySelector('form').insertAdjacentHTML("afterend","<button>重复</button><button>重复</button>"),true)`)
-	if _, err := Pick(ctx, "click", selectAt(t, ctx, "body>button"), func() {}); err == nil || err.Error() != reason("AMBIGUOUS").Error() {
+	check(t, ctx, `(document.querySelector('form').insertAdjacentHTML("afterend","<button>重复</button><button>重复</button>"),true)`)
+	if _, err := Pick(ctx, "appear", selectAt(t, ctx, "body>button"), func() {}); err == nil || err.Error() != reason("AMBIGUOUS").Error() {
 		t.Fatal(err)
 	}
-	button := pick(t, ctx, "circle", "click")
-	assertPage(t, ctx, `(document.querySelector('form button').removeAttribute("data-testid"),true)`)
-	run(t, ctx, button, "")
-	assertPage(t, ctx, `(document.querySelector('form').insertAdjacentHTML("beforeend","<button data-testid=search>其他</button>"),true)`)
-	if _, err := Execute(ctx, ctx, button, "click", ""); err == nil || err.Error() != reason("IDENTITY_CONFLICT").Error() {
+	check(t, ctx, `(document.querySelector('form button').style.paddingRight="105px",true)`)
+	button := pick(t, ctx, "form button", "appear")
+	check(t, ctx, `(document.querySelector('form button').removeAttribute("data-testid"),true)`)
+	if _, err := Wait(ctx, ctx, button, "appear"); err != nil {
 		t.Fatal(err)
 	}
-	assertPage(t, ctx, `counts.A101===0 && counts.click===2 && counts.submit===1`)
+	check(t, ctx, `(document.querySelector('form').insertAdjacentHTML("beforeend","<button data-testid=search>其他</button>"),true)`)
+	if r, err := Probe(ctx, button, "appear"); err == nil || r.Code != "IDENTITY_CONFLICT" {
+		t.Fatal(r, err)
+	}
+	check(t, ctx, "Object.values(counts).every(n=>n===0)")
 }
 
 func TestCancel(t *testing.T) {
 	ctx := session(t)
 	for i := 0; i < 50; i++ {
 		c, cancel := context.WithTimeout(ctx, 3*time.Second)
-		_, err := Pick(c, "click", cancel, func() {})
+		_, err := Pick(c, "appear", cancel, func() {})
 		cancel()
 		if err == nil {
 			t.Fatal("cancel saved target")
@@ -148,7 +132,7 @@ func TestCancel(t *testing.T) {
 	}
 	c, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	_, err := Pick(c, "click", func() {
+	_, err := Pick(c, "appear", func() {
 		if _, err := chromedp.Call(ctx, input.DispatchKeyEvent, input.DispatchKeyEventParams{Type: "rawKeyDown", Key: "Escape", Code: "Escape", WindowsVirtualKeyCode: 27}); err != nil {
 			t.Fatal(err)
 		}
@@ -156,6 +140,61 @@ func TestCancel(t *testing.T) {
 	if err == nil || c.Err() != nil {
 		t.Fatal("escape", err)
 	}
-	run(t, ctx, pick(t, ctx, "circle", "click"), "")
-	assertPage(t, ctx, "counts.click===1 && counts.submit===1")
+	pick(t, ctx, "a", "appear")
+	// A normal test-page click after cleanup must be delivered exactly once.
+	selectAt(t, ctx, "circle")()
+	check(t, ctx, "counts.click===1 && counts.submit===1")
+}
+
+func TestDocument(t *testing.T) {
+	ctx := session(t)
+	c, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	_, err := Pick(c, "appear", func() {
+		if err := chromedp.Do(ctx, chromedp.Reload()); err != nil {
+			t.Fatal(err)
+		}
+	}, func() {})
+	if err == nil || c.Err() != nil {
+		t.Fatal("accepted navigation", err)
+	}
+	check(t, ctx, `(document.body.insertAdjacentHTML('beforeend','<iframe></iframe><div id=host></div>'),host.attachShadow({mode:'open'}).innerHTML='<button>inside</button>',true)`)
+	w, err := open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.release(ctx)
+	if err = w.load(ctx, bundle); err != nil {
+		t.Fatal(err)
+	}
+	for _, expr := range []string{"document.querySelector('iframe')", "document.getElementById('host').shadowRoot.querySelector('button')"} {
+		var report Report
+		if err := w.call(ctx, "", "function(){return locator.pick("+expr+",'appear')}", nil, &report); err != nil || report.Code != "CONTEXT_UNSUPPORTED" {
+			t.Fatal(report, err)
+		}
+	}
+	check(t, ctx, `typeof window.recorder==="undefined" && typeof window.locator==="undefined"`)
+	check(t, ctx, `(document.querySelector("a").setAttribute("data-testid","中文['a']\\b"),true)`)
+	link := pick(t, ctx, "a", "gone")
+	link.Version++
+	if link.Validate("gone") == nil {
+		t.Fatal("unknown version")
+	}
+	link.Version--
+	link.Primary.Segments = append(link.Primary.Segments, "button")
+	if link.Validate("gone") == nil {
+		t.Fatal("multi path")
+	}
+	link.Primary.Kind = "unknown"
+	link.Primary.Segments = []string{"a"}
+	if link.Validate("gone") == nil {
+		t.Fatal("unknown rule")
+	}
+	link = pick(t, ctx, "a", "gone")
+	if err := chromedp.Cancel(ctx); err != nil {
+		t.Log(err)
+	}
+	if _, err := Wait(ctx, ctx, link, "gone"); err == nil {
+		t.Fatal("disconnect counted as removal")
+	}
 }

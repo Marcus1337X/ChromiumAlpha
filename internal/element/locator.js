@@ -1,30 +1,14 @@
 // Executed only in the managed top frame's isolated world. No page scripts or imported code.
 globalThis.locator ??= (() => {
-  const controls = 'button,a[href],input,textarea,select,summary,[role=button],[role=link],[contenteditable=true]'
   const groups = 'form,dialog,[role=dialog],tr,li,[role=row],[role=listitem],[data-order-id],[data-row-id],[data-key]'
   const keys = ['data-order-id','data-row-id','data-key','data-id','data-testid','name','aria-label','id']
   const sensitive = /password|passwd|secret|cookie|token|api[-_]?key|bearer |[a-z0-9_-]{36,}|https?:\/\//i
   const clean = s => (s || '').trim().replace(/\s+/g, ' ')
   const safe = s => s && s.length <= 128 && !sensitive.test(s)
-  const edit = intent => intent === 'input' || intent === 'clear'
   const error = (code, count = 0) => ({code, count})
   const valid = node => node instanceof Element && node.getRootNode() === document &&
     !node.matches('iframe,frame,object,embed,canvas,body,html') && !node.shadowRoot
   let current
-
-  function target(hit, intent) {
-    let node = hit instanceof Element ? hit : hit.parentElement
-    if (!valid(node)) return null
-    if (edit(intent)) {
-      if (!node.matches(controls)) node = node.closest('label')?.control || node.closest('[contenteditable=true]')
-    } else if (intent === 'click') {
-      for (let n = node, depth = 0; n && depth < 7; n = n.parentElement, depth++) {
-        if (n.matches(controls)) { node = n; break }
-        if (n.matches(groups)) break
-      }
-    }
-    return valid(node) ? node : null
-  }
 
   function identity(node) {
     const tag = node.localName
@@ -36,7 +20,7 @@ globalThis.locator ??= (() => {
       clean(node.labels?.[0]?.textContent) || clean(node.getAttribute('alt')) ||
       (node.isContentEditable || node.matches('input,textarea,select') || node.querySelector('input,textarea,[contenteditable]') ? '' : clean(node.textContent))
     const name = node.getAttribute('name')
-    const key = node.getAttribute('data-testid')
+    const key = node.getAttribute('data-testid') || (!label && !name && !/\d{5,}|[a-f0-9]{8,}/i.test(node.id) ? node.id : '')
     return { tag, type, role, label: safe(label) ? label : '', name: safe(name) ? name : '', key:safe(key) ? key : '' }
   }
 
@@ -86,11 +70,10 @@ globalThis.locator ??= (() => {
   function pick(hit, intent) {
     if (!globalThis.recorder) return error('RECORDER_UNAVAILABLE')
     if (document.hidden || !hit.isConnected) return error('PAGE_CHANGED')
-    const node = target(hit, intent)
-    if (!node) return error('CONTEXT_UNSUPPORTED')
-    if (edit(intent) && !editable(node)) return error('NOT_READY')
+    const node = hit instanceof Element ? hit : hit.parentElement
+    if (!valid(node)) return error('CONTEXT_UNSUPPORTED')
     const id = identity(node)
-    if (!id.label && !id.name && !safe(node.getAttribute('data-testid'))) return error('NO_SUPPORTED_SELECTOR')
+    if (!id.label && !id.name && !id.key) return error('NO_SUPPORTED_SELECTOR')
     const scope = anchors(node)
     if (!scope || scope.length > 6) return error('AMBIGUOUS')
     const root = boundary(scope)
@@ -109,10 +92,10 @@ globalThis.locator ??= (() => {
       if (rules.length === 3) break
     }
     if (!rules.length || !/^https?:$/.test(location.protocol) || sensitive.test(location.pathname)) return error('NO_SUPPORTED_SELECTOR')
-    const kind = edit(intent) || id.role === 'textbox' ? '输入框' : ({button:'按钮',link:'链接'})[id.role] || '元素'
+    const kind = id.role === 'textbox' ? '输入框' : ({button:'按钮',link:'链接'})[id.role] || '元素'
     const spec = {
       version:2, generator:{source:'devtools-recorder',revision:recorder.revision,adapterVersion:1},
-      intent, name:(id.label || id.name || node.getAttribute('data-testid')) + ' · ' + kind,
+      intent, name:(id.label || id.name || id.key) + ' · ' + kind,
       page:{origin:location.origin,path:location.pathname}, contextPath:[], scope,
       identity:id, primary:rules[0], fallbacks:rules.slice(1),
     }
@@ -121,27 +104,13 @@ globalThis.locator ??= (() => {
     return {...report, spec}
   }
 
-  function editable(n) {
-    return !n.readOnly && !n.matches(':disabled') &&
-      (n.isContentEditable || n.matches('textarea') || (n.matches('input') && ['text','search','email','url','tel'].includes(n.type)))
-  }
-
-  function geometry(n, intent) {
+  function geometry(n) {
     const r = n.getBoundingClientRect()
     const visible = n.checkVisibility({opacityProperty:true,visibilityProperty:true}) && r.width > 0 && r.height > 0
     const left = Math.max(0,r.left), right = Math.min(innerWidth,r.right)
     const top = Math.max(0,r.top), bottom = Math.min(innerHeight,r.bottom)
     const viewport = visible && right > left && bottom > top
-    const x = (left+right)/2, y = (top+bottom)/2
-    let readiness = 'OK'
-    if (!visible || n.closest('[inert],[aria-disabled=true],:disabled') || (edit(intent) && !editable(n))) readiness = 'NOT_READY'
-    else if (!viewport) readiness = 'OFFSCREEN'
-    else {
-      const hit = document.elementFromPoint(x,y)
-      const child = hit?.closest(controls)
-      if (!hit || !n.contains(hit) || (child && child !== n && n.contains(child))) readiness = 'BLOCKED'
-    }
-    return {visible,viewport,x,y,width:r.width,height:r.height,readiness}
+    return {visible,viewport,readiness:'OK'}
   }
 
   function resolve(spec, phase) {
@@ -163,9 +132,9 @@ globalThis.locator ??= (() => {
     if (candidates.length !== 1) return error('AMBIGUOUS', candidates.length)
     if (phase === 'verify' && current !== node) return error('REPLACED')
     current = node
-    if (phase === 'scroll') node.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
-    const rect = geometry(node,spec.intent)
-    return {code:'OK',count:1,rule,...rect,focused:document.activeElement === node}
+
+    const rect = geometry(node)
+    return {code:'OK',count:1,rule,...rect}
   }
 
   return {pick,resolve,get node(){return current},clear(){current=null}}

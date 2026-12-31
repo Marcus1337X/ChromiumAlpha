@@ -73,18 +73,14 @@ func (s *Spec) Validate(intent string) error {
 }
 
 type Report struct {
-	Code      string  `json:"code"`
-	Count     int     `json:"count"`
-	Rule      string  `json:"rule"`
-	Visible   bool    `json:"visible"`
-	Viewport  bool    `json:"viewport"`
-	Readiness string  `json:"readiness"`
-	Focused   bool    `json:"focused"`
-	X         float64 `json:"x"`
-	Y         float64 `json:"y"`
-	Width     float64 `json:"width"`
-	Height    float64 `json:"height"`
-	Spec      *Spec   `json:"spec,omitempty"`
+	Code      string `json:"code"`
+	Count     int    `json:"count"`
+	Rule      string `json:"rule"`
+	Visible   bool   `json:"visible"`
+	Viewport  bool   `json:"viewport"`
+	Readiness string `json:"readiness"`
+
+	Spec *Spec `json:"spec,omitempty"`
 }
 
 var messages = map[string]string{
@@ -97,12 +93,10 @@ var messages = map[string]string{
 	"NOT_FOUND":             "未找到目标元素，请检查当前页面",
 	"AMBIGUOUS":             "找到多个相似目标，请选择更具体的控件",
 	"IDENTITY_CONFLICT":     "目标与拾取时的信息不一致，已停止操作",
-	"BLOCKED":               "目标被遮挡，请检查弹窗或加载遮罩",
-	"NOT_READY":             "目标当前不可操作，请检查禁用、只读或可见状态",
-	"OFFSCREEN":             "目标在视口外",
-	"SESSION_LOST":          "浏览器连接已断开，当前步骤未完成",
-	"ACTION_UNCERTAIN":      "操作可能已经生效，请核实后再继续",
-	"STILL_PRESENT":         "等待超时，目标仍在页面中",
+
+	"SESSION_LOST": "浏览器连接已断开，当前步骤未完成",
+
+	"STILL_PRESENT": "等待超时，目标仍在页面中",
 }
 
 func reason(code string) error {

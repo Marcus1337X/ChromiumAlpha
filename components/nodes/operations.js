@@ -23,13 +23,12 @@ export const categories = [
     ],
   },
   {
-    name: '元素操作', icon: 'hover',
+    name: '等待操作', icon: 'clock',
     actions: [
-      { name: '单击元素', icon: 'pointer', tone: 'blue', intent: 'click', description: '单击指定网页元素' },
-      { name: '输入文本', icon: 'keyboard', tone: 'blue', intent: 'input', description: '用指定文本替换输入框内容' },
-      { name: '清空内容', icon: 'erase', tone: 'blue', intent: 'clear', description: '清空输入框内容' },
-      { name: '元素出现', icon: 'eye', tone: 'blue', intent: 'appear', description: '等待元素出现在页面结构中' },
-      { name: '元素消失', icon: 'hidden', tone: 'blue', intent: 'gone', description: '等待元素从页面结构中移除，仅隐藏不算移除' },
+      { name: '时间等待', icon: 'clock', tone: 'amber', mode: 'fixed', seconds: '1', minimum: '1', maximum: '3', description: '支持固定时间或区间随机时间' },
+      { name: '页面加载', icon: 'browser', tone: 'blue', description: '等待网页加载完成' },
+      { name: '元素出现', icon: 'eye', tone: 'blue', intent: 'appear', description: '等待目标元素出现' },
+      { name: '元素消失', icon: 'hidden', tone: 'blue', intent: 'gone', description: '等待目标元素消失' },
     ],
   },
 ]

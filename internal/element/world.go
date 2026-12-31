@@ -96,7 +96,7 @@ func (w world) release(ctx context.Context) {
 
 var highlight = &overlay.HighlightConfig{ContentColor: &cdp.RGBA{R: 0, G: 120, B: 212, A: 0.24}, BorderColor: &cdp.RGBA{R: 0, G: 120, B: 212, A: 0.9}}
 
-func (w world) inspect(ctx context.Context, ready func()) (cdp.BackendNodeID, error) {
+func (w world) inspect(ctx context.Context, ready func()) (id cdp.BackendNodeID, err error) {
 	if _, err := chromedp.Call(ctx, dom.Enable, dom.EnableParams{}); err != nil {
 		return 0, err
 	}
@@ -110,7 +110,7 @@ func (w world) inspect(ctx context.Context, ready func()) (cdp.BackendNodeID, er
 		err error
 	}
 	picked := make(chan result, 1)
-	err := chromedp.Listen(watch, func(ev any) {
+	err = chromedp.Listen(watch, func(ev any) {
 		var r result
 		switch e := ev.(type) {
 		case *overlay.EventInspectNodeRequested:
@@ -143,8 +143,12 @@ func (w world) inspect(ctx context.Context, ready func()) (cdp.BackendNodeID, er
 	defer func() {
 		clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 		defer cancel()
-		chromedp.Call(clean, overlay.SetInspectMode, overlay.SetInspectModeParams{Mode: "none"})
-		chromedp.Call(clean, overlay.HideHighlight, cdp.Empty{})
+		// Chrome validates the highlight configuration even for mode "none".
+		_, exitErr := chromedp.Call(clean, overlay.SetInspectMode, overlay.SetInspectModeParams{Mode: "none", HighlightConfig: highlight})
+		_, hideErr := chromedp.Call(clean, overlay.HideHighlight, cdp.Empty{})
+		if exitErr != nil || hideErr != nil {
+			err = errors.Join(err, errors.New("未能退出检查模式，请检查浏览器连接"))
+		}
 	}()
 	_, err = chromedp.Call(ctx, overlay.SetInspectMode, overlay.SetInspectModeParams{Mode: "searchForNode", HighlightConfig: highlight})
 	if err != nil {

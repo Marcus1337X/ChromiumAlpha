@@ -1,6 +1,35 @@
 package steps
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
+
+func TestDelay(t *testing.T) {
+	for _, value := range []string{"", "-1", "0.0001", "NaN", "1e3", "1s"} {
+		if _, err := (Node{Mode: "fixed", Seconds: value}).Duration(); err == nil {
+			t.Fatal(value)
+		}
+	}
+	fixed := Node{Name: Delay, Mode: "fixed", Seconds: "1.025"}
+	if d, err := fixed.Duration(); err != nil || d != 1025*time.Millisecond {
+		t.Fatal(d, err)
+	}
+	interval := Node{Name: Delay, Mode: "range", Minimum: "0.002", Maximum: "0.001"}
+	if Validate([]Node{interval}) == nil {
+		t.Fatal("inverted bounds")
+	}
+	interval.Maximum = "0.002"
+	if d, err := interval.Duration(); err != nil || d != 2*time.Millisecond {
+		t.Fatal(d, err)
+	}
+	interval.Maximum = "0.030"
+	for range 32 {
+		if d, err := interval.Duration(); err != nil || d < 2*time.Millisecond || d > 30*time.Millisecond || d%time.Millisecond != 0 {
+			t.Fatal(d, err)
+		}
+	}
+}
 
 func TestValidateEnvironmentNodes(t *testing.T) {
 	if err := Validate([]Node{{Name: Launch}, {Name: Pause}, {Name: Reset}, {Name: Stop}}); err != nil {

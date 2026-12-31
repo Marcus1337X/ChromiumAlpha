@@ -52,7 +52,7 @@ const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
   box-sizing: border-box;
   width: 320px;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: 204px;
+  grid-template-rows: 166px;
   position: relative;
   background: var(--content-background);
   border: 1px solid var(--card-border);

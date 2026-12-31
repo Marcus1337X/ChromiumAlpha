@@ -45,9 +45,17 @@ func (a *App) execute(t *task) error {
 			err = a.manager.Reset(filepath.Join(a.dir, "profile"))
 		case steps.Open, steps.Reload, steps.Back, steps.Forward:
 			err = steps.Navigate(t.ctx, a.manager.Active(), node)
-		case steps.Click, steps.Input, steps.Clear, steps.Appear, steps.Gone:
+		case steps.Delay:
+			var delay time.Duration
+			delay, err = node.Duration()
+			if err == nil {
+				err = a.delay(t, delay)
+			}
+		case steps.Loaded:
+			err = steps.WaitLoaded(t.ctx, a.manager.Active())
+		case steps.Appear, steps.Gone:
 			var note string
-			note, err = element.Execute(t.ctx, a.manager.Active(), node.Element, steps.Intents[node.Name], node.Text)
+			note, err = element.Wait(t.ctx, a.manager.Active(), node.Element, steps.Intents[node.Name])
 			if note != "" {
 				a.report(t, "running", note)
 			}
@@ -58,6 +66,31 @@ func (a *App) execute(t *task) error {
 		t.pending = t.pending[1:]
 		if page := a.manager.Active(); page != nil && t.headless && t.ctx.Err() == nil {
 			a.capture(t, page)
+		}
+	}
+	return nil
+}
+
+// Draw a random duration once. Paused time never consumes the remaining delay.
+func (a *App) delay(t *task, remaining time.Duration) error {
+	for remaining > 0 {
+		start := time.Now()
+		timer := time.NewTimer(remaining)
+		select {
+		case <-timer.C:
+			return nil
+		case <-t.ctx.Done():
+			timer.Stop()
+			return t.ctx.Err()
+		case cmd := <-t.commands:
+			timer.Stop()
+			remaining -= time.Since(start)
+			if cmd == "pause" {
+				if err := a.pause(t); err != nil {
+					return err
+				}
+				a.report(t, "running", "继续等待")
+			}
 		}
 	}
 	return nil
