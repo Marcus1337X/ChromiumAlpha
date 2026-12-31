@@ -43,7 +43,7 @@ func Navigate(flow, page context.Context, node Node) error {
 		if index >= int64(len(history.Entries)) {
 			return errors.New("没有下一页")
 		}
-		action = visitEntry(history.Entries[index].ID)
+		action = visitEntry(history.Entries[index].ID, index)
 	default:
 		return fmt.Errorf("不支持的网页操作「%s」", node.Name)
 	}
@@ -55,7 +55,7 @@ func Navigate(flow, page context.Context, node Node) error {
 }
 
 // Restoring a cached page need not fire a new load event.
-func visitEntry(id int64) chromedp.Action[chromedp.Void] {
+func visitEntry(id, index int64) chromedp.Action[chromedp.Void] {
 	return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
 		_, err := cdp.Call(ctx, t, page.NavigateToHistoryEntry, page.NavigateToHistoryEntryParams{EntryID: id})
 		if err != nil {
@@ -63,17 +63,26 @@ func visitEntry(id int64) chromedp.Action[chromedp.Void] {
 		}
 		tick := time.NewTicker(50 * time.Millisecond)
 		defer tick.Stop()
+		var current int64
+		var state string
 		for {
 			select {
 			case <-ctx.Done():
+				if ctx.Err() == context.DeadlineExceeded {
+					return fmt.Errorf("历史导航超时（目标位置 %d，当前位置 %d，页面状态 %q）", index, current, state)
+				}
 				return ctx.Err()
 			case <-tick.C:
 				history, err := chromedp.NavigationEntries()(ctx, t)
 				if err != nil {
 					return err
 				}
-				if history.Entries[history.CurrentIndex].ID == id {
-					_, err = chromedp.Poll[bool]("document.readyState === 'complete'")(ctx, t)
+				current = history.CurrentIndex
+				if current != index {
+					continue
+				}
+				state, err = chromedp.Evaluate[string]("document.readyState")(ctx, t)
+				if err != nil || state == "complete" {
 					return err
 				}
 			}
