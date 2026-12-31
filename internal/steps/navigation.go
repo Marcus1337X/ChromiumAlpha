@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 )
 
@@ -41,7 +43,7 @@ func Navigate(flow, page context.Context, node Node) error {
 		if index >= int64(len(history.Entries)) {
 			return errors.New("没有下一页")
 		}
-		action = chromedp.NavigateToHistoryEntry(history.Entries[index].ID)
+		action = visitEntry(history.Entries[index].ID)
 	default:
 		return fmt.Errorf("不支持的网页操作「%s」", node.Name)
 	}
@@ -50,4 +52,31 @@ func Navigate(flow, page context.Context, node Node) error {
 		return errors.New("网页加载超时，请检查网络或网址")
 	}
 	return err
+}
+
+// Restoring a cached page need not fire a new load event.
+func visitEntry(id int64) chromedp.Action[chromedp.Void] {
+	return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
+		_, err := cdp.Call(ctx, t, page.NavigateToHistoryEntry, page.NavigateToHistoryEntryParams{EntryID: id})
+		if err != nil {
+			return err
+		}
+		tick := time.NewTicker(50 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-tick.C:
+				history, err := chromedp.NavigationEntries()(ctx, t)
+				if err != nil {
+					return err
+				}
+				if history.Entries[history.CurrentIndex].ID == id {
+					_, err = chromedp.Poll[bool]("document.readyState === 'complete'")(ctx, t)
+					return err
+				}
+			}
+		}
+	})
 }
