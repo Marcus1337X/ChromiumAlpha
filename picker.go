@@ -215,6 +215,13 @@ func (a *App) ElementTask(token, data string, probe bool, pageID string) (reply 
 	if _, err = chromedp.Call(ctx, page.BringToFront, cdp.Empty{}); err != nil {
 		return "", errors.New("无法切换到目标标签页，请重新选择")
 	}
+	// An occluded Chrome window can remain hidden to its renderer briefly
+	// after Windows uncovers it. Start inspection only once it is visible.
+	if !probe {
+		if _, err = chromedp.Run(ctx, chromedp.Poll[bool]("!document.hidden", chromedp.WithPollingInterval(40*time.Millisecond), chromedp.WithPollingTimeout(2*time.Second))); err != nil {
+			return "", errors.New("拾取页面尚未显示，请检查浏览器窗口")
+		}
+	}
 	if a.showClient != nil {
 		pid := chromedp.FromContext(root).Browser.Process().Pid
 		chrome = visibleWindow(uint32(pid), "Chrome_WidgetWin_1")

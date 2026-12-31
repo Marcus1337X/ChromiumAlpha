@@ -32,7 +32,8 @@ func TestPickerDesktopReturn(t *testing.T) {
 	}
 	defer windows.CoUninitialize()
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `<!doctype html><body style="margin:0"><button style="width:100vw;height:100vh">Pick me</button>`)
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Picker</title><button data-testid="pick" style="padding:64px">Pick me</button>`)
 	}))
 	defer site.Close()
 	a := &App{dir: t.TempDir(), exe: os.Getenv("CHROME_TEST_EXE")}
@@ -58,8 +59,13 @@ func TestPickerDesktopReturn(t *testing.T) {
 func exercisePicker(a *App, url string) error {
 	var page context.Context
 	var clickErr error
+	phase := "starting"
 	a.emit = func(name string, value any) {
-		if name == "element-phase" && value.(map[string]string)["phase"] == "picking" {
+		if name != "element-phase" {
+			return
+		}
+		phase = value.(map[string]string)["phase"]
+		if phase == "picking" {
 			clickErr = chromedp.Do(page, chromedp.MouseEvent(chromedp.MouseMoved, 72, 72), chromedp.MouseClickXY(72, 72))
 			if clickErr != nil {
 				a.CancelElement("desktop")
@@ -100,12 +106,9 @@ func exercisePicker(a *App, url string) error {
 		positionWindow.Call(chrome, 0, 0, 0, 0, 0, 1|2|16)
 		covered = behind(client, chrome)
 	}
-	_, err = a.ElementTask("desktop", `{"name":"左键单击"}`, false, id)
+	_, pickErr := a.ElementTask("desktop", `{"name":"左键单击"}`, false, id)
 	if clickErr != nil {
 		return clickErr
-	}
-	if err != nil {
-		return err
 	}
 	time.Sleep(300 * time.Millisecond)
 	after, err := captureClient(client)
@@ -114,6 +117,9 @@ func exercisePicker(a *App, url string) error {
 	}
 	if !covered || behind(client, chrome) || before.pinned != after.pinned || before.placement.normal != after.placement.normal || !windows.IsWindowVisible(windows.HWND(client)) {
 		return fmt.Errorf("covered during show=%v, still covered=%v, before=%+v after=%+v", covered, behind(client, chrome), before, after)
+	}
+	if pickErr != nil {
+		return fmt.Errorf("picker phase %s: %w", phase, pickErr)
 	}
 	return nil
 }
