@@ -18,6 +18,8 @@ func (m *Manager) Active() context.Context {
 	return m.targetCtx
 }
 
+func (m *Manager) Headless() bool { return m.headless }
+
 // Unload the old document before clearing site data so it cannot write data back.
 func clearRunning(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)

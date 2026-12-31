@@ -1,0 +1,110 @@
+package element
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+)
+
+type Rule struct {
+	Kind     string   `json:"kind"`
+	Order    int      `json:"order"`
+	Segments []string `json:"segments"`
+}
+type Anchor struct {
+	Tag   string `json:"tag"`
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+type Spec struct {
+	Version   int `json:"version"`
+	Generator struct {
+		Source   string `json:"source"`
+		Revision string `json:"revision"`
+		Adapter  int    `json:"adapterVersion"`
+	} `json:"generator"`
+	Intent string `json:"intent"`
+	Name   string `json:"name"`
+	Page   struct {
+		Origin string `json:"origin"`
+		Path   string `json:"path"`
+	} `json:"page"`
+	ContextPath []Anchor `json:"contextPath"`
+	Scope       []Anchor `json:"scope"`
+	Identity    struct {
+		Tag   string `json:"tag"`
+		Type  string `json:"type"`
+		Role  string `json:"role"`
+		Label string `json:"label"`
+		Name  string `json:"name"`
+		Key   string `json:"key"`
+	} `json:"identity"`
+	Primary   Rule   `json:"primary"`
+	Fallbacks []Rule `json:"fallbacks"`
+}
+
+func (s *Spec) Validate(intent string) error {
+	if s == nil {
+		return errors.New("请选择网页元素")
+	}
+	if s.Version != 2 || s.Generator.Adapter != 1 || s.Generator.Source != "devtools-recorder" {
+		return errors.New("不支持此元素版本，请重新拾取")
+	}
+	if len(s.ContextPath) != 0 {
+		return unsupported
+	}
+	u, err := url.Parse(s.Page.Origin)
+	id := s.Identity
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || !strings.HasPrefix(s.Page.Path, "/") || s.Intent != intent || s.Scope == nil || len(s.Scope) > 6 || s.Fallbacks == nil || len(s.Fallbacks) > 2 || id.Tag == "" || (id.Name == "" && id.Label == "" && id.Key == "") {
+		return reason("INVALID_RULE")
+	}
+	for _, a := range s.Scope {
+		if a.Tag == "" || a.Value == "" || len(a.Value) > 512 || len(a.Tag) > 80 || len(a.Name) > 80 {
+			return reason("INVALID_RULE")
+		}
+	}
+	for _, r := range append([]Rule{s.Primary}, s.Fallbacks...) {
+		if (r.Kind != "css" && r.Kind != "xpath") || len(r.Segments) != 1 || len(r.Segments[0]) == 0 || len(r.Segments[0]) > 4096 {
+			return reason("INVALID_RULE")
+		}
+	}
+	return nil
+}
+
+type Report struct {
+	Code                string `json:"code"`
+	Count               int    `json:"count"`
+	Rule                string `json:"rule"`
+	Visible             bool   `json:"visible"`
+	Viewport            bool   `json:"viewport"`
+	Readiness           string `json:"readiness"`
+	Focused             bool   `json:"focused"`
+	X, Y, Width, Height float64
+	Spec                *Spec `json:"spec,omitempty"`
+}
+
+var messages = map[string]string{
+	"RECORDER_UNAVAILABLE":  unavailable.Error(),
+	"PAGE_CHANGED":          changed.Error(),
+	"CONTEXT_UNSUPPORTED":   unsupported.Error(),
+	"NO_SUPPORTED_SELECTOR": "无法可靠识别此目标，请选择更具体的控件",
+	"INVALID_RULE":          "元素规则无效，请重新拾取",
+	"SCOPE_MISSING":         "找不到原来的表单或数据行，请检查页面内容",
+	"NOT_FOUND":             "未找到目标元素，请检查当前页面",
+	"AMBIGUOUS":             "找到多个相似目标，请选择更具体的控件",
+	"IDENTITY_CONFLICT":     "目标与拾取时的信息不一致，已停止操作",
+	"BLOCKED":               "目标被遮挡，请检查弹窗或加载遮罩",
+	"NOT_READY":             "目标当前不可操作，请检查禁用、只读或可见状态",
+	"OFFSCREEN":             "目标在视口外",
+	"SESSION_LOST":          "浏览器连接已断开，当前步骤未完成",
+	"ACTION_UNCERTAIN":      "操作可能已经生效，请核实后再继续",
+	"STILL_PRESENT":         "等待超时，目标仍在页面中",
+}
+
+func reason(code string) error {
+	if msg, ok := messages[code]; ok {
+		return errors.New(msg)
+	}
+	return fmt.Errorf("无法确认目标，请重新拾取（%s）", code)
+}

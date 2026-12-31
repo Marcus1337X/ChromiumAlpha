@@ -22,6 +22,7 @@ type App struct {
 	manager   browser.Manager
 	mu        sync.Mutex
 	job       *task
+	picker    *elementTask
 	resetting bool
 	latest    atomic.Pointer[status]
 }
@@ -73,6 +74,7 @@ func (a *App) ResetState() error {
 		return errors.New("正在重置软件状态")
 	}
 	a.resetting = true
+	a.stopPicker()
 	t := a.job
 	a.mu.Unlock()
 	if t != nil {
@@ -95,6 +97,9 @@ func (a *App) ResetState() error {
 func (a *App) Start(flow, data string, headless bool) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.picker != nil {
+		return errors.New("请先结束拾取或测试定位")
+	}
 	if a.resetting {
 		return errors.New("正在重置软件状态")
 	}
@@ -142,6 +147,7 @@ func (a *App) Control(flow, command string) error {
 
 func (a *App) shutdown() {
 	a.mu.Lock()
+	a.stopPicker()
 	t := a.job
 	a.mu.Unlock()
 	if t != nil {

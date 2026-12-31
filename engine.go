@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Marcus1337X/ChromiumAlpha/internal/element"
 	"github.com/Marcus1337X/ChromiumAlpha/internal/steps"
 	"github.com/chromedp/chromedp"
 )
@@ -44,6 +45,12 @@ func (a *App) execute(t *task) error {
 			err = a.manager.Reset(filepath.Join(a.dir, "profile"))
 		case steps.Open, steps.Reload, steps.Back, steps.Forward:
 			err = steps.Navigate(t.ctx, a.manager.Active(), node)
+		case steps.Click, steps.Input, steps.Clear, steps.Appear, steps.Gone:
+			var note string
+			note, err = element.Execute(t.ctx, a.manager.Active(), node.Element, steps.Intents[node.Name], node.Text)
+			if note != "" {
+				a.report(t, "running", note)
+			}
 		}
 		if err != nil {
 			return fmt.Errorf("%s：%w", node.DisplayName(), err)

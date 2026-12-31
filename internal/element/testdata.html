@@ -9,7 +9,6 @@
 <tr data-order-id="A101"><td>订单 101<td><button data-testid="view">查看</button>
 <tr data-order-id="A102"><td>订单 102<td><button data-testid="view">查看</button>
 </table>
-<output data-testid="result" hidden>完成</output>
 <script>
 const counts = {pointerdown:0,click:0,submit:0,A101:0,A102:0}
 for (const type of ['pointerdown','click','submit']) document.addEventListener(type, e=>{
@@ -18,7 +17,10 @@ for (const type of ['pointerdown','click','submit']) document.addEventListener(t
   if (row && type==='click') counts[row.dataset.orderId]++
   if(type==='submit'){
     e.preventDefault()
-    document.querySelector('output').hidden=false
+    const result=document.createElement('output')
+    result.dataset.testid='result'
+    result.textContent='完成'
+    document.body.append(result)
   }
 },true)
 </script>

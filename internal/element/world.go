@@ -90,6 +90,7 @@ func (w world) call(ctx context.Context, object runtime.RemoteObjectID, fn strin
 func (w world) release(ctx context.Context) {
 	clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 	defer cancel()
+	w.load(clean, "globalThis.locator?.clear()")
 	chromedp.Call(clean, runtime.ReleaseObjectGroup, runtime.ReleaseObjectGroupParams{ObjectGroup: group})
 }
 
@@ -150,10 +151,24 @@ func (w world) inspect(ctx context.Context, ready func()) (cdp.BackendNodeID, er
 		return 0, err
 	}
 	ready()
-	select {
-	case r := <-picked:
-		return r.id, r.err
-	case <-ctx.Done():
-		return 0, ctx.Err()
+	detached, err := chromedp.Detached(ctx)
+	if err != nil {
+		return 0, err
+	}
+	tick := time.NewTicker(150 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case r := <-picked:
+			return r.id, r.err
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		case <-detached:
+			return 0, reason("SESSION_LOST")
+		case <-tick.C:
+			if err := w.visible(ctx); err != nil {
+				return 0, err
+			}
+		}
 	}
 }

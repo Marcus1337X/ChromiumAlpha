@@ -5,13 +5,17 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/Marcus1337X/ChromiumAlpha/internal/element"
 )
 
 type Node struct {
-	ID    int    `json:"id"`
-	Name  string `json:"name"`
-	Label string `json:"label"`
-	URL   string `json:"url"`
+	ID      int           `json:"id"`
+	Name    string        `json:"name"`
+	Label   string        `json:"label"`
+	URL     string        `json:"url"`
+	Element *element.Spec `json:"element"`
+	Text    string        `json:"text"`
 }
 
 func (n Node) DisplayName() string {
@@ -30,7 +34,14 @@ const (
 	Reload  = "刷新网页"
 	Back    = "页面后退"
 	Forward = "页面前进"
+	Click   = "单击元素"
+	Input   = "输入文本"
+	Clear   = "清空内容"
+	Appear  = "元素出现"
+	Gone    = "元素消失"
 )
+
+var Intents = map[string]string{Click: "click", Input: "input", Clear: "clear", Appear: "appear", Gone: "gone"}
 
 func (n Node) webAddress() string {
 	addr := strings.TrimSpace(n.URL)
@@ -56,6 +67,13 @@ func Validate(nodes []Node) error {
 	for i, node := range nodes {
 		switch node.Name {
 		case Launch, Pause, Stop, Reset, Reload, Back, Forward:
+		case Click, Input, Clear, Appear, Gone:
+			if err := node.Element.Validate(Intents[node.Name]); err != nil {
+				return fmt.Errorf("第 %d 步「%s」：%w", i+1, node.DisplayName(), err)
+			}
+			if node.Name == Input && node.Text == "" {
+				return fmt.Errorf("第 %d 步「%s」：请输入文本", i+1, node.DisplayName())
+			}
 		case Open:
 			if strings.TrimSpace(node.URL) == "" {
 				return fmt.Errorf("第 %d 步「%s」：请输入网页地址", i+1, node.DisplayName())

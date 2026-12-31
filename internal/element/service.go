@@ -1,0 +1,148 @@
+package element
+
+import (
+	"context"
+	_ "embed"
+	"errors"
+	"time"
+
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/overlay"
+	"github.com/chromedp/cdproto/runtime"
+	"github.com/chromedp/chromedp"
+)
+
+//go:embed locator.js
+var locator string
+
+func open(ctx context.Context) (world, error) {
+	w, err := enter(ctx)
+	if err != nil {
+		return w, reason("SESSION_LOST")
+	}
+	if err = w.load(ctx, locator+";void 0"); err != nil {
+		return w, unavailable
+	}
+	return w, nil
+}
+
+func (w world) current(ctx context.Context) (runtime.RemoteObjectID, error) {
+	r, err := chromedp.Call(ctx, runtime.Evaluate, runtime.EvaluateParams{Expression: "locator.node", ContextID: w.id, ObjectGroup: group})
+	if err != nil || r.Result == nil || r.Result.ObjectID == "" {
+		return "", changed
+	}
+	return r.Result.ObjectID, nil
+}
+
+func (w world) flash(ctx context.Context) error {
+	obj, err := w.current(ctx)
+	if err != nil {
+		return err
+	}
+	if _, err = chromedp.Call(ctx, overlay.Enable, cdp.Empty{}); err != nil {
+		return err
+	}
+	if _, err = chromedp.Call(ctx, overlay.HighlightNode, overlay.HighlightNodeParams{ObjectID: obj, HighlightConfig: highlight}); err != nil {
+		return err
+	}
+	defer func() {
+		clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer cancel()
+		chromedp.Call(clean, overlay.HideHighlight, cdp.Empty{})
+	}()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(450 * time.Millisecond):
+		return nil
+	}
+}
+
+func (w world) visible(ctx context.Context) error {
+	var visible bool
+	if err := w.call(ctx, "", "function(){return !document.hidden}", nil, &visible); err != nil || !visible {
+		return changed
+	}
+	return nil
+}
+
+func Pick(ctx context.Context, intent string, ready, analyzing func()) (*Spec, error) {
+	w, err := open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer w.release(ctx)
+	if err = w.visible(ctx); err != nil {
+		return nil, err
+	}
+	if bundle == "" || w.load(ctx, "if(!globalThis.recorder){"+bundle+"\n}") != nil {
+		return nil, unavailable
+	}
+	id, err := w.inspect(ctx, ready)
+	if err != nil {
+		return nil, err
+	}
+	analyzing()
+	obj, err := w.object(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	var r Report
+	if err = w.call(ctx, obj, "function(intent){return locator.pick(this,intent)}", intent, &r); err != nil {
+		return nil, err
+	}
+	if r.Code != "OK" {
+		return nil, reason(r.Code)
+	}
+	if err = r.Spec.Validate(intent); err != nil {
+		return nil, err
+	}
+	if err = w.flash(ctx); err != nil {
+		return nil, err
+	}
+	if err = w.visible(ctx); err != nil {
+		return nil, err
+	}
+	check, err := w.resolve(ctx, r.Spec, "verify")
+	if err != nil {
+		return nil, err
+	}
+	if check.Code != "OK" {
+		return nil, changed
+	}
+	return r.Spec, nil
+}
+
+func (w world) resolve(ctx context.Context, s *Spec, phase string) (Report, error) {
+	var r Report
+	err := w.call(ctx, "", "function(data){return locator.resolve(data.spec,data.phase)}", map[string]any{"spec": s, "phase": phase}, &r)
+	if err != nil {
+		if ctx.Err() != nil {
+			return r, ctx.Err()
+		}
+		return r, errors.New("页面已更改或连接已断开，请检查目标页面")
+	}
+	return r, nil
+}
+
+func Probe(ctx context.Context, s *Spec, intent string) (Report, error) {
+	if err := s.Validate(intent); err != nil {
+		return Report{}, err
+	}
+	w, err := open(ctx)
+	if err != nil {
+		return Report{}, err
+	}
+	defer w.release(ctx)
+	r, err := w.resolve(ctx, s, "probe")
+	if err != nil {
+		return r, err
+	}
+	if r.Code != "OK" {
+		return r, reason(r.Code)
+	}
+	if r.Viewport {
+		err = w.flash(ctx)
+	}
+	return r, err
+}
