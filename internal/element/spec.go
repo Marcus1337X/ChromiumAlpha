@@ -73,15 +73,18 @@ func (s *Spec) Validate(intent string) error {
 }
 
 type Report struct {
-	Code                string `json:"code"`
-	Count               int    `json:"count"`
-	Rule                string `json:"rule"`
-	Visible             bool   `json:"visible"`
-	Viewport            bool   `json:"viewport"`
-	Readiness           string `json:"readiness"`
-	Focused             bool   `json:"focused"`
-	X, Y, Width, Height float64
-	Spec                *Spec `json:"spec,omitempty"`
+	Code      string  `json:"code"`
+	Count     int     `json:"count"`
+	Rule      string  `json:"rule"`
+	Visible   bool    `json:"visible"`
+	Viewport  bool    `json:"viewport"`
+	Readiness string  `json:"readiness"`
+	Focused   bool    `json:"focused"`
+	X         float64 `json:"x"`
+	Y         float64 `json:"y"`
+	Width     float64 `json:"width"`
+	Height    float64 `json:"height"`
+	Spec      *Spec   `json:"spec,omitempty"`
 }
 
 var messages = map[string]string{

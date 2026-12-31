@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { busy, control, screenshot, start, status } from './execution.js'
+import { busy, control, elementToken, screenshot, start, status } from './execution.js'
 
 const props = defineProps({ flow: Object })
 const mine = computed(() => props.flow.id === status.value.Flow)
@@ -34,7 +34,7 @@ function toggle() {
       :class="{ pause: running }"
       :title="label"
       :aria-label="label"
-      :disabled="busy && !running && state !== 'paused'"
+      :disabled="!!elementToken || (busy && !running && state !== 'paused')"
       @click="toggle"
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">

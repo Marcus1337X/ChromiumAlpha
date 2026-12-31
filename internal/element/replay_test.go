@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
-	"github.com/chromedp/chromedp/kb"
 )
 
 func pick(t *testing.T, ctx context.Context, selector, intent string) *Spec {
@@ -37,8 +37,20 @@ func pick(t *testing.T, ctx context.Context, selector, intent string) *Spec {
 
 func run(t *testing.T, ctx context.Context, s *Spec, text string) {
 	t.Helper()
+	if s.Intent == "click" && testing.Verbose() {
+		w, err := open(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := w.resolve(ctx, s, "probe")
+		w.release(ctx)
+		t.Log("fixture click", r.X, r.Y, r.Readiness, err)
+	}
 	if _, err := Execute(ctx, ctx, s, s.Intent, text); err != nil {
 		t.Fatalf("run %s: %v", s.Intent, err)
+	}
+	if s.Intent == "click" && testing.Verbose() {
+		t.Log(eval[string](t, ctx, "JSON.stringify(counts)"))
 	}
 }
 func assertPage(t *testing.T, ctx context.Context, js string) {
@@ -137,7 +149,7 @@ func TestCancel(t *testing.T) {
 	c, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	_, err := Pick(c, "click", func() {
-		if err := chromedp.Do(ctx, chromedp.KeyEvent(kb.Escape)); err != nil {
+		if _, err := chromedp.Call(ctx, input.DispatchKeyEvent, input.DispatchKeyEventParams{Type: "rawKeyDown", Key: "Escape", Code: "Escape", WindowsVirtualKeyCode: 27}); err != nil {
 			t.Fatal(err)
 		}
 	}, func() {})

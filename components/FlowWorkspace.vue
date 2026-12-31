@@ -62,7 +62,7 @@ function remove(index) {
 <template>
   <EmptyFlow v-if="!flows.length" @create="create" />
   <section v-for="flow in flows" v-show="flow.id === active" :key="flow.id" :aria-label="flow.name">
-    <FlowPanels :nodes="flow.nodes">
+    <FlowPanels :nodes="flow.nodes" :active="flow.id === active">
       <FlowControls :flow="flow">
         <FlowSwitcher v-if="flow.id === active" :current="flow" :flows="flows" :limit="limit"
                       @select="active = $event" @create="create" @remove="remove" />

@@ -22,4 +22,14 @@ export const categories = [
       { name: '页面前进', icon: 'forward', tone: 'blue', description: '前往下一页面' },
     ],
   },
+  {
+    name: '元素操作', icon: 'hover',
+    actions: [
+      { name: '单击元素', icon: 'pointer', tone: 'blue', intent: 'click', description: '单击指定网页元素' },
+      { name: '输入文本', icon: 'keyboard', tone: 'blue', intent: 'input', description: '用指定文本替换输入框内容' },
+      { name: '清空内容', icon: 'erase', tone: 'blue', intent: 'clear', description: '清空输入框内容' },
+      { name: '元素出现', icon: 'eye', tone: 'blue', intent: 'appear', description: '等待元素出现在页面结构中' },
+      { name: '元素消失', icon: 'hidden', tone: 'blue', intent: 'gone', description: '等待元素从页面结构中移除，仅隐藏不算移除' },
+    ],
+  },
 ]

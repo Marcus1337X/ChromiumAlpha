@@ -111,12 +111,13 @@ func (w world) act(ctx context.Context, s *Spec, initial Report, text string) (b
 		return false, nil
 	}
 	if s.Intent == "click" {
-		if err = chromedp.Do(ctx, chromedp.MouseEvent(chromedp.MousePressed, r.X, r.Y, chromedp.ButtonLeft, chromedp.ClickCount(1))); err != nil {
-			return false, reason("ACTION_UNCERTAIN")
+		if ctx.Err() != nil {
+			return false, ctx.Err()
 		}
+		// Keep press and release in one bounded action even if the flow is stopped.
 		release, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 		defer cancel()
-		err = chromedp.Do(release, chromedp.MouseEvent(chromedp.MouseReleased, r.X, r.Y, chromedp.ButtonLeft, chromedp.ClickCount(1)))
+		err = chromedp.Do(release, chromedp.MouseClickXY(r.X, r.Y))
 		if err != nil {
 			return false, reason("ACTION_UNCERTAIN")
 		}

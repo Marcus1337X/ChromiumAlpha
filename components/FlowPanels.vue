@@ -1,13 +1,19 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import FlowIcon from './FlowIcon.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
 import { nodeLabel } from './nodes/operations.js'
 import NodeParameters from './parameters/NodeParameters.vue'
 
-defineProps({ nodes: Array })
+const props = defineProps({ nodes: Array, active: Boolean })
 const selectedNode = ref(null)
 const insertAt = ref(null)
+watch(() => props.active, active => {
+  if (!active) {
+    selectedNode.value = null
+    insertAt.value = null
+  }
+})
 
 function onBackgroundClick(event) {
   if (event.target.closest('button, [popover], [role="dialog"]')) return
