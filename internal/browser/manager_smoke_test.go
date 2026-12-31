@@ -113,6 +113,19 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 		t.Fatalf("Chrome settings title = %q, error = %v", title, err)
 	}
 	checkUSLocale(t, next)
+	if _, err := chromedp.Run(next, chromedp.Evaluate[bool](`window.beforeReset = true; localStorage.marker = 'saved'; true`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Reset(profile); err != nil {
+		t.Fatal(err)
+	}
+	if next != m.Active() {
+		t.Fatal("reset replaced the visible browser target")
+	}
+	kept, err := chromedp.Run(next, chromedp.Evaluate[bool](`window.beforeReset === true && document.visibilityState === 'visible' && localStorage.marker === undefined`))
+	if err != nil || !kept {
+		t.Fatalf("visible page did not survive reset with clean storage: %v, %v", kept, err)
+	}
 }
 
 func checkUSLocale(t *testing.T, target context.Context) {
