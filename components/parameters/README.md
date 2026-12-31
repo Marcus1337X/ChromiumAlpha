@@ -22,7 +22,7 @@
 
 | 需求 | 组件 | 数据及属性 |
 | --- | --- | --- |
-| 短文本、网址、数值 | [ParameterInput](ParameterInput.vue) | `v-model`，`label`，`type="text/url/number"` 三选一。数值框可传 `min`、`max`、`step` 和 `unit` |
+| 短文本、网址、数值 | [ParameterInput](ParameterInput.vue) | 网址使用普通文本框和 `inputmode="url"`，原样保存和显示，仅执行时处理协议及首尾空格。数值框可传 `min`、`max`、`step` 和 `unit` |
 | 正文、备注 | ParameterInput | `type="textarea"`，默认三行 |
 | 2 至 3 个短互斥项 | [ParameterChoices](ParameterChoices.vue) | `inline`，绑定单个值 |
 | 长单选列表 | ParameterChoices | 省略 `inline`，绑定单个值 |
@@ -50,7 +50,7 @@ defineProps({ node: Object })
 <template>
   <ParameterForm label="页面加载参数">
     <template #inputs>
-      <ParameterInput v-model="node.url" type="url" label="网页地址" />
+      <ParameterInput v-model="node.url" inputmode="url" spellcheck="false" label="网页地址" />
     </template>
     <template #choices>
       <ParameterSwitch v-model="node.waitForLoad" label="等待页面加载完成" />

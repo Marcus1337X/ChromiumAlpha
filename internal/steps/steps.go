@@ -57,6 +57,9 @@ func Validate(nodes []Node) error {
 		switch node.Name {
 		case Launch, Pause, Stop, Reset, Reload, Back, Forward:
 		case Open:
+			if strings.TrimSpace(node.URL) == "" {
+				return fmt.Errorf("第 %d 步「%s」：请输入网页地址", i+1, node.DisplayName())
+			}
 			if node.webAddress() == "" {
 				return fmt.Errorf("第 %d 步「%s」：请输入有效网址，例如 example.com", i+1, node.DisplayName())
 			}
