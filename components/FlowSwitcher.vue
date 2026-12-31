@@ -90,7 +90,6 @@ svg {
 .items {
   max-height: calc(5 * 34px);
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 
 .choice { flex: 1; }

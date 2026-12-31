@@ -115,6 +115,25 @@ button:disabled { opacity: .65; cursor: default; }
 
 body { margin: 0; }
 
+/* Keep the drag target wider than the visible thumb. */
+@media (forced-colors: none) {
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-thumb {
+    min-height: 32px;
+    min-width: 32px;
+    border: 4px solid transparent;
+    border-radius: 999px;
+    background: var(--control-border) padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    border-width: 3px;
+    background-color: var(--icon-disabled);
+  }
+  ::-webkit-scrollbar-thumb:active { background-color: var(--icon-secondary); }
+}
+
 @keyframes appear {
   from { opacity: 0; }
 }
