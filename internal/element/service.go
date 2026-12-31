@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/chromedp/cdproto/cdp"
@@ -114,8 +115,10 @@ func Pick(ctx context.Context, intent string, ready, analyzing func()) (*Spec, e
 }
 
 func (w world) resolve(ctx context.Context, s *Spec, phase string) (Report, error) {
+	start := time.Now()
 	var r Report
 	err := w.call(ctx, "", "function(data){return locator.resolve(data.spec,data.phase)}", map[string]any{"spec": s, "phase": phase}, &r)
+	slog.Debug("element", "intent", s.Intent, "phase", phase, "rule", r.Rule, "matches", r.Count, "code", r.Code, "elapsed", time.Since(start))
 	if err != nil {
 		if ctx.Err() != nil {
 			return r, ctx.Err()

@@ -56,7 +56,13 @@ func (s *Spec) Validate(intent string) error {
 	}
 	u, err := url.Parse(s.Page.Origin)
 	id := s.Identity
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || !strings.HasPrefix(s.Page.Path, "/") || s.Intent != intent || s.Scope == nil || len(s.Scope) > 6 || s.Fallbacks == nil || len(s.Fallbacks) > 2 || id.Tag == "" || (id.Name == "" && id.Label == "" && id.Key == "") {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || !strings.HasPrefix(s.Page.Path, "/") {
+		return reason("INVALID_RULE")
+	}
+	if s.Intent != intent || s.Scope == nil || len(s.Scope) > 6 || s.Fallbacks == nil || len(s.Fallbacks) > 2 {
+		return reason("INVALID_RULE")
+	}
+	if id.Tag == "" || (id.Name == "" && id.Label == "" && id.Key == "") || len(id.Label) > 512 || len(id.Name) > 512 || len(id.Key) > 512 {
 		return reason("INVALID_RULE")
 	}
 	for _, a := range s.Scope {
@@ -79,8 +85,7 @@ type Report struct {
 	Visible   bool   `json:"visible"`
 	Viewport  bool   `json:"viewport"`
 	Readiness string `json:"readiness"`
-
-	Spec *Spec `json:"spec,omitempty"`
+	Spec      *Spec  `json:"spec,omitempty"`
 }
 
 var messages = map[string]string{
@@ -92,11 +97,9 @@ var messages = map[string]string{
 	"SCOPE_MISSING":         "找不到原来的表单或数据行，请检查页面内容",
 	"NOT_FOUND":             "未找到目标元素，请检查当前页面",
 	"AMBIGUOUS":             "找到多个相似目标，请选择更具体的控件",
-	"IDENTITY_CONFLICT":     "目标与拾取时的信息不一致，已停止操作",
-
-	"SESSION_LOST": "浏览器连接已断开，当前步骤未完成",
-
-	"STILL_PRESENT": "等待超时，目标仍在页面中",
+	"IDENTITY_CONFLICT":     "目标与拾取时的信息不一致，请重新拾取",
+	"SESSION_LOST":          "浏览器连接已断开，当前步骤未完成",
+	"STILL_PRESENT":         "等待超时，目标仍在页面中",
 }
 
 func reason(code string) error {

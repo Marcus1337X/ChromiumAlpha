@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element"
@@ -71,6 +72,7 @@ func (a *App) ElementTask(token, data string, probe bool) (string, error) {
 	}()
 	var result any
 	var err error
+	slog.Debug("element task", "step", node.ID, "intent", intent, "probe", probe)
 	if probe {
 		result, err = element.Probe(ctx, node.Element, intent)
 	} else {

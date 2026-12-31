@@ -34,6 +34,7 @@ func pick(t *testing.T, ctx context.Context, selector, intent string) *Spec {
 	}
 	return &saved
 }
+
 func check(t *testing.T, ctx context.Context, expr string) {
 	t.Helper()
 	if !eval[bool](t, ctx, expr) {
@@ -54,6 +55,16 @@ func TestWait(t *testing.T) {
 	if r, err := Probe(ctx, link, "gone"); err != nil || r.Count != 1 || r.Visible {
 		t.Fatal(r, err)
 	}
+	missing := bundle
+	bundle = ""
+	t.Cleanup(func() { bundle = missing })
+	if _, err := Pick(ctx, "appear", func() { t.Fatal("entered inspect without Recorder") }, func() {}); err != unavailable {
+		t.Fatal(err)
+	}
+	if _, err := Wait(ctx, ctx, field, "appear"); err != nil {
+		t.Fatal("replay without Recorder", err)
+	}
+	bundle = missing
 	check(t, ctx, `(setTimeout(()=>document.querySelector('a').remove(),350),true)`)
 	start := time.Now()
 	if note, err := Wait(ctx, ctx, link, "gone"); err != nil || note != "" || time.Since(start) < 150*time.Millisecond {

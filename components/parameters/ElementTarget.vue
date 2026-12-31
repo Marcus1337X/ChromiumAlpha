@@ -43,9 +43,9 @@ async function request(probe) {
   token = elementToken.value = id
   phase.value = probe ? 'testing' : 'starting'
   error.value = ''
-  const { name, element } = props.node
+  const { id: step, name, element } = props.node
   try {
-    const reply = await api.ElementTask(id, JSON.stringify({ name, element: probe ? element : undefined }), probe)
+    const reply = await api.ElementTask(id, JSON.stringify({ id: step, name, element: probe ? element : undefined }), probe)
     if (id !== token) return
     const data = JSON.parse(reply)
     if (probe) {

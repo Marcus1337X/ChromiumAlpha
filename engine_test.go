@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Marcus1337X/ChromiumAlpha/internal/element"
 	"github.com/chromedp/chromedp"
 )
 
@@ -20,7 +22,7 @@ func TestBrowserFlow(t *testing.T) {
 	}
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprint(w, "<!doctype html><title>Environment</title>")
+		fmt.Fprint(w, `<!doctype html><title>Environment</title><div data-testid="loaded" style="padding:40px">完成</div>`)
 	}))
 	defer site.Close()
 	events := make(chan status, 32)
@@ -123,7 +125,35 @@ func TestBrowserFlow(t *testing.T) {
 	start(fmt.Sprintf(`[{"name":"打开网页","url":"%s/first"},{"name":"打开网页","label":"打开订单页","url":"%s/second"}]`, site.URL, site.URL))
 	await("completed")
 	check(page, `location.pathname === "/second" && (window.reloadMarker = true)`)
-	start(`[{"name":"刷新网页"},{"name":"页面加载"}]`)
+	pickCtx, cancel := context.WithTimeout(page, 6*time.Second)
+	defer cancel()
+	target, err := element.Pick(pickCtx, "appear", func() {
+		if err := chromedp.Do(page, chromedp.MouseEvent(chromedp.MouseMoved, 32, 32), chromedp.MouseClickXY(32, 32)); err != nil {
+			t.Fatal(err)
+		}
+	}, func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule, err := json.Marshal(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flow := fmt.Sprintf(`[{"id":"test","nodes":[{"name":"刷新网页"},{"name":"页面加载"},{"name":"时间等待","mode":"fixed","seconds":"0.015"},{"name":"时间等待","mode":"range","minimum":"0.001","maximum":"0.003"},{"name":"元素出现","element":%s}]}]`, rule)
+	if err := a.Save(flow); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := (&App{dir: a.dir}).Load()
+	if err != nil || reopened != flow {
+		t.Fatal("flow reload", err)
+	}
+	var saved []struct {
+		Nodes json.RawMessage `json:"nodes"`
+	}
+	if err := json.Unmarshal([]byte(reopened), &saved); err != nil {
+		t.Fatal(err)
+	}
+	start(string(saved[0].Nodes))
 	await("completed")
 	check(page, `location.pathname === "/second" && !window.reloadMarker`)
 	start(`[{"name":"页面后退"}]`)

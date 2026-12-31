@@ -1,11 +1,11 @@
 <script setup>
 import { ref } from 'vue'
-import { ParameterForm, ParameterInput, ParameterChoices, ParameterSwitch } from './index.js'
+import { ParameterForm, ParameterInput, ParameterChoices, ParameterSwitch, SecondsInput } from './index.js'
 
 const url = ref('')
 const checked = ref({})
 const target = ref('current')
-const timeout = ref(30)
+const timeout = ref('30')
 const retries = ref(0)
 const wait = ref(true)
 const records = ref(['title'])
@@ -27,9 +27,7 @@ const fields = [
     <template #inputs>
       <ParameterInput v-model="url" label="网页地址" inputmode="url" spellcheck="false" example="example.com" />
       <div class="param-pair">
-        <ParameterInput v-model="timeout" label="超时时间" type="number" unit="秒" min="1" max="300" required
-                        @blur="checked.timeout = true"
-                        :error="checked.timeout && (!Number.isInteger(timeout) || timeout < 1 || timeout > 300) ? '请输入 1 至 300 的整数' : ''" />
+        <SecondsInput v-model="timeout" label="超时时间" />
         <ParameterInput v-model="retries" label="重试次数" type="number" min="0" max="5"
                         hint="0 表示不重试" @blur="checked.retries = true"
                         :error="checked.retries && retries !== '' && (!Number.isInteger(retries) || retries < 0 || retries > 5) ? '请输入 0 至 5 的整数' : ''" />
