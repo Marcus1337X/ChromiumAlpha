@@ -19,10 +19,13 @@ var locator string
 //go:embed roots.js
 var roots string
 
+//go:embed queries.gen.js
+var queries string
+
 func (w world) install(ctx context.Context) error {
 	return w.load(ctx, `if(typeof getAccessibleName==='function' && typeof getAccessibleRole==='function'){
 	globalThis.recorderBindings ??= {getAccessibleName,getAccessibleRole}
-	};`+roots+";"+locator+";void 0")
+	};if(!globalThis.queries){`+queries+"\n};"+roots+";"+locator+";void 0")
 }
 
 func open(ctx context.Context) (world, error) {
@@ -143,6 +146,10 @@ func (w world) resolve(ctx context.Context, s *Spec, phase string) (Report, erro
 }
 
 func Probe(ctx context.Context, s *Spec, intent string) (Report, error) {
+	return TestTarget(ctx, s, intent, false)
+}
+
+func TestTarget(ctx context.Context, s *Spec, intent string, preview bool) (Report, error) {
 	if err := s.Validate(intent); err != nil {
 		return Report{}, err
 	}
@@ -161,8 +168,15 @@ func Probe(ctx context.Context, s *Spec, intent string) (Report, error) {
 		return r, reason(r.Code)
 	}
 	if r.Viewport {
-		if !f.unobstructed(r.X, r.Y) {
+		rect, ok := f.project(r)
+		if !ok {
 			return r, errors.New("目标在视口外或框架被遮挡")
+		}
+		if preview {
+			r.Preview, err = maskedPreview(route.frames[0].ctx, f, rect)
+			if err != nil {
+				return r, err
+			}
 		}
 		err = w.flash(ctx)
 	}

@@ -72,7 +72,7 @@ func selectAt(t *testing.T, ctx context.Context, sel string) func() {
 func TestRecorderBridge(t *testing.T) {
 	ctx, cancel := context.WithTimeout(session(t), 12*time.Second)
 	defer cancel()
-	w, err := enter(ctx)
+	w, err := open(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -133,23 +133,30 @@ func (f *frame) path() ([]Host, error) {
 }
 
 func (f *frame) unobstructed(x, y float64) bool {
+	_, ok := f.project(Report{X: x, Y: y})
+	return ok
+}
+
+func (f *frame) project(r Report) (Report, bool) {
 	for child := f; child.parent != nil; child = child.parent {
 		p := child.parent
 		var point struct {
-			X, Y float64
-			OK   bool
+			X, Y, ScaleX, ScaleY float64
+			OK                   bool
 		}
 		err := p.call(p.ctx, child.owner, `function(point){
    const rect=roots.view(this)
    const x=rect.x+point[0]*rect.scaleX,y=rect.y+point[1]*rect.scaleY
-   return {x,y,ok:this.isConnected && roots.topAt(this,x,y)}
-  }`, []float64{x, y}, &point)
+   return {x,y,scaleX:rect.scaleX,scaleY:rect.scaleY,ok:this.isConnected && roots.topAt(this,x,y)}
+  }`, []float64{r.X, r.Y}, &point)
 		if err != nil || !point.OK {
-			return false
+			return r, false
 		}
-		x, y = point.X, point.Y
+		r.X, r.Y = point.X, point.Y
+		r.Width *= point.ScaleX
+		r.Height *= point.ScaleY
 	}
-	return true
+	return r, true
 }
 
 // One Overlay listener per renderer session. Same-process frames share the listener.

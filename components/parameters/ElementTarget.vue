@@ -11,6 +11,8 @@ const confirming = ref(false)
 const resetting = ref(false)
 const error = ref('')
 const status = ref('')
+const preview = ref('')
+const suggestions = ref([])
 const locked = computed(() => busy.value || !!elementToken.value || opening.value || resetting.value)
 const messages = {
   starting: '正在连接浏览器',
@@ -22,6 +24,7 @@ const messages = {
 }
 let token = ''
 let testing = false
+let withPreview = false
 const off = window.runtime?.EventsOn('element-phase', event => {
   if (token && event.token === token) phase.value = event.phase
 })
@@ -43,6 +46,8 @@ onBeforeUnmount(() => { off?.(); cancel() })
 
 function clear() {
   delete props.node.element
+  preview.value = ''
+  suggestions.value = []
   status.value = error.value = ''
 }
 
@@ -65,6 +70,8 @@ async function resetEnvironment() {
   try {
     if (!api?.ResetPickerEnvironment) throw new Error('请使用新版桌面客户端')
     await api.ResetPickerEnvironment()
+    preview.value = ''
+    suggestions.value = []
     status.value = ''
     confirming.value = false
   } catch (e) {
@@ -74,7 +81,7 @@ async function resetEnvironment() {
   }
 }
 
-async function request(probe) {
+async function request(probe, image = false) {
   if (locked.value) return
   if (!api?.PickerPages) {
     error.value = '请使用新版桌面客户端'
@@ -83,6 +90,9 @@ async function request(probe) {
   const id = crypto.randomUUID()
   token = elementToken.value = id
   testing = probe
+  withPreview = image
+  preview.value = ''
+  suggestions.value = []
   phase.value = 'listing'
   error.value = ''
   try {
@@ -106,10 +116,16 @@ async function run(pageId) {
   error.value = ''
   const { id: step, name, element } = props.node
   try {
-    const reply = await api.ElementTask(id, JSON.stringify({ id: step, name, element: probe ? element : undefined }), probe, pageId)
+    const reply = await api.ElementTask(id, JSON.stringify({ id: step, name, element: probe ? element : undefined, preview: withPreview }), probe, pageId)
     if (id !== token) return
     const data = JSON.parse(reply)
     if (probe) {
+      if (data.suggestions?.length) {
+        error.value = '原规则已失效，请核对后重新拾取'
+        suggestions.value = data.suggestions
+        return
+      }
+      preview.value = data.preview || ''
       const state = !data.visible ? '已隐藏' : data.viewport ? '可见' : '目标在视口外'
       status.value = '唯一匹配 · ' + state
     } else {
@@ -152,10 +168,19 @@ async function run(pageId) {
       <div v-if="node.element" class="identity">
         <NodeIcon :icon="node.icon" tone="blue" />
         <span>{{ node.element.name }}</span>
+        <button :disabled="locked" @click="preview ? preview = '' : request(true, true)">
+          {{ preview ? '收起预览' : '局部预览' }}
+        </button>
       </div>
       <div aria-live="polite" :class="{ failure: error }">
         {{ messages[phase] || error || (node.element ? status || '上次验证 · 唯一匹配' : '请选择网页元素') }}
       </div>
+      <img v-if="preview" class="preview" :src="'data:image/png;base64,' + preview" alt="已遮蔽的目标区域">
+      <ol v-if="suggestions.length" class="suggestions">
+        <li v-for="(item, index) in suggestions" :key="index">
+          {{ item.evidence.join('、') }}一致 · {{ item.visible ? '可见' : '已隐藏' }}
+        </li>
+      </ol>
       <div v-if="pages.length" class="pages">
         <button v-for="tab in pages" :key="tab.id" @click="run(tab.id)">
           <NodeIcon icon="globe" /><span>{{ tab.title || tab.host }}<small>{{ tab.host }}</small></span>
@@ -203,6 +228,9 @@ strong { font-weight: 600; }
 .identity, .buttons, button { display: flex; align-items: center; gap: 6px; }
 .identity { font-weight: 600; color: var(--text-primary); gap: 10px; }
 .identity svg { box-sizing: content-box; flex: none; }
+.identity button { margin-left: auto; flex: none; font-weight: 400; }
+.preview { width: 100%; max-width: 320px; border-radius: 6px; }
+.suggestions { padding-left: 22px; margin: 0; }
 .failure { color: var(--danger); }
 .buttons { flex-wrap: wrap; }
 button {

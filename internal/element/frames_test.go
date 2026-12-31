@@ -54,6 +54,16 @@ func TestNested(t *testing.T) {
 				t.Fatalf("wrong target: %+v", spec)
 			}
 			check(t, ctx, "leaks===0")
+			var path route
+			leaf, _, err := path.follow(ctx, spec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			remoteSession := leaf.detach != nil
+			path.close()
+			if remoteSession != (kind == "cross") {
+				t.Fatal("unexpected renderer session", remoteSession)
+			}
 			if err := chromedp.Do(ctx, chromedp.Reload()); err != nil {
 				t.Fatal(err)
 			}

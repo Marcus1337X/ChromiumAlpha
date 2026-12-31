@@ -1,6 +1,7 @@
 node_modules/
 /dist/
 /internal/element/recorder.gen.js
+/internal/element/queries.gen.js
 /build/bin/
 /wailsjs/
 /ChromiumAlpha.exe

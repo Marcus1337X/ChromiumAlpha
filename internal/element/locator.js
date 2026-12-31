@@ -2,7 +2,7 @@
 globalThis.locator ??= (() => {
   const groups = 'form,dialog,[role=dialog],tr,li,[role=row],[role=listitem],[data-order-id],[data-row-id],[data-key]'
   const keys = ['data-order-id','data-row-id','data-key','data-id','data-testid','name','aria-label','id']
-  const sensitive = /password|passwd|secret|cookie|token|api[-_]?key|bearer |[a-z0-9_-]{36,}|https?:\/\//i
+  const sensitive = /password|passwd|secret|cookie|token|api[-_]?key|bearer |[a-z0-9_-]{36,}|https?:\/\/|[\w.+-]+@[\w.-]+\.\w+|\d{11,}/i
   const clean = s => (s || '').trim().replace(/\s+/g, ' ')
   const safe = s => s && s.length <= 128 && !sensitive.test(s)
   const error = (code, count = 0) => ({code, count})
@@ -97,7 +97,14 @@ globalThis.locator ??= (() => {
         const found = await query(r, root)
         if (found.length === 1 && found[0] === node) rules.push(r)
       } catch { continue } // Some valid DOM attribute strings cannot be represented in XPath 1.0.
-      if (rules.length === 3) break
+    }
+    // Prefer independent evidence to a second expression for the same test key.
+    if (rules.length > 3) {
+      const first = rules.splice(0,2)
+      const evidence = r => /data-(?:test|qa|cy)|#|@id=/.test(r.segments.join(' ')) ? 1 : 0
+      rules.sort((a,b) => evidence(a)-evidence(b) || a.order-b.order)
+      rules.splice(1)
+      rules.unshift(...first)
     }
     if (!rules.length || !/^https?:$/.test(location.protocol) || sensitive.test(location.pathname)) return error('NO_SUPPORTED_SELECTOR')
     const kind = id.role === 'textbox' ? '输入框' : ({button:'按钮',link:'链接'})[id.role] || '元素'
@@ -118,7 +125,21 @@ globalThis.locator ??= (() => {
     const left = Math.max(0,r.left), right = Math.min(innerWidth,r.right)
     const top = Math.max(0,r.top), bottom = Math.min(innerHeight,r.bottom)
     const viewport = visible && right > left && bottom > top
-    return {visible,viewport,readiness:'OK',x:(left+right)/2,y:(top+bottom)/2}
+    return {visible,viewport,readiness:'OK',x:(left+right)/2,y:(top+bottom)/2,width:right-left,height:bottom-top}
+  }
+
+  // Suggestions are read-only. Never pass them to the execution path.
+  function suggest(root, id) {
+    const ranked = []
+    for (const n of root.querySelectorAll(CSS.escape(id.tag))) {
+      const a = identity(n)
+      if (id.role !== a.role || id.type !== a.type || !valid(n)) continue
+      if (['key','name','label'].some(k => id[k] && a[k] && id[k] !== a[k])) continue
+      const evidence = [['key','标识'],['name','名称'],['label','标签']].filter(([key]) => id[key] && id[key] === a[key])
+      if (evidence.length) ranked.push({evidence:evidence.map(pair=>pair[1]),visible:geometry(n).visible})
+    }
+    ranked.sort((a,b)=>b.evidence.length-a.evidence.length || Number(b.visible)-Number(a.visible))
+    return ranked.slice(0,3)
   }
 
   async function resolve(spec, phase) {
@@ -136,7 +157,11 @@ globalThis.locator ??= (() => {
       if (!node) { node = verified[0]; rule = r.kind }
     }
     const candidates = peers(root,spec.identity)
-    if (!node) return error(candidates.length ? 'IDENTITY_CONFLICT' : 'NOT_FOUND', candidates.length)
+    if (!node) {
+      const result = error(candidates.length ? 'IDENTITY_CONFLICT' : 'NOT_FOUND', candidates.length)
+      if (phase === 'probe') result.suggestions = suggest(root, spec.identity)
+      return result
+    }
     if (candidates.length !== 1) return error('AMBIGUOUS', candidates.length)
     if (phase === 'verify' && current !== node) return error('REPLACED')
     current = node

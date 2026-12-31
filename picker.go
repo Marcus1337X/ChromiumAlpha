@@ -115,7 +115,10 @@ func (a *App) PickerPages() ([]PickerPage, error) {
 }
 
 func (a *App) ElementTask(token, data string, probe bool, pageID string) (string, error) {
-	var node steps.Node
+	var node struct {
+		steps.Node
+		Preview bool `json:"preview"`
+	}
 	if err := json.Unmarshal([]byte(data), &node); err != nil {
 		return "", errors.New("无法读取节点")
 	}
@@ -170,7 +173,11 @@ func (a *App) ElementTask(token, data string, probe bool, pageID string) (string
 	}
 	slog.Debug("element task", "step", node.ID, "intent", intent, "probe", probe)
 	if probe {
-		result, err = element.Probe(ctx, node.Element, intent)
+		report, failure := element.TestTarget(ctx, node.Element, intent, node.Preview)
+		result, err = report, failure
+		if len(report.Suggestions) > 0 {
+			err = nil
+		}
 	} else {
 		phase := func(name string) func() {
 			return func() { a.emit("element-phase", map[string]string{"token": token, "phase": name}) }

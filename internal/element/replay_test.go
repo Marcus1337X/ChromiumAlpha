@@ -178,7 +178,7 @@ func TestDocument(t *testing.T) {
 	if err = w.load(ctx, bundle); err != nil {
 		t.Fatal(err)
 	}
-	for _, expr := range []string{"document.querySelector('iframe')", "document.getElementById('host').shadowRoot.querySelector('button')"} {
+	for _, expr := range []string{"document.querySelector('iframe')", "document.getElementById('host')"} {
 		var report Report
 		if err := w.call(ctx, "", "function(){return locator.pick("+expr+",'appear')}", nil, &report); err != nil || report.Code != "CONTEXT_UNSUPPORTED" {
 			t.Fatal(report, err)

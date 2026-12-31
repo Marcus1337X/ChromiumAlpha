@@ -116,6 +116,13 @@ func (s *Spec) Validate(intent string) error {
 }
 
 type Report struct {
+	Width       float64 `json:"width"`
+	Height      float64 `json:"height"`
+	Suggestions []struct {
+		Evidence []string `json:"evidence"`
+		Visible  bool     `json:"visible"`
+	} `json:"suggestions,omitempty"`
+	Preview   string  `json:"preview,omitempty"`
 	X         float64 `json:"x"`
 	Y         float64 `json:"y"`
 	Code      string  `json:"code"`
