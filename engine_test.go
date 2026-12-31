@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/chromedp/chromedp"
 )
 
 func TestBrowserFlow(t *testing.T) {
@@ -31,6 +33,13 @@ func TestBrowserFlow(t *testing.T) {
 		events <- v.(status)
 	}}
 	defer a.shutdown()
+	initial, err := a.connect(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := chromedp.Run(initial, chromedp.Navigate("chrome://settings/languages")); err != nil {
+		t.Fatal(err)
+	}
 	await := func(state, detail string) {
 		t.Helper()
 		timeout := time.After(40 * time.Second)

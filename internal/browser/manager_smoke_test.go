@@ -139,6 +139,10 @@ func checkUSLocale(t *testing.T, target context.Context) {
 	defer site.Close()
 	url := strings.Replace(site.URL, "127.0.0.1", "localhost", 1)
 	if _, err := chromedp.Run(ctx, chromedp.Navigate(url)); err != nil {
+		for _, testURL := range []string{url + "/probe", "chrome://settings/", url + "/after-settings", site.URL + "/ipv4"} {
+			_, probeErr := chromedp.Run(ctx, chromedp.Navigate(testURL))
+			t.Log("Probe", testURL, probeErr)
+		}
 		info, infoErr := chromedp.Run(ctx, chromedp.Evaluate[string](`[location.href,document.title,document.body?.innerText.slice(0,250)].join(' ')`))
 		t.Fatalf("navigate %s: %v; page: %q (%v)", url, err, info, infoErr)
 	}
