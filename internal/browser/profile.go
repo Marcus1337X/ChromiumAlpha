@@ -8,9 +8,8 @@ import (
 
 const preferredLanguages = "en-US,en"
 
-// Chrome persists the language list separately from its UI locale. Update
-// only the managed profile, while Chrome is closed, including older profiles.
-func setProfileLanguage(profile string) error {
+// Update only the managed profile while Chrome is closed.
+func configureProfile(profile string) error {
 	dir := filepath.Join(profile, "Default")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -36,8 +35,23 @@ func setProfileLanguage(profile string) error {
 	if err != nil {
 		return err
 	}
-	if string(intl["selected_languages"]) == string(languages) {
+	omnibox := make(map[string]json.RawMessage)
+	if raw, ok := prefs["omnibox"]; ok {
+		if err := json.Unmarshal(raw, &omnibox); err != nil {
+			return err
+		}
+	}
+	if string(intl["selected_languages"]) == string(languages) &&
+		string(omnibox["ai_mode_settings"]) == "1" &&
+		string(omnibox["show_ai_mode_omnibox_button"]) == "false" {
 		return nil
+	}
+	// Chromium uses 1 for disallowed and 0 for allowed.
+	omnibox["ai_mode_settings"] = json.RawMessage("1")
+	omnibox["show_ai_mode_omnibox_button"] = json.RawMessage("false")
+	prefs["omnibox"], err = json.Marshal(omnibox)
+	if err != nil {
+		return err
 	}
 	intl["selected_languages"] = languages
 	prefs["intl"], err = json.Marshal(intl)

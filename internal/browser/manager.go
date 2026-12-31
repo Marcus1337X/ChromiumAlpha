@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +14,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 )
 
@@ -63,8 +66,8 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 	} else if info.IsDir() {
 		return nil, fmt.Errorf("Chrome executable is a directory: %s", executable)
 	}
-	if err := setProfileLanguage(profile); err != nil {
-		return nil, fmt.Errorf("configure Chrome language: %w", err)
+	if err := configureProfile(profile); err != nil {
+		return nil, fmt.Errorf("configure Chrome profile: %w", err)
 	}
 
 	extension, err := prepareStartPage(profile)
@@ -128,13 +131,35 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 	return targetCtx, nil
 }
 
-// Chrome may cancel its first navigation during cold startup. Only retry
-// the built-in start page, never a user URL.
-func openStartPage(target context.Context) error {
-	ctx, cancel := context.WithTimeout(target, 10*time.Second)
+func openStartPage(parent context.Context) error {
+	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 	defer cancel()
+	if err := showStartPage(ctx); err != nil {
+		return err
+	}
+	// Chrome may cancel the first HTTP navigation. Probe in a hidden CDP
+	// target so the user's tab never navigates to the ephemeral address.
+	yes := true
+	tab, err := chromedp.CallBrowser(ctx, target.CreateTarget, target.CreateTargetParams{
+		URL: "about:blank", Background: &yes, Hidden: &yes,
+	})
+	if err != nil {
+		return err
+	}
+	probe, closeProbe := chromedp.NewContext(ctx, chromedp.WithTargetID(tab.TargetID))
+	defer closeProbe()
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		fmt.Fprint(w, "<!doctype html><title>ChromiumAlpha</title>")
+	})}
+	go server.Serve(listener)
+	defer server.Close()
 	for {
-		err := showStartPage(ctx)
+		_, err := chromedp.Run(probe, chromedp.Navigate("http://"+listener.Addr().String()+"/"))
 		var loadErr *chromedp.LoadError
 		if !errors.As(err, &loadErr) || loadErr.ErrorText != "net::ERR_ABORTED" {
 			return err

@@ -2,6 +2,7 @@ package browser
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -132,6 +133,17 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 	// Browser exit outside Manager.Close leaves a disconnected session.
 	if err := chromedp.Cancel(ui); err != nil {
 		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(profile, "Default", "Preferences"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved struct{ Omnibox map[string]json.RawMessage }
+	if err := json.Unmarshal(data, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if string(saved.Omnibox["ai_mode_settings"]) != "1" || string(saved.Omnibox["show_ai_mode_omnibox_button"]) != "false" {
+		t.Fatal("Chrome did not retain the AI Mode settings")
 	}
 	if err := m.Reset(profile); err != nil {
 		t.Fatalf("reset after browser exit: %v", err)
