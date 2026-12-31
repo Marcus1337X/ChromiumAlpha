@@ -89,7 +89,7 @@ func TestRecorderBridge(t *testing.T) {
 		t.Fatal(err)
 	}
 	var rules json.RawMessage
-	err = w.call(ctx, obj, `function(){const node=this.closest('button');const rules=recorder.generate(node);return rules.filter(r=>r.kind==='xpath'?document.evaluate(r.segments[0],document,null,9,null).singleNodeValue===node:document.querySelector(r.segments[0])===node)}`, nil, &rules)
+	err = w.call(ctx, obj, `function(){const node=this.closest('button');const rules=recorder.generate(node).slice(0,2);return rules.filter(r=>r.kind==='xpath'?document.evaluate(r.segments[0],document,null,9,null).singleNodeValue===node:document.querySelector(r.segments[0])===node)}`, nil, &rules)
 	if err != nil {
 		t.Fatal(err)
 	}

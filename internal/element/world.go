@@ -96,7 +96,7 @@ func (w world) release(ctx context.Context) {
 var highlight = &overlay.HighlightConfig{ContentColor: &cdp.RGBA{R: 0, G: 120, B: 212, A: 0.24}, BorderColor: &cdp.RGBA{R: 0, G: 120, B: 212, A: 0.9}}
 
 func (w world) inspect(ctx context.Context, ready func()) (cdp.BackendNodeID, error) {
-	if _, err := chromedp.Call(ctx, dom.Enable, cdp.Empty{}); err != nil {
+	if _, err := chromedp.Call(ctx, dom.Enable, dom.EnableParams{}); err != nil {
 		return 0, err
 	}
 	if _, err := chromedp.Call(ctx, overlay.Enable, cdp.Empty{}); err != nil {

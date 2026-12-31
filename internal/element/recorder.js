@@ -11,6 +11,9 @@ globalThis.recorder = {
     return [
       { kind: 'css', order: 0, segments: computeCSSSelector(node, attributes) },
       { kind: 'xpath', order: 1, segments: computeXPath(node, true, attributes) },
+      // Supplemental calls use the same upstream algorithms, without the default test keys.
+      { kind: 'css', order: 2, segments: computeCSSSelector(node, ['name','aria-label']) },
+      { kind: 'xpath', order: 3, segments: computeXPath(node, false) },
     ].filter(rule => rule.segments?.length)
   },
 }
