@@ -52,6 +52,13 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 
 	m := new(Manager)
 	profile := filepath.Join(t.TempDir(), "profile")
+	if err := os.MkdirAll(filepath.Join(profile, "Default"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	old := []byte(`{"intl":{"selected_languages":"zh-CN,zh"}}`)
+	if err := os.WriteFile(filepath.Join(profile, "Default", "Preferences"), old, 0600); err != nil {
+		t.Fatal(err)
+	}
 	ctx, err := m.Ensure(executable, profile, true)
 	if err != nil {
 		t.Fatal(err)

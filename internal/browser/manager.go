@@ -61,8 +61,8 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 	} else if info.IsDir() {
 		return nil, fmt.Errorf("Chrome executable is a directory: %s", executable)
 	}
-	if err := os.MkdirAll(profile, 0o700); err != nil {
-		return nil, fmt.Errorf("create Chrome profile: %w", err)
+	if err := setProfileLanguage(profile); err != nil {
+		return nil, fmt.Errorf("configure Chrome language: %w", err)
 	}
 
 	options := []chromedp.ExecAllocatorOption{
@@ -72,7 +72,7 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		chromedp.Flag("no-first-run", true),
 		chromedp.Flag("no-default-browser-check", true),
 		chromedp.Flag("lang", "en-US"),
-		chromedp.Flag("accept-lang", "en-US,en"),
+		chromedp.Flag("accept-lang", preferredLanguages),
 	}
 	if headless {
 		options = append(options, chromedp.Flag("headless", true))
