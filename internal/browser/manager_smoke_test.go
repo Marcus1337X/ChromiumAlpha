@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 )
 
@@ -113,17 +115,32 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 	}
 }
 
-func checkUSLocale(t *testing.T, page context.Context) {
+func checkUSLocale(t *testing.T, target context.Context) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(page, 15*time.Second)
+	ctx, cancel := context.WithTimeout(target, 15*time.Second)
 	defer cancel()
+	if err := chromedp.Listen(ctx, func(event any) {
+		switch e := event.(type) {
+		case *network.EventLoadingFailed:
+			t.Logf("Network error: %+v", e)
+		case *network.EventRequestWillBeSent:
+			t.Log("Request:", e.Request.URL)
+		case *page.EventFrameNavigated:
+			t.Log("Frame:", e.Frame.URL)
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Log("Locale request", r.Host, r.URL.Path, r.Header.Get("Accept-Language"))
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		fmt.Fprint(w, r.Header.Get("Accept-Language"))
 	}))
 	defer site.Close()
-	if _, err := chromedp.Run(ctx, chromedp.Navigate(site.URL)); err != nil {
-		t.Fatal(err)
+	url := strings.Replace(site.URL, "127.0.0.1", "localhost", 1)
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(url)); err != nil {
+		info, infoErr := chromedp.Run(ctx, chromedp.Evaluate[string](`[location.href,document.title,document.body?.innerText.slice(0,250)].join(' ')`))
+		t.Fatalf("navigate %s: %v; page: %q (%v)", url, err, info, infoErr)
 	}
 	result, err := chromedp.Run(ctx, chromedp.Evaluate[[]string](`[
 		document.body.innerText.trim(), navigator.language, navigator.languages.join(','),
