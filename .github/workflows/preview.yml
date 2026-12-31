@@ -33,7 +33,7 @@ jobs:
       - name: Build desktop client
         run: go build -tags desktop,production -ldflags "-H windowsgui -s -w" -o build/bin/ChromiumAlpha.exe .
       - run: ./install-chrome.ps1
-      - name: Check 960x600 window, Go bindings and Vite HMR
+      - name: Check 1080x720 window, Go bindings and Vite HMR
         run: ./preview/smoke.ps1
       - uses: actions/upload-artifact@v6
         with:

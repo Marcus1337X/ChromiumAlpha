@@ -34,7 +34,7 @@ func main() {
 	}
 	err = wails.Run(&options.App{
 		Windows: &windows.Options{WebviewBrowserPath: wv},
-		Title:   "ChromiumAlpha", Width: 960, Height: 600, Frameless: true, DisableResize: true,
+		Title:   "ChromiumAlpha", Width: 1080, Height: 720, Frameless: true, DisableResize: true,
 		AssetServer: &assetserver.Options{Assets: assets},
 		SingleInstanceLock: &options.SingleInstanceLock{UniqueId: "51a298be-0d60-4458-b1a5-81d9a56672ed",
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) { runtime.WindowUnminimise(window); runtime.WindowShow(window) }},
