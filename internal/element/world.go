@@ -126,7 +126,7 @@ func (w world) inspect(ctx context.Context, ready func()) (id cdp.BackendNodeID,
 		case *overlay.EventInspectNodeRequested:
 			r.id = e.BackendNodeID
 		case *overlay.EventInspectModeCanceled:
-			r.err = errors.New("已取消拾取，原目标已保留")
+			r.err = errors.New("已取消拾取")
 		case *page.EventFrameNavigated, *page.EventFrameAttached, *page.EventFrameDetached:
 			// A changed frame tree invalidates the active set of inspection sessions.
 			r.err = changed

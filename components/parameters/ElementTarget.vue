@@ -29,6 +29,16 @@ const off = window.runtime?.EventsOn('element-phase', event => {
   if (token && event.token === token) phase.value = event.phase
 })
 
+function pickerMessage(cause) {
+  const message = String(cause?.message ?? cause).replace(/^(?:Error:\s*)+/, '')
+  return message.replace(/^已取消拾取(?:，原目标已保留)?(?=\n|$)/, target.value ? '已取消拾取，原目标已保留' : '已取消拾取')
+}
+
+function cancelFromPanel() {
+  error.value = testing ? '已取消测试定位' : pickerMessage('已取消拾取')
+  cancel()
+}
+
 function cancel() {
   if (!token) return
   const old = token
@@ -40,7 +50,7 @@ function cancel() {
     elementToken.value = ''
     return
   }
-  api.CancelElement(old).catch(e => { error.value = String(e) })
+  api.CancelElement(old).catch(e => { error.value = pickerMessage(e) })
 }
 onBeforeUnmount(() => { off?.(); cancel() })
 
@@ -62,7 +72,7 @@ async function toggleEnvironment() {
     await api.SetPickerOpen(!pickerOpen.value)
     await syncPicker()
   } catch (e) {
-    error.value = String(e)
+    error.value = pickerMessage(e)
   } finally {
     opening.value = false
   }
@@ -78,7 +88,7 @@ async function resetEnvironment() {
     status.value = ''
     confirming.value = false
   } catch (e) {
-    error.value = String(e)
+    error.value = pickerMessage(e)
   } finally {
     resetting.value = false
   }
@@ -104,7 +114,7 @@ async function request(probe) {
     phase.value = 'choosing'
   } catch (e) {
     if (token !== id) return
-    error.value = String(e)
+    error.value = pickerMessage(e)
     cancel()
   }
 }
@@ -133,7 +143,7 @@ async function run(pageId) {
       status.value = '唯一匹配'
     }
   } catch (e) {
-    if (token === id) error.value = String(e)
+    if (token === id) error.value = pickerMessage(e)
   } finally {
     if (elementToken.value === id) elementToken.value = ''
     if (token === id) {
@@ -188,7 +198,7 @@ async function run(pageId) {
         </button>
       </div>
       <div class="buttons">
-        <button v-if="phase" @click="cancel">
+        <button v-if="phase" @click="cancelFromPanel">
           <NodeIcon icon="closeTab" />{{ phase === 'testing' ? '取消测试' : '取消拾取' }}
         </button>
         <template v-else>

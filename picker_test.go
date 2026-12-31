@@ -119,7 +119,7 @@ func TestPickerEnvironment(t *testing.T) {
 		}
 	}
 	_, err = a.ElementTask("cancel", `{"name":"元素出现"}`, false, id)
-	if err == nil || err.Error() != "已取消拾取，原目标已保留" || currentCancel.Load() != nil || !a.PickerOpen() || !slices.Equal(shown, []bool{false, true, false, true, false, true}) {
+	if err == nil || err.Error() != "已取消拾取" || currentCancel.Load() != nil || !a.PickerOpen() || !slices.Equal(shown, []bool{false, true, false, true, false, true}) {
 		t.Fatal("cancel", err, shown)
 	}
 	must(a.ResetPickerEnvironment())

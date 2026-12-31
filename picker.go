@@ -247,7 +247,7 @@ func (a *App) ElementTask(token, data string, probe bool, pageID string) (reply 
 		if probe {
 			return "", errors.New("已取消测试定位")
 		}
-		return "", errors.New("已取消拾取，原目标已保留")
+		return "", errors.New("已取消拾取")
 	}
 	if err != nil {
 		return "", err
