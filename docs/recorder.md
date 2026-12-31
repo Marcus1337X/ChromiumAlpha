@@ -15,27 +15,32 @@
 
 [DevTools Frontend 固定提交](https://github.com/ChromeDevTools/devtools-frontend/tree/ce43d32f95704058b19f2a15bc27464838851d38/front_end/panels/recorder/injected) 为 `ce43d32f95704058b19f2a15bc27464838851d38`。此提交为独立选定的源码版本，未证明与 Chrome 159 内置面板完全同版。
 
-上游 injected.ts → RecordingClient → SelectorComputer.getSelectors → getCSSSelector / getXPathSelector。核对 injected/BUILD.gn、selectors/CSSSelector.test.ts 和面板 injected.test.ts。[适配器](../internal/element/recorder.js) 直接调用 computeCSSSelector 和 computeXPath。默认七个属性按原顺序。额外尝试同一 CSS 算法的 name、aria-label 配置和非优化 XPath，按实际反查去重。候选种类由 kind 表示，XPath 保留原表达式，不再加面板的 xpath/ 前缀。
+上游 injected.ts → RecordingClient → SelectorComputer.getSelectors → 各类选择器生成方法。核对 injected/BUILD.gn、selectors/CSSSelector.test.ts 和面板 injected.test.ts。[适配器](../internal/element/recorder.js) 直接调用上游 CSS、XPath、ARIA、Text、Pierce 生成器。默认七个属性按原顺序。额外尝试同一 CSS 算法的 name、aria-label 配置和非优化 XPath，按实际反查去重。候选种类由 kind 表示，XPath 保留原表达式，不再加面板的 xpath/ 前缀。
 
 | 类型 | 生成与回放 |
 | --- | --- |
-| CSS | 上游生成。单段 querySelectorAll，和原作用域求交后验证 |
+| CSS | 上游生成。按开放式影子根逐段 querySelectorAll，和原作用域求交后验证 |
 | XPath | 上游生成。单段 document.evaluate 快照，校验作用域和身份 |
-| ARIA | 未启用。未提供面板的特权无障碍绑定 |
-| Text | 未启用。未校验上游最短唯一文本的查询语义 |
-| Pierce、多段、未知类型 | 不展开、不扁平化。新拾取跳过，导入不支持的规则报错 |
-| iframe、Shadow DOM、Canvas | 不支持内部定位。命中嵌套节点或可识别的外壳时拒绝 |
+| ARIA | 用 Chrome 命令行 API 提供的 getAccessibleName、getAccessibleRole 在隔离环境中按名称和角色逐段精确匹配 |
+| Text | 上游最短文本及 textQuerySelectorAll。跳过输入类控件和敏感文字 |
+| Pierce | 上游 computePierceSelector 和 queryPierceSelectorAll，保留路径分段 |
+| iframe、开放式 Shadow DOM | 按顺序保存宿主链。仅在对应文档和开放式组件内匹配 |
+| 封闭式 Shadow DOM、Canvas | 不定位内部对象。未知规则拒绝执行 |
 
-[上游目录](../internal/element/upstream) 只有 CSSSelector.ts、Selector.ts、XPath.ts 和原始 LICENSE。三个源码文件均未修改，保留 Chromium 作者版权头，适用 BSD-3-Clause。生成闭包没有 Puppeteer、Replay、Recorder 面板等第三方运行时依赖。构建时使用 package-lock.json 中的 Rolldown 1.6.0（MIT），Chromium 的许可全文在压缩后附加，随脚本嵌入二进制。无需额外扩展、F12 或运行时下载。升级时逐一核对上游版本、依赖、文件头、默认属性和候选形状，更新 revision 和校验值，再验证旧版目标与新拾取。
+[框架路由](../internal/element/frames.go) 按页面上的框架宿主匹配 Chrome 返回的 FrameID。同进程框架使用各自的隔离上下文，跨进程框架按目标 ID 自动附加独立会话。拾取中框架树变化会取消本次请求，重新拾取时再附加。刷新后重新解析宿主链。拾取和视口内测试逐层检查框架遮挡。执行等待只检查 DOM 存在性，框架丢失不视为元素消失。
 
-[Windows Actions](https://github.com/Marcus1337X/ChromiumAlpha/actions/runs/52924516762) 使用 Windows Server 2022、Node 24、Go 1.27.5、Wails 2.17.8、chromedp 0.25.0、cdproto 0.162.7、Chrome for Testing 159.0.8154.112，实测 CDP 1.3。先运行 npm ci 与 npm run build，prebuild 打包 recorder.gen.js，Go embed 把生成器和独立查询脚本嵌入应用。设置 CHROME_TEST_EXE 后运行以下检查。
+测试定位可选[局部预览](../internal/element/preview.go)，整块区域像素化，敏感控件另行覆盖。预览仅用于本次查看，不写入流程。精确规则全部未命中时，仅在原范围内按稳定标识、名称及标签给出至多三条建议，排除冲突并标出在所属视口的大致位置。建议不参与执行。
+
+[上游目录](../internal/element/upstream) 收录同一固定提交的 Recorder 选择器及其依赖，Text 和 Pierce 仅调整模块引用路径。Chromium 源码遵循 BSD-3-Clause，Puppeteer 的 PierceQuerySelector、TextContent 和 TextQuerySelector 遵循 Apache-2.0。构建使用 package-lock.json 中的 Rolldown，将两份许可全文附在生成脚本中。运行无需打开 DevTools 或下载选择器。升级时核对源码、依赖、文件头、默认属性和候选形状，更新 revision 及校验值，再验证新旧目标。
+
+[Windows Actions](https://github.com/Marcus1337X/ChromiumAlpha/actions/runs/52926453146) 使用 Windows Server 2022、Node 24、Go 1.27.5、Wails 2.17.8、chromedp 0.25.0、cdproto 0.162.7、Chrome for Testing 159.0.8154.112，实测 CDP 1.3。先运行 npm ci 与 npm run build，prebuild 打包 recorder.gen.js 和 queries.gen.js，Go embed 把生成器和独立查询脚本嵌入应用。设置 CHROME_TEST_EXE 后运行以下检查。
 
 ```powershell
 go test -p 1 -count=1 -timeout 180s -v ./internal/element
 go test -p 1 -count=1 -timeout 180s ./internal/browser ./internal/steps .
 ```
 
-生成脚本 SHA-256 为 `d4d7f8ebdcce787091449a714cae17edd63d68baea28ea5d4bf819e4a64cf686`。首次[接入验证](https://github.com/Marcus1337X/ChromiumAlpha/actions/runs/52922561391) 对搜索按钮生成 CSS `[data-testid='search']` 和 XPath `//*[@data-testid="search"]`，在真实文档中反查并重载验证。清洁构建使用本地上游源码。编译、真实浏览器测试仅在云端运行。
+生成脚本 SHA-256 为 `48a9def5fcaea08c7c994b72acb8ecafba14f0b9912bcc650205a1cae4d672bb`，查询脚本 SHA-256 为 `945b9b504fbf79850c0f66c545d8eea94878e3a09fd19e63598cfa37e825d0f3`。首次[接入验证](https://github.com/Marcus1337X/ChromiumAlpha/actions/runs/52922561391) 对搜索按钮生成 CSS `[data-testid='search']` 和 XPath `//*[@data-testid="search"]`，在真实文档中反查并重载验证。清洁构建使用本地上游源码。编译、真实浏览器测试仅在云端运行。
 
 ## 验收记录
 
@@ -55,7 +60,7 @@ go test -p 1 -count=1 -timeout 180s ./internal/browser ./internal/steps .
 | T08 | 主标识复用时报告身份冲突 |
 | T09、T10、T11 | 不在此次范围。等待不发送点击、聚焦和输入 |
 | T12 | 隐藏仍存在，移除才成功。初始缺失有记录，断线不报消失 |
-| T13 | 隔离环境验证 iframe 外壳及开放影子根内部节点被拒绝，未验证跨进程框架的原生指针拾取 |
+| T13 | 同源和跨进程 iframe 内外各嵌套一层开放式影子根。验证原生拾取、刷新、遮挡、宿主移除，另测滚动容器内 125% 缩放的 srcdoc 框架和封闭式根拒绝 |
 | T14 | 不在此次范围。无业务点击发送 |
 | T15 | 连续取消 50 次后可再次拾取，正常点击只触发一次。未直接测量浏览器内部对象数 |
 | T16 | 检查序列化目标不含测试表单值或会话句柄。页面可见业务文字仍可能包含隐私，未做全面隐私审计 |
@@ -64,11 +69,11 @@ go test -p 1 -count=1 -timeout 180s ./internal/browser ./internal/steps .
 | R01 | 云端清洁构建，生成器本地嵌入。未做机器断网启动测试 |
 | R02 | 真实上游双路径验证。移除生成器时拒绝新拾取，可复用已有目标 |
 | R03 | 未手工对照原生 DevTools Recorder，见下方步骤 |
-| R04 | CSS、XPath 单独运行，拒绝多段和未知规则 |
+| R04 | CSS、XPath、ARIA、Text、Pierce 各自单独重载回放，拒绝错误段数和未知类型 |
 | R05 | 去掉测试属性后通过备用路径找回，行丢失另有覆盖 |
 | R06 | 既有节点和新版目标可加载，未知版本拒绝。未跨实际升级版本验证 |
 | R07 | 刷新取消、断线和页面全局隔离已验证。未覆盖快速切换标签页的所有时序 |
-| R08 | 只启用 CSS 和 XPath，不生成其他类型的替代结果 |
+| R08 | 五类规则均经过真实页面反查。另测失效规则的候选仅用于提示，输入框预览不改变焦点或内容 |
 
 ### 手工对照方法
 
