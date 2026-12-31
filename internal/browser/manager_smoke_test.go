@@ -91,19 +91,18 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 		t.Fatalf("unexpected title %q", title)
 	}
 
-	next, err := m.Ensure(executable, filepath.Join(t.TempDir(), "other-profile"), false)
+	next, err := m.Ensure(executable, profile, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if next == ctx {
-		t.Fatal("profile change reused the previous target")
+		t.Fatal("mode change reused the previous target")
 	}
 	select {
 	case <-ctx.Done():
 	case <-time.After(2 * time.Second):
 		t.Fatal("previous target remained active after profile change")
 	}
-	checkUSLocale(t, next)
 	ui, cancel := context.WithTimeout(next, 15*time.Second)
 	defer cancel()
 	if _, err := chromedp.Run(ui, chromedp.Navigate("chrome://settings/")); err != nil {
@@ -113,6 +112,7 @@ func TestChromeLifetimeSmoke(t *testing.T) {
 	if err != nil || title != "Settings" {
 		t.Fatalf("Chrome settings title = %q, error = %v", title, err)
 	}
+	checkUSLocale(t, next)
 }
 
 func checkUSLocale(t *testing.T, target context.Context) {

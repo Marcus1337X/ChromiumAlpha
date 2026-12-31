@@ -71,6 +71,8 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		chromedp.StartTimeout(startTimeout),
 		chromedp.Flag("no-first-run", true),
 		chromedp.Flag("enable-automation", true),
+		chromedp.Flag("disable-background-networking", true),
+		chromedp.Flag("disable-default-apps", true),
 		chromedp.Flag("no-default-browser-check", true),
 		chromedp.Flag("lang", "en-US"),
 		chromedp.Flag("accept-lang", preferredLanguages),

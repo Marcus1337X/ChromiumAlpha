@@ -55,7 +55,7 @@ func TestBrowserFlow(t *testing.T) {
  {"name":"输入文本","selector":"input","text":"Chrome测试"},{"name":"点击元素","selector":"button"},
  {"name":"条件判断","condition":"文本匹配","text":"Chrome测试","branches":[
  {"nodes":[{"name":"定时等待","seconds":1}]},{"nodes":[{"name":"结束流程"}]}]},
- {"name":"结束流程"}]`, site.URL)
+ {"name":"结束流程"}]`, strings.Replace(site.URL, "127.0.0.1", "localhost", 1))
 	if err := a.Start("test", nodes, true, time.Now().Add(150*time.Millisecond).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
