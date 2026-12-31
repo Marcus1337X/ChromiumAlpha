@@ -75,12 +75,24 @@ func EditFocused(ctx context.Context, clear bool, value string) error {
 			}
 			continue
 		}
+		// The flow can be started from another window. Restore DOM focus only
+		// on the verified active editor and keep the current selection intact.
+		var active bool
+		if err = f.call(f.ctx, obj, "function(){return intents.activeEditor(this)}", nil, &active); err != nil {
+			return err
+		}
+		if !active {
+			return errors.New("请先聚焦可编辑的输入框或拾取网页元素")
+		}
+		if _, err = chromedp.Call(f.ctx, dom.Focus, dom.FocusParams{ObjectID: obj}); err != nil {
+			return reason("NOT_READY")
+		}
 		var ready bool
 		if err = f.call(f.ctx, obj, "function(clear){return clear?intents.selectContents(this):intents.focused(this)}", clear, &ready); err != nil {
 			return err
 		}
 		if !ready {
-			return errors.New("请先聚焦可编辑的输入框或拾取网页元素")
+			return errors.New("输入焦点已变化，请检查目标输入框")
 		}
 		return editText(ctx, clear, value)
 	}

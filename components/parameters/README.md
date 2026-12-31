@@ -26,6 +26,7 @@
 | 正文、备注 | ParameterInput | `type="textarea"`，默认三行 |
 | 时间 | SecondsInput | `v-model` 绑定秒数字符串，最多 3 位小数。固定时间显示单个字段，区间时间按最低、最高排列 |
 | 网页元素 | ElementTarget | `:node="node"`。使用节点对应的操作意图，仅成功拾取后替换 `node.element`。测试定位只查询和高亮 |
+| 网页按键 | [KeyPicker](KeyPicker.vue) | 绑定 `node.keys`，按点选顺序保存物理键码数组。默认单键，组合键使用 `multiple`。再次点击已选键取消选择 |
 | 2 至 3 个短互斥项 | [ParameterChoices](ParameterChoices.vue) | `inline`，绑定单个值 |
 | 长单选列表 | ParameterChoices | 省略 `inline`，绑定单个值 |
 | 独立多选列表 | ParameterChoices | `multiple`，绑定数组，空选用 `[]` |

@@ -51,12 +51,15 @@ globalThis.intents ??= (() => {
     }
     return 'OK'
   }
-  function focused(n) {
-    if (!n?.isConnected || !editable(n) || !document.hasFocus()) return false
+  function activeEditor(n) {
+    if (!n?.isConnected || !editable(n) || document.hidden) return false
     for (let el=n; el; el=el.getRootNode().host) {
       if (el.getRootNode().activeElement !== el) return false
     }
     return true
+  }
+  function focused(n) {
+    return document.hasFocus() && activeEditor(n)
   }
   function selectContents(n) {
     if (!focused(n)) return false
@@ -69,5 +72,5 @@ globalThis.intents ??= (() => {
     } else n.select()
     return focused(n)
   }
-  return {target,readiness,focused,selectContents,scrolling}
+  return {target,readiness,activeEditor,focused,selectContents,scrolling}
 })()

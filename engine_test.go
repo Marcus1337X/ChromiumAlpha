@@ -156,22 +156,31 @@ func TestBrowserFlow(t *testing.T) {
 	start(string(saved[0].Nodes))
 	await("completed")
 	check(page, `location.pathname === "/second" && !window.reloadMarker`)
+	keyboardCheck := func(expr string) {
+		t.Helper()
+		state, err := chromedp.Run(page, chromedp.Evaluate[string](`JSON.stringify({active:document.activeElement.id,focused:document.hasFocus(),visible:!document.hidden,value:entry.value,events})`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Log("keyboard fixture", state)
+		check(page, expr)
+	}
 	check(page, `(()=>{
 	  const field=document.createElement("input")
 	  field.id="entry";document.body.append(field);field.focus()
 	  window.events=[]
 	  for(const type of ["keydown","keyup"])field.addEventListener(type,e=>events.push([e.type,e.code,e.ctrlKey,e.shiftKey,e.location]))
-	  return true
+	  return document.activeElement===field
 	})()`)
 	start(`[{"name":"输入文本","text":"测试 abc"},{"name":"单个按键","keys":["KeyD"]},{"name":"组合按键","keys":["ShiftRight","KeyA"]}]`)
 	await("completed")
-	check(page, `entry.value==="测试 abcdA" && events[2][4]===2 && events[3][3] && events[4][1]==="KeyA" && events[5][1]==="ShiftRight"`)
+	keyboardCheck(`entry.value==="测试 abcdA" && events[2][4]===2 && events[3][3] && events[4][1]==="KeyA" && events[5][1]==="ShiftRight"`)
 	start(`[{"name":"组合按键","keys":["ControlLeft","KeyA"]},{"name":"输入文本","text":"替换"}]`)
 	await("completed")
-	check(page, `entry.value==="替换" && events[7][2] && !events[9][2]`)
+	keyboardCheck(`entry.value==="替换" && events[7][2] && !events[9][2]`)
 	start(`[{"name":"清空文本"},{"name":"单个按键","keys":["Numpad7"]}]`)
 	await("completed")
-	check(page, `entry.value==="7" && events.at(-1)[4]===3`)
+	keyboardCheck(`entry.value==="7" && events.at(-1)[4]===3`)
 	check(page, `(entry.blur(), true)`)
 	field, err := element.Pick(page, "input", func() {
 		xy, err := chromedp.Run(page, chromedp.Evaluate[[]float64](`(()=>{const b=entry.getBoundingClientRect();return [b.x+10,b.y+8]})()`))
