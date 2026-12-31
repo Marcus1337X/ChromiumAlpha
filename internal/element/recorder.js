@@ -47,7 +47,7 @@ globalThis.recorder = {
         kind: 'text',
         order: 6,
         segments: segments(textSelector),
-      }] : []),
+      }]),
     ].filter(rule => rule.segments?.length)
   },
 }
