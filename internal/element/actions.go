@@ -8,11 +8,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Marcus1337X/ChromiumAlpha/internal/element/keyboard"
 	"github.com/chromedp/cdproto/cdp"
-	"github.com/chromedp/cdproto/dom"
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
-	"github.com/chromedp/chromedp/kb"
 )
 
 var uncertain = reason("ACTION_UNCERTAIN")
@@ -26,86 +25,6 @@ func dispatch(ctx context.Context, send func() error) error {
 		return uncertain
 	}
 	return nil
-}
-
-func (p *plan) edit(ctx context.Context, value string) error {
-	f := p.leaf
-	if _, err := chromedp.Call(f.ctx, dom.Focus, dom.FocusParams{ObjectID: p.node}); err != nil {
-		return reason("NOT_READY")
-	}
-	clear := p.local.Intent == "clear"
-	var focused bool
-	if err := f.call(f.ctx, p.node, "function(clear){return clear?intents.selectContents(this):intents.focused(this)}", clear, &focused); err != nil || !focused {
-		return reason("NOT_READY")
-	}
-	if err := p.verify(); err != nil {
-		return err
-	}
-	if err := f.call(f.ctx, p.node, "function(){return intents.focused(this)}", nil, &focused); err != nil || !focused {
-		return reason("NOT_READY")
-	}
-	return editText(ctx, clear, value)
-}
-
-// EditFocused keeps the current selection when the node has no picked target.
-func EditFocused(ctx context.Context, clear bool, value string) error {
-	var route route
-	defer route.close()
-	f, err := route.start(ctx)
-	if err != nil {
-		return err
-	}
-	for {
-		obj, err := f.reference(`function(){
-			let n=document.activeElement
-			while(n?.shadowRoot?.activeElement)n=n.shadowRoot.activeElement
-			return n
-		}`, nil)
-		if err != nil {
-			return err
-		}
-		var frameHost bool
-		if err = f.call(f.ctx, obj, "function(){return this.matches('iframe,frame')}", nil, &frameHost); err != nil {
-			return err
-		}
-		if frameHost {
-			f, err = route.child(f, obj)
-			if err != nil {
-				return err
-			}
-			continue
-		}
-		// The flow can be started from another window. Restore DOM focus only
-		// on the verified active editor and keep the current selection intact.
-		var active bool
-		if err = f.call(f.ctx, obj, "function(){return intents.activeEditor(this)}", nil, &active); err != nil {
-			return err
-		}
-		if !active {
-			return errors.New("请先聚焦可编辑的输入框或拾取网页元素")
-		}
-		if _, err = chromedp.Call(f.ctx, dom.Focus, dom.FocusParams{ObjectID: obj}); err != nil {
-			return reason("NOT_READY")
-		}
-		var ready bool
-		if err = f.call(f.ctx, obj, "function(clear){return clear?intents.selectContents(this):intents.focused(this)}", clear, &ready); err != nil {
-			return err
-		}
-		if !ready {
-			return errors.New("输入焦点已变化，请检查目标输入框")
-		}
-		return editText(ctx, clear, value)
-	}
-}
-
-func editText(ctx context.Context, clear bool, value string) error {
-	return dispatch(ctx, func() error {
-		if clear {
-			return chromedp.Do(ctx, chromedp.KeyEvent(kb.Backspace))
-		}
-		_, err := chromedp.Call(ctx, input.InsertText, input.InsertTextParams{Text: value})
-		return err
-	})
 }
 
 func mouse(ctx context.Context, event input.DispatchMouseEventParams) error {
@@ -164,6 +83,9 @@ func Execute(tab context.Context, s *Spec, value string) (err error) {
 	if tab == nil || s == nil {
 		return reason("INVALID_RULE")
 	}
+	if s.Intent == "input" || s.Intent == "clear" {
+		return Keyboard(tab, s, keyboard.Request{Text: value, Clear: s.Intent == "clear"})
+	}
 	ctx, cancel := context.WithTimeout(tab, 5*time.Second)
 	defer cancel()
 	start := time.Now()
@@ -172,7 +94,7 @@ func Execute(tab context.Context, s *Spec, value string) (err error) {
 	}()
 	var wheel input.DispatchMouseEventParams
 	switch s.Intent {
-	case "input", "clear", "hover", "move", "click", "doubleClick", "rightClick":
+	case "hover", "move", "click", "doubleClick", "rightClick":
 	case "scrollDown", "scrollUp", "scrollLeft", "scrollRight", "pageScrollDown", "pageScrollUp", "pageScrollLeft", "pageScrollRight":
 		delta := 120.
 		if value != "" {
@@ -201,8 +123,6 @@ func Execute(tab context.Context, s *Spec, value string) (err error) {
 	}
 	defer p.route.close()
 	switch s.Intent {
-	case "input", "clear":
-		return p.edit(ctx, value)
 	case "hover", "move":
 		return mouse(ctx, input.DispatchMouseEventParams{Type: chromedp.MouseMoved, X: p.point.X, Y: p.point.Y})
 	case "click", "doubleClick", "rightClick":

@@ -41,10 +41,7 @@ func TestValidateEnvironmentNodes(t *testing.T) {
 }
 
 func TestKeyboardParameters(t *testing.T) {
-	if len(keyboard) != 104 {
-		t.Fatalf("keyboard size %d", len(keyboard))
-	}
-	for _, n := range []Node{{Name: TypeText}, {Name: SingleKey}, {Name: SingleKey, Keys: []string{"Unknown"}}, {Name: SingleKey, Keys: []string{"KeyA", "KeyB"}}, {Name: KeyCombo, Keys: []string{"ShiftLeft"}}, {Name: KeyCombo, Keys: []string{"KeyA", "KeyA"}}} {
+	for _, n := range []Node{{Name: TypeText}, {Name: SingleKey}, {Name: SingleKey, Keys: []string{"Unknown"}}, {Name: SingleKey, Keys: []string{"KeyA", "KeyB"}}, {Name: KeyCombo, Keys: []string{"ShiftLeft"}}, {Name: KeyCombo, Keys: []string{"KeyA", "KeyA"}}, {Name: KeyCombo, Keys: []string{"KeyA", "ControlLeft"}}, {Name: KeyCombo, Keys: []string{"ShiftRight", "ShiftLeft", "Digit2"}}, {Name: KeyCombo, Keys: []string{"ControlLeft", "AltRight"}}, {Name: KeyCombo, Keys: []string{"ControlLeft", "AltLeft", "Delete"}}} {
 		if Validate([]Node{n}) == nil {
 			t.Fatal("accepted", n)
 		}

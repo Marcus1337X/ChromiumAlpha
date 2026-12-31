@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element"
+	"github.com/Marcus1337X/ChromiumAlpha/internal/element/keyboard"
 	"github.com/Marcus1337X/ChromiumAlpha/internal/steps"
 	"github.com/chromedp/chromedp"
 )
@@ -54,7 +55,39 @@ func (a *App) execute(t *task) error {
 		case steps.Loaded:
 			err = steps.WaitLoaded(t.ctx, a.manager.Active())
 		case steps.TypeText, steps.ClearText, steps.SingleKey, steps.KeyCombo:
-			err = steps.Keyboard(t.ctx, a.manager.Active(), node)
+			t.progress = ""
+			unit := "字素簇"
+			if node.Name == steps.SingleKey || node.Name == steps.KeyCombo {
+				unit = "按键"
+			}
+			if node.Name == steps.ClearText {
+				unit = "清空操作"
+			}
+			last := time.Now()
+			err = steps.Keyboard(t.ctx, a.manager.Active(), node, keyboard.Request{
+				Commands: t.commands,
+				Pause: func() error {
+					if t.progress != "" {
+						a.report(t, "running", t.progress)
+					}
+					if err := a.pause(t); err != nil {
+						return err
+					}
+					a.report(t, "running", "继续前核验输入目标")
+					return nil
+				},
+				Progress: func(done, total int) {
+					t.progress = fmt.Sprintf("%s %d/%d", unit, done, total)
+					if time.Since(last) >= 2*time.Second && done < total {
+						a.report(t, "running", t.progress)
+						last = time.Now()
+					}
+				},
+			})
+			if err == nil && t.progress != "" {
+				a.report(t, "running", t.progress)
+				t.progress = ""
+			}
 		case steps.Appear, steps.Gone:
 			var note string
 			note, err = element.Wait(t.ctx, a.manager.Active(), node.Element, steps.Intents[node.Name])

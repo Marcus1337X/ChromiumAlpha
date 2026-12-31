@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/browser"
+	"github.com/Marcus1337X/ChromiumAlpha/internal/element/keyboard"
 	"github.com/Marcus1337X/ChromiumAlpha/internal/steps"
 )
 
@@ -37,6 +38,7 @@ type task struct {
 	headless bool
 	pending  []steps.Node
 	logs     []string
+	progress string
 }
 
 func (a *App) save(name string, data []byte) error {
@@ -196,8 +198,16 @@ func (a *App) run(t *task) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch {
+	case errors.Is(err, keyboard.ErrCleanup):
+		a.report(t, "failed", err.Error())
 	case t.ctx.Err() != nil:
-		a.report(t, "stopped", "已停止")
+		msg := "已停止"
+		if err != nil && !errors.Is(err, context.Canceled) {
+			msg += "，" + err.Error()
+		} else if t.progress != "" {
+			msg += "，" + t.progress
+		}
+		a.report(t, "stopped", msg)
 	case err != nil:
 		a.report(t, "failed", "执行失败："+err.Error())
 	default:
