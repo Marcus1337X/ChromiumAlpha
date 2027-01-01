@@ -52,19 +52,14 @@ export const categories = [
     ],
   },
   {
-    name: '数据获取', icon: 'data',
+    name: '数据操作', icon: 'data',
     actions: [
       { name: '获取文本', icon: 'readText', tone: 'blue', intent: 'read', output: '文本', description: '读取目标元素的文本' },
       { name: '获取网址', icon: 'link', tone: 'blue', output: '网址', description: '读取当前网页的网址' },
       { name: '获取标题', icon: 'title', tone: 'blue', output: '标题', description: '读取当前网页的标题' },
-    ],
-  },
-  {
-    name: '变量操作', icon: 'variable',
-    actions: [
-      { name: '设置变量', icon: 'assign', tone: 'blue', text: '', variable: '', description: '创建变量或修改变量内容' },
-      { name: '清空变量', icon: 'erase', tone: 'amber', variable: '', description: '清除变量内容并保留变量名称' },
-      { name: '删除变量', icon: 'trash', tone: 'red', variable: '', description: '删除变量名称及其内容' },
+      { name: '设置变量', icon: 'assign', tone: 'blue', text: '', variable: '', description: '创建或修改指定变量' },
+      { name: '清空变量', icon: 'erase', tone: 'amber', variable: '', description: '清除指定变量内容' },
+      { name: '删除变量', icon: 'trash', tone: 'red', variable: '', description: '彻底删除指定变量' },
     ],
   },
 ]
