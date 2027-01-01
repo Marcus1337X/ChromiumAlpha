@@ -85,3 +85,27 @@ func TestPickerRepeatedWebComponents(t *testing.T) {
 	}
 	check(t, ctx, "orders.length===1")
 }
+
+func TestPickerDecoratedControls(t *testing.T) {
+	ctx := session(t)
+	check(t, ctx, `(()=>{
+	  document.body.innerHTML='<style>'+
+	    'a,button {position:relative;display:inline-block;width:240px;height:52px}'+
+	    'a::before,button::after {content:"";position:absolute;inset:0;z-index:1;border-radius:32px;background:rgba(0,0,0,.04)}'+
+	    '</style><a href="#login"><span>Sign in</span></a>'+
+	    '<div role="dialog"><button><span>Don&#39;t use Chrome</span></button></div>'
+	  window.activated=[]
+	  document.addEventListener('click',e=>activated.push(e.target.closest('button,a').textContent))
+	  return true
+	})()`)
+	for _, sel := range []string{"a", "button"} {
+		spec := pick(t, ctx, sel, "click")
+		if spec.Identity.Tag != sel {
+			t.Fatal("decoration did not resolve to control", spec.Identity.Tag)
+		}
+		check(t, ctx, "activated.length===0 && !location.hash")
+		if r, err := Probe(ctx, spec, "click"); err != nil || r.Readiness != "OK" {
+			t.Fatal(r, err)
+		}
+	}
+}

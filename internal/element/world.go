@@ -70,6 +70,18 @@ func (w world) object(ctx context.Context, id cdp.BackendNodeID) (runtime.Remote
 	if err != nil || obj.Object == nil || obj.Object.ObjectID == "" {
 		return "", unsupported
 	}
+	if desc.Node.PseudoType != "" {
+		// Blink can return a CSSPseudoElement instead of a DOM Node. Resolve its
+		// originating element before the frame ownership and connectivity checks.
+		owner, err := chromedp.Call(ctx, runtime.CallFunctionOn, runtime.CallFunctionOnParams{
+			ObjectID: obj.Object.ObjectID, ObjectGroup: group,
+			FunctionDeclaration: "function(){return this.element ?? this.parentElement}",
+		})
+		if err != nil || owner.ExceptionDetails != nil || owner.Result == nil || owner.Result.ObjectID == "" {
+			return "", errors.New("未能识别装饰层所属的控件，请指向按钮文字重新拾取")
+		}
+		return owner.Result.ObjectID, nil
+	}
 	return obj.Object.ObjectID, nil
 }
 
