@@ -29,17 +29,17 @@ func TestVariableReferences(t *testing.T) {
 }
 
 func TestVariableEdits(t *testing.T) {
-	v, err := NewVariables([]Preset{{Name: "内容", Value: "a.A.a"}, {Name: "查找", Value: "a"}, {Name: "空"}}, nil)
+	v, err := NewVariables([]Preset{{Name: "内容", Value: "a.A.a"}, {Name: "查找", Value: "a"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, tt := range []struct{ action, mode, find, text, want string }{
 		{AppendVariable, "prepend", "", "前\n", "前\na.A.a"},
 		{AppendVariable, "append", "", "${查找} ", "前\na.A.aa "},
-		{AppendVariable, "prepend", "${查找}", "X", "前\nXa.A.XaXa "},
+		{AppendVariable, "prepend", "a", "X", "前\nXa.A.XaXa "},
 		{AppendVariable, "append", "Xa", "!", "前\nXa!.A.Xa!Xa! "},
 		{ReplaceVariable, "", ".", "", "前\nXa!AXa!Xa! "},
-		{ReplaceVariable, "", "${查找}", "$1", "前\nX$1!AX$1!X$1! "},
+		{ReplaceVariable, "", "a", "$1", "前\nX$1!AX$1!X$1! "},
 		{ReplaceVariable, "", "不存在", "x", "前\nX$1!AX$1!X$1! "},
 	} {
 		n := Node{Name: tt.action, Variable: "内容", Mode: tt.mode, Partial: tt.action == AppendVariable && tt.find != "", Find: tt.find, Text: tt.text}
@@ -50,12 +50,16 @@ func TestVariableEdits(t *testing.T) {
 			t.Fatalf("%s: %q %v", tt.mode, *v["内容"], err)
 		}
 	}
-	before := *v["内容"]
 	if Validate([]Node{{Name: ReplaceVariable, Text: "x"}}) == nil {
 		t.Fatal("accepted missing search")
 	}
-	if err := (Inputs{Variables: v}).Apply(Node{Name: ReplaceVariable, Variable: "内容", Find: "${空}", Text: "x"}); err == nil || *v["内容"] != before {
-		t.Fatal("accepted empty expanded search")
+	*v["内容"] = "${查找}$[脚本]"
+	n := Node{Name: ReplaceVariable, Variable: "内容", Find: *v["内容"], Text: "${查找}"}
+	if UsesScripts([]Node{n}) {
+		t.Fatal("literal search triggered script loading")
+	}
+	if err := (Inputs{Variables: v}).Apply(n); err != nil || *v["内容"] != "a" {
+		t.Fatal("expected literal search and expanded replacement", err)
 	}
 }
 

@@ -38,14 +38,12 @@ const objects = [
   </template>
   <template v-if="node.name === '追加变量'">
     <ParameterChoices v-model="node.partial" label="追加对象" :options="objects" inline />
-    <ParameterInput v-if="node.partial" v-model="node.find" label="指定部分" type="textarea" :rows="1"
-                    :variables="variables" required example="word" />
+    <ParameterInput v-if="node.partial" v-model="node.find" label="指定部分" type="textarea" :rows="1" required example="word" />
     <ParameterInput v-model="node.text" label="追加内容" type="textarea" :variables="variables" required example="https://" />
     <ParameterChoices v-model="node.mode" label="追加位置" :options="positions" inline />
   </template>
   <template v-else-if="node.name === '替换变量'">
-    <ParameterInput v-model="node.find" label="替换部分" type="textarea" :rows="1"
-                    :variables="variables" required example="word" />
+    <ParameterInput v-model="node.find" label="替换部分" type="textarea" :rows="1" required example="word" />
     <ParameterInput v-model="node.text" label="替换内容" type="textarea" :variables="variables"
                     hint="留空将删除匹配内容" example="work" />
   </template>

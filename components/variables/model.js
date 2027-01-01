@@ -34,7 +34,7 @@ export function parts(value) {
   if (offset && offset < value.length) segments.push({ text: value.slice(offset) })
   return segments
 }
-const templateFields = ['text', 'url', 'find']
+const templateFields = ['text', 'url']
 export function rename(flow, previous, name, format = variableToken) {
   if (name === previous) return
   const preset = format === variableToken && flow.presets?.find(item => item.name === previous)

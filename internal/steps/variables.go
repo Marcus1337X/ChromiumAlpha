@@ -21,7 +21,7 @@ type Inputs struct {
 
 func UsesScripts(nodes []Node) bool {
 	for _, n := range nodes {
-		if strings.Contains(n.Text, "$[") || strings.Contains(n.URL, "$[") || strings.Contains(n.Find, "$[") {
+		if strings.Contains(n.Text, "$[") || strings.Contains(n.URL, "$[") {
 			return true
 		}
 	}
@@ -116,11 +116,7 @@ func (in Inputs) Apply(n Node) error {
 	}
 	var find string
 	if n.Name == ReplaceVariable || n.Partial {
-		var err error
-		find, err = in.Expand(n.Find)
-		if err != nil {
-			return err
-		}
+		find = n.Find
 		if find == "" {
 			return fmt.Errorf("匹配内容不能为空")
 		}
