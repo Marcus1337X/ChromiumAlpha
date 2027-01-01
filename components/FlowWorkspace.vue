@@ -5,7 +5,7 @@ import EmptyFlow from './EmptyFlow.vue'
 import FlowPanels from './FlowPanels.vue'
 import FlowControls from './FlowControls.vue'
 import FlowSwitcher from './FlowSwitcher.vue'
-import { categories } from './nodes/operations.js'
+import { migrateNode } from './nodes/operations.js'
 
 const limit = 10
 const flows = ref([])
@@ -33,11 +33,7 @@ onMounted(async () => {
     }, { deep: true })
     for (const flow of flows.value) {
       if (flow.name === '流程') flow.name = nextFlowName()
-      for (const node of flow.nodes) {
-        if (node.name === '终止环境') {
-          Object.assign(node, categories[0].actions.find(action => action.type === 'end'))
-        }
-      }
+      flow.nodes.forEach(migrateNode)
     }
   } catch (error) {
     notify(error)

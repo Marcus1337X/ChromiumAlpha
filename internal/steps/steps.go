@@ -16,6 +16,7 @@ type Node struct {
 	Label       string        `json:"label"`
 	URL         string        `json:"url"`
 	Text        string        `json:"text"`
+	Find        string        `json:"find"`
 	Keys        []string      `json:"keys"`
 	Destination *element.Spec `json:"destination"`
 	Direction   string        `json:"direction"`
@@ -35,34 +36,35 @@ func (n Node) DisplayName() string {
 }
 
 const (
-	Launch         = "启动环境"
-	Pause          = "暂停环境"
-	Stop           = "停止环境"
-	Reset          = "重置环境"
-	Open           = "打开网页"
-	Reload         = "刷新网页"
-	Back           = "页面后退"
-	Forward        = "页面前进"
-	Delay          = "时间等待"
-	Loaded         = "页面加载"
-	Appear         = "元素出现"
-	Gone           = "元素消失"
-	TypeText       = "输入文本"
-	ClearText      = "清空文本"
-	SingleKey      = "单个按键"
-	KeyCombo       = "组合按键"
-	Click          = "左键单击"
-	DoubleClick    = "左键双击"
-	RightClick     = "右键单击"
-	Hover          = "鼠标悬停"
-	Scroll         = "鼠标滚动"
-	Drag           = "鼠标拖拽"
-	ReadText       = "获取文本"
-	ReadURL        = "获取网址"
-	ReadTitle      = "获取标题"
-	SetVariable    = "设置变量"
-	ClearVariable  = "清空变量"
-	DeleteVariable = "删除变量"
+	Launch          = "启动环境"
+	Pause           = "暂停环境"
+	Stop            = "停止环境"
+	Reset           = "重置环境"
+	Open            = "打开网页"
+	Reload          = "刷新网页"
+	Back            = "页面后退"
+	Forward         = "页面前进"
+	Delay           = "时间等待"
+	Loaded          = "页面加载"
+	Appear          = "元素出现"
+	Gone            = "元素消失"
+	TypeText        = "输入文本"
+	ClearText       = "清空文本"
+	SingleKey       = "单个按键"
+	KeyCombo        = "组合按键"
+	Click           = "左键单击"
+	DoubleClick     = "左键双击"
+	RightClick      = "右键单击"
+	Hover           = "鼠标悬停"
+	Scroll          = "鼠标滚动"
+	Drag            = "鼠标拖拽"
+	ReadText        = "获取文本"
+	ReadURL         = "获取网址"
+	ReadTitle       = "获取标题"
+	AppendVariable  = "追加变量"
+	ReplaceVariable = "替换变量"
+	ClearVariable   = "清空变量"
+	DeleteVariable  = "删除变量"
 )
 
 var Intents = map[string]string{ReadText: "read", Appear: "appear", Gone: "gone", TypeText: "input", ClearText: "clear", Click: "click", DoubleClick: "doubleClick", RightClick: "rightClick", Hover: "hover", Drag: "dragStart"}
@@ -90,7 +92,21 @@ func (n Node) webAddress() string {
 func Validate(nodes []Node) error {
 	for i, node := range nodes {
 		switch node.Name {
-		case Launch, Pause, Stop, Reset, Reload, Back, Forward, Loaded, ReadURL, ReadTitle, SetVariable, ClearVariable, DeleteVariable:
+		case Launch, Pause, Stop, Reset, Reload, Back, Forward, Loaded, ReadURL, ReadTitle, ClearVariable, DeleteVariable:
+		case AppendVariable:
+			if node.Mode != "prepend" && node.Mode != "append" {
+				return fmt.Errorf("第 %d 步「%s」：请选择追加位置", i+1, node.DisplayName())
+			}
+			if node.Text == "" {
+				return fmt.Errorf("第 %d 步「%s」：请输入追加内容", i+1, node.DisplayName())
+			}
+		case ReplaceVariable:
+			if node.Mode != "all" && node.Mode != "first" && node.Mode != "whole" {
+				return fmt.Errorf("第 %d 步「%s」：请选择替换范围", i+1, node.DisplayName())
+			}
+			if node.Mode != "whole" && node.Find == "" {
+				return fmt.Errorf("第 %d 步「%s」：请输入查找内容", i+1, node.DisplayName())
+			}
 		case Delay:
 			if _, _, err := node.bounds(); err != nil {
 				return fmt.Errorf("第 %d 步「%s」：%w", i+1, node.DisplayName(), err)

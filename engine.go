@@ -49,7 +49,7 @@ func (a *App) execute(t *task) error {
 			return fmt.Errorf("%s：%w", node.DisplayName(), err)
 		}
 		switch node.Name {
-		case steps.SetVariable, steps.ClearVariable, steps.DeleteVariable:
+		case steps.AppendVariable, steps.ReplaceVariable, steps.ClearVariable, steps.DeleteVariable:
 			err = t.variables.Apply(node)
 		case steps.ReadText, steps.ReadURL, steps.ReadTitle:
 			var value string

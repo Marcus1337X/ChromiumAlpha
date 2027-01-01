@@ -57,9 +57,20 @@ export const categories = [
   {
     name: '变量操作', icon: 'variable',
     actions: [
-      { name: '设置变量', icon: 'assign', tone: 'blue', text: '', variable: '', description: '创建或修改指定变量' },
+      { name: '追加变量', icon: 'append', tone: 'blue', mode: 'append', text: '', variable: '', description: '在变量内容的开头或末尾追加内容' },
+      { name: '替换变量', icon: 'replace', tone: 'blue', mode: 'all', find: '', text: '', variable: '', description: '替换变量中的指定内容或全部内容' },
       { name: '清空变量', icon: 'erase', tone: 'amber', variable: '', description: '清除指定变量内容' },
       { name: '删除变量', icon: 'trash', tone: 'red', variable: '', description: '彻底删除指定变量' },
     ],
   },
 ]
+
+export function migrateNode(node) {
+  if (node.name === '终止环境') {
+    Object.assign(node, categories[0].actions.find(action => action.type === 'end'))
+  } else if (node.name === '设置变量') {
+    const replacement = categories.flatMap(group => group.actions).find(action => action.name === '替换变量')
+    if (node.label === node.name) delete node.label
+    Object.assign(node, replacement, { mode: 'whole', variable: node.variable, text: node.text })
+  }
+}

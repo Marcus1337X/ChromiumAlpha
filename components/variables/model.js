@@ -21,13 +21,14 @@ export function nameError(flow, name, previous) {
 }
 
 const token = /\{\{([^{}\r\n]+)\}\}/g
+const templateFields = ['text', 'url', 'find']
 export function rename(flow, previous, name) {
   if (name === previous) return
   const preset = flow.presets?.find(item => item.name === previous)
   if (preset) preset.name = name
   for (const node of flow.nodes) {
     if (node.variable === previous) node.variable = name
-    for (const field of ['text', 'url']) {
+    for (const field of templateFields) {
       if (node[field]) node[field] = node[field].replace(token, (raw, key) => key === previous ? '{{' + name + '}}' : raw)
     }
   }
@@ -42,5 +43,5 @@ export function addPreset(flow) {
 
 export function inUse(flow, name) {
   return flow.nodes.some(node => node.variable === name ||
-    [node.text, node.url].some(value => value?.includes('{{' + name + '}}')))
+    templateFields.some(field => node[field]?.includes('{{' + name + '}}')))
 }

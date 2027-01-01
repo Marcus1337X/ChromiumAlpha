@@ -46,9 +46,9 @@ func NewVariables(presets []Preset, nodes []Node) (Variables, error) {
 			break
 		}
 		switch n.Name {
-		case SetVariable, ClearVariable, DeleteVariable:
+		case AppendVariable, ReplaceVariable, ClearVariable, DeleteVariable:
 			if _, ok := vars[n.Variable]; !ok {
-				return nil, fmt.Errorf("第 %d 步「%s」：请选择已有变量或新建变量", i+1, n.DisplayName())
+				return nil, fmt.Errorf("第 %d 步「%s」：请选择目标变量", i+1, n.DisplayName())
 			}
 		}
 	}
@@ -79,23 +79,51 @@ func (v Variables) Expand(template string) (string, error) {
 
 func (v Variables) Apply(n Node) error {
 	name := n.Variable
-	_, exists := v[name]
+	current, exists := v[name]
+	// Whole replacement can assign a fresh value even after a runtime deletion.
+	whole := n.Name == ReplaceVariable && n.Mode == "whole"
+	if !exists && !whole {
+		return fmt.Errorf("变量「%s」不存在", name)
+	}
 	switch n.Name {
-	case SetVariable:
-		value, err := v.Expand(n.Text)
+	case DeleteVariable:
+		delete(v, name)
+		return nil
+	case ClearVariable:
+		v[name] = new(string)
+		return nil
+	}
+	if current == nil && !whole {
+		return fmt.Errorf("变量「%s」尚未获取", name)
+	}
+	var find string
+	if n.Name == ReplaceVariable && !whole {
+		var err error
+		find, err = v.Expand(n.Find)
 		if err != nil {
 			return err
 		}
-		v[name] = &value
-	case ClearVariable, DeleteVariable:
-		if !exists {
-			return fmt.Errorf("变量「%s」不存在", name)
+		if find == "" {
+			return fmt.Errorf("查找内容不能为空")
 		}
-		if n.Name == DeleteVariable {
-			delete(v, name)
-		} else {
-			v[name] = new(string)
+		if !strings.Contains(*current, find) {
+			return nil
 		}
 	}
+	value, err := v.Expand(n.Text)
+	if err != nil {
+		return err
+	}
+	switch n.Mode {
+	case "prepend":
+		value += *current
+	case "append":
+		value = *current + value
+	case "first":
+		value = strings.Replace(*current, find, value, 1)
+	case "all":
+		value = strings.ReplaceAll(*current, find, value)
+	}
+	v[name] = &value
 	return nil
 }

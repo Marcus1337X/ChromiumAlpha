@@ -28,6 +28,34 @@ func TestVariableReferences(t *testing.T) {
 	}
 }
 
+func TestVariableEdits(t *testing.T) {
+	v, err := NewVariables([]Preset{{Name: "内容", Value: "a.A.a"}, {Name: "查找", Value: "a"}, {Name: "空"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct{ action, mode, find, text, want string }{
+		{AppendVariable, "prepend", "", "前\n", "前\na.A.a"},
+		{AppendVariable, "append", "", "{{查找}} ", "前\na.A.aa "},
+		{ReplaceVariable, "first", "{{查找}}", "$1", "前\n$1.A.aa "},
+		{ReplaceVariable, "all", ".", "", "前\n$1Aaa "},
+		{ReplaceVariable, "all", "{{查找}}", "{{查找}}!", "前\n$1Aa!a! "},
+		{ReplaceVariable, "all", "不存在", "x", "前\n$1Aa!a! "},
+		{ReplaceVariable, "whole", "", "[{{内容}}]", "[前\n$1Aa!a! ]"},
+	} {
+		n := Node{Name: tt.action, Variable: "内容", Mode: tt.mode, Find: tt.find, Text: tt.text}
+		if err := Validate([]Node{n}); err != nil {
+			t.Fatal(err)
+		}
+		if err := v.Apply(n); err != nil || *v["内容"] != tt.want {
+			t.Fatalf("%s: %q %v", tt.mode, *v["内容"], err)
+		}
+	}
+	before := *v["内容"]
+	if err := v.Apply(Node{Name: ReplaceVariable, Variable: "内容", Mode: "all", Find: "{{空}}", Text: "x"}); err == nil || *v["内容"] != before {
+		t.Fatal("accepted empty expanded search")
+	}
+}
+
 func TestDelay(t *testing.T) {
 	for _, value := range []string{"", "-1", "0.0001", "NaN", "1e3", "1s"} {
 		if _, err := (Node{Mode: "fixed", Seconds: value}).Duration(); err == nil {
