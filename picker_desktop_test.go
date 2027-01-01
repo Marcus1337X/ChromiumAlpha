@@ -142,6 +142,8 @@ func exerciseScriptLibrary(ctx context.Context) error {
 	  if(menu.querySelector('.items').textContent.trim()!=='来源')throw Error('unexpected variable options')
 	  menu.querySelector('.items button').click()
 	  await wait(()=>field.value==='前${来源}后','insert variable')
+	  fill('前${来源}待替换后')
+	  field.setSelectionRange(field.value.indexOf('待替换'),field.value.length-1)
 	  await click('插入变量')
 	  menu.querySelector('.add').click()
 	  await insertDraft('多行','第一行\n第二行')
