@@ -80,7 +80,7 @@ onMounted(() => {
     <template v-if="!editing">
       <nav aria-label="流程变量">
         <button v-for="item in rows" :key="item.name" @click="open(item)">
-          <NodeIcon icon="variable" /><span :title="item.name">{{ item.name }}</span>
+          <NodeIcon icon="variable" /><span>{{ item.name }}</span>
           <span class="summary">{{ item.value == null ? '待获取' : item.value === '' ? '空值' : item.value }}</span>
         </button>
         <p v-if="!rows.length">暂无变量</p>
@@ -118,8 +118,17 @@ onMounted(() => {
 
 <style scoped>
 .variable-library { width: min(460px, 88vw); height: min(450px, 86vh); }
-.variable-list nav { border: 0; background: var(--content-background); }
-.variable-list nav button { display: grid; grid-template-columns: 16px minmax(0, 2fr) minmax(0, 3fr); text-align: left; }
+.variable-list nav { padding: 0; border: 0; background: var(--content-background); }
+.variable-list nav button:not(.new) {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 2fr) minmax(0, 3fr);
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 0;
+  text-align: left;
+  outline-offset: -2px;
+}
+.variable-list nav button + button { border-top: 1px solid var(--divider); }
 .summary, p { color: var(--text-secondary); }
 p { text-align: center; margin-top: 25%; }
 .variable-list footer { padding: 8px 12px; }
