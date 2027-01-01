@@ -6,7 +6,7 @@ import NodeIcon from '../nodes/NodeIcon.vue'
 import { rename, inUse, scriptToken } from '../variables/model.js'
 import { editor, scripts } from './library.js'
 import PythonEditor from './PythonEditor.vue'
-import './library.css'
+import '../library.css'
 
 const props = defineProps({ flows: Array })
 const dialog = ref(null)
@@ -129,14 +129,14 @@ onBeforeUnmount(() => { if (running.value) stop() })
 </script>
 
 <template>
-  <dialog ref="dialog" class="script-library" aria-label="Python 脚本库" @cancel.prevent="cancel">
+  <dialog ref="dialog" class="library-dialog script-library" aria-label="Python 脚本库" @cancel.prevent="cancel">
     <header>
       <NodeIcon icon="code" /><strong>Python 脚本库</strong>
       <button title="关闭" aria-label="关闭" :disabled="running || saving" @click="guard(close)">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M3 13 13 3" /></svg>
       </button>
     </header>
-    <div class="script-body" :inert="!!confirmation">
+    <div class="library-body" :inert="!!confirmation">
       <nav aria-label="共享脚本">
         <button class="new" title="新建脚本" aria-label="新建脚本" :disabled="locked" @click="guard(() => create())">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" /></svg>
@@ -147,7 +147,7 @@ onBeforeUnmount(() => { if (running.value) stop() })
         </button>
       </nav>
       <div class="workspace parameters">
-        <div class="script-name">
+        <div class="library-name">
           <ParameterInput v-model="name" label="脚本名称" example="生成用户名" :disabled="locked" />
           <button :disabled="locked" title="复制脚本" aria-label="复制脚本" @click="create(code)"><NodeIcon icon="copy" /></button>
           <button v-if="current >= 0" class="danger" :disabled="locked" title="删除脚本" aria-label="删除脚本" @click="remove"><NodeIcon icon="trash" /></button>

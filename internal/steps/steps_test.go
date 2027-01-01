@@ -29,6 +29,14 @@ func TestVariableReferences(t *testing.T) {
 }
 
 func TestVariableEdits(t *testing.T) {
+	appendNode := Node{Name: AppendVariable, Mode: "append", Variable: "内容", Text: "前缀${其他}${内容}"}
+	if Validate([]Node{appendNode}) == nil {
+		t.Fatal("accepted append referencing its target")
+	}
+	appendNode.Text = "${内容2}$[内容]"
+	if err := Validate([]Node{appendNode}); err != nil {
+		t.Fatal(err)
+	}
 	v, err := NewVariables([]Preset{{Name: "内容", Value: "a.A.a"}, {Name: "查找", Value: "a"}}, nil)
 	if err != nil {
 		t.Fatal(err)

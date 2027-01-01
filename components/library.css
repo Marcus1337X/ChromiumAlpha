@@ -1,0 +1,51 @@
+.library-dialog {
+  width: min(850px, 92vw);
+  height: min(610px, 88vh);
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--text-primary);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 12px 36px #00000029;
+  font: var(--ui-body)/20px "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+.library-dialog[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
+.library-dialog::backdrop { background: #0000004D; }
+.library-dialog :is(header,footer,.library-name,button) { display: flex; align-items: center; gap: 8px; }
+.library-dialog header { padding: 8px 12px 8px 18px; background: #F3F6FA; border-bottom: 1px solid var(--control-border); font-size: var(--ui-heading); }
+.library-dialog header button { margin-left: auto; }
+.library-dialog button {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  justify-content: center;
+  cursor: pointer;
+}
+.library-dialog button:hover { background: var(--control-hover); }
+.library-dialog button:focus-visible { outline: 2px solid var(--focus); }
+.library-dialog button:disabled { color: var(--icon-disabled); cursor: default; }
+.library-dialog button svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.library-dialog header button, .library-dialog nav button:not(.new) { background: transparent; border: none; padding: 8px; }
+.library-dialog header button:hover, .library-dialog nav button:not(.new):hover { background: var(--control-hover); }
+.library-dialog .library-body { display: grid; grid-template-columns: 23% minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+.library-dialog nav { overflow: auto; padding: 14px 10px; background: var(--panel-background); border-right: 1px solid var(--divider); }
+.library-dialog nav button { width: 100%; justify-content: flex-start; margin-bottom: 4px; }
+.library-dialog nav button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-dialog nav .new { margin-bottom: 12px; justify-content: center; }
+.library-dialog nav button:not(.new)[aria-pressed=true] { color: var(--accent-pressed); background: var(--accent-background); }
+.library-dialog .workspace.parameters { display: grid; grid-template-rows: auto minmax(120px,1fr) minmax(68px,23%); place-items: stretch; gap: 14px; padding: 16px 20px; color: inherit; text-align: left; }
+.library-dialog .library-name { align-items: flex-end; }
+.library-dialog .param-field { flex: 1; }
+.library-dialog .output { padding: 8px 12px; background: #F3F6FA; border: 1px solid var(--divider); border-radius: 7px; overflow: auto; color: var(--text-secondary); }
+.library-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0 8px; color: var(--text-primary); }
+.library-dialog footer { background: var(--panel-background); padding: 12px 18px; border-top: 1px solid var(--divider); }
+.library-dialog footer span { margin-right: auto; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.library-dialog .primary:enabled { color: white; background: var(--accent); border-color: var(--accent); }
+.library-dialog .primary:enabled:hover { background: var(--accent-hover); }
+.library-dialog .danger, .library-dialog [role=alert] { color: var(--danger); }
+.library-dialog .danger:hover { background: var(--danger-background); }

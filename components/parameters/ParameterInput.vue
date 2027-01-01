@@ -1,6 +1,6 @@
 <script setup>
-import NodeIcon from '../nodes/NodeIcon.vue'
-import { computed, nextTick, onBeforeUnmount, ref, useId, watchPostEffect } from 'vue'
+import ReferencePicker from './ReferencePicker.vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, useId, watchPostEffect } from 'vue'
 import { openScripts, scripts } from '../scripts/library.js'
 import { variableToken, scriptToken, parts } from '../variables/model.js'
 
@@ -19,11 +19,7 @@ const props = defineProps({
 const model = defineModel()
 const id = useId()
 const showing = ref(false)
-const choosing = ref('')
-function toggle(kind) {
-  choosing.value = choosing.value === kind ? '' : kind
-  hideExample()
-}
+const createVariable = inject('createVariable', null)
 const field = ref(null)
 const highlights = ref(null)
 const composing = ref(false)
@@ -47,7 +43,6 @@ async function insert(token) {
   const input = field.value
   const start = input.selectionStart
   model.value = input.value.slice(0, start) + token + input.value.slice(input.selectionEnd)
-  choosing.value = ''
   await nextTick()
   input.focus()
   input.setSelectionRange(start + token.length, start + token.length)
@@ -87,8 +82,10 @@ onBeforeUnmount(hideExample)
       <span v-if="required" class="param-required" aria-hidden="true">必填</span>
     </label>
     <div v-if="variables" class="insert">
-      <button type="button" :aria-expanded="choosing === 'variables'" @mousedown.prevent @click="toggle('variables')" title="插入变量" aria-label="插入变量"><NodeIcon icon="variable" /></button>
-      <button type="button" :aria-expanded="choosing === 'scripts'" @mousedown.prevent @click="toggle('scripts')" title="插入脚本" aria-label="插入脚本"><NodeIcon icon="code" /></button>
+      <ReferencePicker icon="variable" label="变量" :items="variables" @open="hideExample"
+                       @choose="insert(variableToken($event))" @create="createVariable(insert)" />
+      <ReferencePicker icon="code" label="脚本" :items="scripts" @open="hideExample"
+                       @choose="insert(scriptToken($event))" @create="openScripts(insert)" />
     </div>
     <div class="control" :class="{ marked: segments.length }">
       <textarea v-if="type === 'textarea'" ref="field" v-bind="$attrs" :id="id" v-model="model" :rows="rows"
@@ -97,14 +94,6 @@ onBeforeUnmount(hideExample)
              v-on="events" :required="required" :aria-invalid="!!error" :aria-describedby="describedBy">
       <div v-if="segments.length" ref="highlights" class="highlights" aria-hidden="true"><span
         v-for="(part,index) in segments" :key="index" :class="part.type">{{ part.text }}</span></div>
-    </div>
-    <div v-if="choosing === 'scripts'" class="tokens">
-      <button v-for="item in scripts" :key="item.name" type="button" @mousedown.prevent @click="insert(scriptToken(item.name))">{{ item.name }}</button>
-      <button type="button" @mousedown.prevent @click="openScripts(insert)" title="新建脚本" aria-label="新建脚本"><NodeIcon icon="plus" /></button>
-    </div>
-    <div v-else-if="choosing === 'variables'" class="tokens">
-      <span v-if="!variables.length" class="param-hint">请先添加变量</span>
-      <button v-for="item in variables" :key="item.name" type="button" @mousedown.prevent @click="insert(variableToken(item.name))">{{ item.name }}</button>
     </div>
     <span v-if="showing && !error" :id="id + '-example'" role="tooltip" class="param-example">{{ example }}</span>
     <span v-if="hint || error" :id="id + '-help'" :class="error ? 'param-error' : 'param-hint'"
@@ -127,13 +116,5 @@ textarea + .highlights::after { content: '\200b'; }
 @media (forced-colors: active) { .highlights { display: none; } }
 .param-field:has(.insert) { grid-template-columns: minmax(0, 1fr) auto; }
 .param-field:has(.insert) > :not(label, .insert) { grid-column: 1 / -1; }
-.insert button, .tokens button[aria-label] { display: grid; place-items: center; width: 26px; height: 24px; padding: 0; }
-button svg { width: 16px; height: 16px; }
 .insert { display: flex; margin-block: -2px; align-items: center; gap: 4px; }
-button { border: 0; border-radius: 4px; background: transparent; color: var(--accent-pressed); font: inherit; font-size: 12px; padding: 0 4px; cursor: pointer; }
-button:focus-visible { outline: 2px solid var(--focus); }
-.tokens { display: flex; flex-wrap: wrap; gap: 6px; }
-.tokens button, .insert button:hover, .insert button[aria-expanded=true] { background: var(--accent-background); }
-.tokens button { padding: 3px 8px; max-width: 100%; overflow-wrap: anywhere; }
-.tokens button:hover { color: white; background: var(--accent); }
 </style>

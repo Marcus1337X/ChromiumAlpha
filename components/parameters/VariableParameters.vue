@@ -2,13 +2,17 @@
 import NodeIcon from '../nodes/NodeIcon.vue'
 import { computed, ref, useId } from 'vue'
 import { ParameterChoices, ParameterInput } from './index.js'
-import { addPreset } from '../variables/model.js'
+import { addPreset, parts, variableToken } from '../variables/model.js'
 import VariableName from '../variables/VariableName.vue'
 import { busy, status } from '../execution.js'
 
 const props = defineProps({ node: Object, variables: Array, flow: Object })
 const id = useId()
 const missing = computed(() => props.node.variable && !props.variables.some(item => item.name === props.node.variable))
+const sources = computed(() => props.variables.filter(item => item.name !== props.node.variable))
+const appendError = computed(() => parts(props.node.text).some(part =>
+  part.type === 'variable' && part.text === variableToken(props.node.variable)
+) ? '追加内容不能引用目标变量' : '')
 const created = ref(null)
 function createTarget() {
   props.node.variable = addPreset(props.flow)
@@ -46,7 +50,8 @@ const objects = [
   <template v-if="node.name === '追加变量'">
     <ParameterChoices v-model="node.partial" label="追加对象" :options="objects" inline />
     <ParameterInput v-if="node.partial" v-model="node.find" label="指定部分" type="textarea" :rows="1" required example="word" />
-    <ParameterInput v-model="node.text" label="追加内容" type="textarea" :variables="variables" required example="https://" />
+    <ParameterInput v-model="node.text" label="追加内容" type="textarea"
+                    :variables="sources" :error="appendError" required example="https://" />
     <ParameterChoices v-model="node.mode" label="追加位置" :options="positions" inline />
   </template>
   <template v-else-if="node.name === '替换变量'">

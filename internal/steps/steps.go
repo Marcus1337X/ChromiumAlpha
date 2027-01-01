@@ -95,6 +95,9 @@ func Validate(nodes []Node) error {
 		switch node.Name {
 		case Launch, Pause, Stop, Reset, Reload, Back, Forward, Loaded, ReadURL, ReadTitle, ClearVariable, DeleteVariable:
 		case AppendVariable:
+			if slices.Contains(reference.FindAllString(node.Text, -1), "${"+node.Variable+"}") {
+				return fmt.Errorf("第 %d 步「%s」：追加内容不能引用目标变量", i+1, node.DisplayName())
+			}
 			if node.Partial && node.Find == "" {
 				return fmt.Errorf("第 %d 步「%s」：请输入指定部分", i+1, node.DisplayName())
 			}
