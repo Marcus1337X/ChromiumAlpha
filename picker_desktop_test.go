@@ -83,9 +83,10 @@ func exerciseScriptLibrary(ctx context.Context) error {
 	      const item=fn();if(item)return item
 	      await new Promise(r=>setTimeout(r,60))
 	    }
-	    throw Error('missing '+label)
+	    throw Error('missing '+label+' '+document.querySelector('.panels aside:not([inert])')?.innerText)
 	  }
-	  const click=async label=>(await wait(()=>[...document.querySelectorAll('button:enabled')].find(b=>(b.getAttribute('aria-label')||b.textContent.trim())===label),label)).click()
+	  const click=async label=>(await wait(()=>[...document.querySelectorAll('button:enabled')].find(b=>
+	    (b.getAttribute('aria-label')||b.textContent.trim())===label && !b.closest('[inert]') && b.getClientRects().length),label)).click()
 	  document.querySelector('.node-name[title="打开网页"]').click()
 	  await click('插入脚本')
 	  await click('新建脚本')
@@ -98,19 +99,20 @@ func exerciseScriptLibrary(ctx context.Context) error {
 	  await click('变量操作')
 	  await click('追加变量')
 	  ;(await wait(()=>document.querySelector('.node-name[title="追加变量"]'),'append node')).click()
-	  await click('新建变量')
+	  const createTarget=await wait(()=>document.querySelector('aside:not([inert]) .target-row button'),'create target')
+	  createTarget.click()
 	  await wait(()=>document.querySelector('.target-row select')?.value==='变量01','selected variable')
 	  const part=await wait(()=>document.querySelector('.param-choices input[aria-label="指定部分"]'),'target part')
 	  part.click()
 	  const match=await wait(()=>[...document.querySelectorAll('.param-field label')].find(el=>el.textContent.includes('指定部分')),'match input')
 	  if(match.parentElement.querySelector('.insert'))throw Error('unexpected insert controls')
-	  await click('新建变量')
+	  createTarget.click()
 	  await wait(()=>document.querySelector('.target-row select')?.value==='变量02','second variable')
 	  const list=document.querySelector('.target-row select')
 	  list.value='变量01'
 	  list.dispatchEvent(new Event('change',{bubbles:true}))
 	  await wait(()=>list.value==='变量01'&&!list.closest('.parameters').innerText.includes('初始内容'),'switch target')
-	  const field=document.querySelector('.param-field:has(.insert) textarea')
+	  const field=list.closest('.parameters').querySelector('.param-field:has(.insert) textarea')
 	  const fill=text=>{field.value=text;field.dispatchEvent(new Event('input',{bubbles:true}))}
 	  fill('前${变量01}后')
 	  await wait(()=>field.getAttribute('aria-invalid')==='true','reject self reference')
