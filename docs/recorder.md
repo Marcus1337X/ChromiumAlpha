@@ -31,7 +31,7 @@ Go 层通过 Pick 按意图修正目标，Probe 只读返回匹配数、冲突�
 | dragStart、dragEnd | 分别拾取。按下后定位终点，移动后再次验证，失败时取消拖动并释放鼠标 |
 | appear、gone | 只观察存在性，不自动提升到交互控件 |
 
-[动作准备](../internal/element/prepare.go) 与[执行](../internal/element/actions.go) 共用[全局默认超时](../internal/timeout/timeout.go)，默认 30 秒。必要时滚动，确认节点有布局区域，按所属视口裁剪并逐层换算坐标。两次采样间隔 40 毫秒，容差 1 CSS 像素。验证目标身份、遮挡和独立子控件，禁止脚本强制点击。确认前的短暂重建可重查，发出后失联不重发。调用方取消当前上下文后，恢复时须重新准备目标。通用动作不新增流程类型。
+[动作准备](../internal/element/prepare.go) 与[执行](../internal/element/actions.go) 共用[全局默认超时](../internal/timeout/timeout.go)，默认 30 秒。必要时滚动，确认节点有布局区域，按所属视口裁剪并逐层换算坐标。两次采样间隔 40 毫秒，容差 1 CSS 像素。验证目标身份、遮挡和独立子控件，禁止脚本强制点击。鼠标移动途中复用本次操作的节点，复核所属页面、作用域、身份、位置和遮挡，抵达目标后完整重查定位规则与唯一性。确认前的短暂重建可重查，发出后失联不重发。调用方取消当前上下文后，恢复时须重新准备目标。通用动作不新增流程类型。
 
 ## 上游与可重复构建
 
@@ -43,7 +43,7 @@ Go 层通过 Pick 按意图修正目标，Probe 只读返回匹配数、冲突�
 | --- | --- |
 | CSS | 上游生成。按开放式影子根逐段 querySelectorAll，和原作用域求交后验证 |
 | XPath | 上游生成。单段 document.evaluate 快照，校验作用域和身份 |
-| ARIA | 用 Chrome 命令行 API 提供的 getAccessibleName、getAccessibleRole 在隔离环境中按名称和角色逐段精确匹配 |
+| ARIA | 用 Chrome 命令行 API 提供的 getAccessibleName、getAccessibleRole 在隔离环境中按名称和角色逐段精确匹配。单段规则优先核对作用域内唯一的身份候选。直接核对失败时仍执行完整查询，区分未命中与冲突 |
 | Text | 上游最短文本及 textQuerySelectorAll。跳过输入类控件和敏感文字 |
 | Pierce | 上游 computePierceSelector 和 queryPierceSelectorAll，保留路径分段 |
 | iframe、开放式 Shadow DOM | 按顺序保存宿主链。同类宿主缺乏独立标识时，尝试使用唯一父容器和宿主标签组合。容器重复或丢失时停止匹配 |

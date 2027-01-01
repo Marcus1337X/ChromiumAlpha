@@ -67,6 +67,14 @@ func TestIndependentRules(t *testing.T) {
 		}
 	}
 	t.Log("independently replayed", seen)
+	// The saved identity is unique, but the ARIA rule points at another control.
+	// A failed direct check must distinguish a conflicting match from a missing one.
+	conflict := *spec
+	conflict.Primary = Rule{Kind: "css", Segments: []string{"a"}}
+	conflict.Fallbacks = []Rule{{Kind: "aria", Segments: []string{"搜索"}}}
+	if r, err := Probe(ctx, &conflict, "appear"); err == nil || r.Code != "IDENTITY_CONFLICT" {
+		t.Fatal("ARIA disagreement accepted", r.Code, err)
+	}
 	w, err = open(ctx)
 	if err != nil {
 		t.Fatal(err)

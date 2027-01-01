@@ -37,7 +37,9 @@ function ariaMatches(root, selector, bindings, candidate) {
   // Only the unique identity match can pass resolve's intersection. A miss
   // still requires the full query to distinguish absence from a conflict.
   if (candidate && matches(candidate)) return [candidate]
-  return Array.from(elements(root)).filter(matches)
+  const results = []
+  for (const node of elements(root)) if (matches(node)) results.push(node)
+  return results
 }
 
 function queryARIA(segments, root, candidate) {
