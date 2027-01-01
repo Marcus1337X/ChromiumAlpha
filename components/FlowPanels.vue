@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import FlowIcon from './FlowIcon.vue'
 import NodeIcon from './nodes/NodeIcon.vue'
+import { openScripts } from './scripts/library.js'
 import VariableList from './variables/VariableList.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
 import { nodeLabel } from './nodes/operations.js'
@@ -35,6 +36,7 @@ function onBackgroundClick(event) {
       <h2>
         <FlowIcon />
         流程编排
+        <button class="scripts" @click="openScripts()"><NodeIcon icon="code" />脚本</button>
         <button class="variables" :aria-pressed="variablesOpen" @click="variablesOpen = !variablesOpen; selectedNode = null; insertAt = null">
           <NodeIcon icon="variable" />变量
         </button>
@@ -153,7 +155,7 @@ h2 {
   line-height: 20px;
 }
 
-.variables {
+.scripts, .variables {
   position: absolute;
   right: 12px;
   display: flex;
@@ -168,7 +170,8 @@ h2 {
   background: transparent;
   cursor: pointer;
 }
-.variables:hover { background: var(--control-hover); }
+.scripts { right: 80px; }
+.scripts:hover, .variables:hover { background: var(--control-hover); }
 .variables[aria-pressed=true] { background: var(--accent-background); color: var(--accent-pressed); }
 .variables[aria-pressed=true] svg { stroke: currentColor; }
 .current-node {

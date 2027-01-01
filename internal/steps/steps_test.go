@@ -14,16 +14,16 @@ func TestVariableReferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = v.Expand("{{网址}}"); err == nil {
+	if _, err = (Inputs{Variables: v}).Expand("{{网址}}"); err == nil {
 		t.Fatal("used pending data")
 	}
-	if got, err := v.Expand("https://example.com/{{编号}}"); err != nil || got != "https://example.com/{{网址}}" {
+	if got, err := (Inputs{Variables: v}).Expand("https://example.com/{{编号}}"); err != nil || got != "https://example.com/{{网址}}" {
 		t.Fatal(got, err)
 	}
-	if err = v.Apply(Node{Name: DeleteVariable, Variable: "编号"}); err != nil {
+	if err = (Inputs{Variables: v}).Apply(Node{Name: DeleteVariable, Variable: "编号"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = v.Expand("{{编号}}"); err == nil {
+	if _, err = (Inputs{Variables: v}).Expand("{{编号}}"); err == nil {
 		t.Fatal("used deleted data")
 	}
 }
@@ -45,7 +45,7 @@ func TestVariableEdits(t *testing.T) {
 		if err := Validate([]Node{n}); err != nil {
 			t.Fatal(err)
 		}
-		if err := v.Apply(n); err != nil || *v["内容"] != tt.want {
+		if err := (Inputs{Variables: v}).Apply(n); err != nil || *v["内容"] != tt.want {
 			t.Fatalf("%s: %q %v", tt.mode, *v["内容"], err)
 		}
 	}
@@ -53,7 +53,7 @@ func TestVariableEdits(t *testing.T) {
 	if Validate([]Node{{Name: ReplaceVariable, Mode: "all", Text: "x"}}) == nil {
 		t.Fatal("accepted missing search")
 	}
-	if err := v.Apply(Node{Name: ReplaceVariable, Variable: "内容", Mode: "all", Find: "{{空}}", Text: "x"}); err == nil || *v["内容"] != before {
+	if err := (Inputs{Variables: v}).Apply(Node{Name: ReplaceVariable, Variable: "内容", Mode: "all", Find: "{{空}}", Text: "x"}); err == nil || *v["内容"] != before {
 		t.Fatal("accepted empty expanded search")
 	}
 }

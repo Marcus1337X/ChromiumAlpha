@@ -8,6 +8,7 @@ on:
       - 'internal/element/**'
       - 'components/parameters/ElementTarget.vue'
       - 'internal/browser/start/**'
+      - 'internal/scripts/**'
       - 'go.mod'
       - 'go.sum'
       - 'preview/**'
@@ -31,6 +32,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Prepare embedded Python
+        run: ./internal/scripts/prepare.ps1
       - name: Build Wails development host
         run: go build -tags desktop,dev -ldflags "-H windowsgui" -o build/bin/ChromiumAlphaPreview.exe .
       - name: Build desktop client
@@ -54,7 +57,7 @@ jobs:
           $env:CHROME_TEST_EXE = "$env:LOCALAPPDATA\ChromiumAlpha\159.0.8154.112\chrome-win64\chrome.exe"
           go test -p 1 -count=1 -timeout 180s -v ./internal/element/...
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          go test -p 1 -count=1 -timeout 180s ./internal/browser ./internal/steps .
+          go test -p 1 -count=1 -timeout 180s ./internal/browser ./internal/steps ./internal/scripts .
       - uses: actions/upload-artifact@v6
         with:
           name: ChromiumAlpha

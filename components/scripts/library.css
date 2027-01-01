@@ -1,0 +1,51 @@
+.script-library {
+  width: min(850px, 92vw);
+  height: min(610px, 88vh);
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--text-primary);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 12px 36px #00000029;
+  font: 13px/20px "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+.script-library[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
+.script-library::backdrop { background: #0000004D; }
+.script-library :is(header,footer,.script-name,button) { display: flex; align-items: center; gap: 8px; }
+.script-library header { padding: 8px 12px 8px 18px; background: #F3F6FA; border-bottom: 1px solid var(--control-border); font-size: 14px; }
+.script-library header button { margin-left: auto; }
+.script-library button {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  justify-content: center;
+  cursor: pointer;
+}
+.script-library button:hover { background: var(--control-hover); }
+.script-library button:focus-visible { outline: 2px solid var(--focus); }
+.script-library button:disabled { color: var(--icon-disabled); cursor: default; }
+.script-library button svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.script-library header button, .script-library nav button:not(.new) { background: transparent; border: none; padding: 8px; }
+.script-library header button:hover, .script-library nav button:not(.new):hover { background: var(--control-hover); }
+.script-library .script-body { display: grid; grid-template-columns: 23% minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+.script-library nav { overflow: auto; padding: 14px 10px; background: var(--panel-background); border-right: 1px solid var(--divider); }
+.script-library nav button { width: 100%; justify-content: flex-start; margin-bottom: 4px; }
+.script-library nav button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.script-library nav .new { margin-bottom: 12px; justify-content: center; }
+.script-library nav button:not(.new)[aria-pressed=true] { color: var(--accent-pressed); background: var(--accent-background); }
+.script-library .workspace.parameters { display: grid; grid-template-rows: auto minmax(120px,1fr) minmax(68px,23%); place-items: stretch; gap: 14px; padding: 16px 20px; color: inherit; text-align: left; }
+.script-library .script-name { align-items: flex-end; }
+.script-library .param-field { flex: 1; }
+.script-library .output { padding: 8px 12px; background: #F3F6FA; border: 1px solid var(--divider); border-radius: 7px; overflow: auto; color: var(--text-secondary); }
+.script-library pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0 8px; color: var(--text-primary); }
+.script-library footer { background: var(--panel-background); padding: 12px 18px; border-top: 1px solid var(--divider); }
+.script-library footer span { margin-right: auto; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.script-library .primary:enabled { color: white; background: var(--accent); border-color: var(--accent); }
+.script-library .primary:enabled:hover { background: var(--accent-hover); }
+.script-library .danger, .script-library [role=alert] { color: var(--danger); }
+.script-library .danger:hover { background: var(--danger-background); }

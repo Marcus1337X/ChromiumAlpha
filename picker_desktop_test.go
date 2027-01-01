@@ -58,13 +58,52 @@ func TestPickerDesktopReturn(t *testing.T) {
 			result <- err
 			return
 		}
-		result <- exerciseDuplicateButtons(ctx, a, site.URL+"/duplicates")
+		if err := exerciseDuplicateButtons(ctx, a, site.URL+"/duplicates"); err != nil {
+			result <- err
+			return
+		}
+		result <- exerciseScriptLibrary(ctx)
 	}
 	if err := wails.Run(options); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-result; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func exerciseScriptLibrary(ctx context.Context) error {
+	done := make(chan string, 1)
+	defer wr.EventsOnce(ctx, "script-ui-result", func(data ...interface{}) { done <- fmt.Sprint(data[0]) })()
+	wr.WindowExecJS(ctx, `(async()=>{
+	  const wait=async (fn,label)=>{
+	    for(let i=0;i<100;i++){
+	      const error=document.querySelector('.script-library [role=alert]')
+	      if(error)throw Error(error.textContent+' '+document.querySelector('.script-library .output').innerText)
+	      const item=fn();if(item)return item
+	      await new Promise(r=>setTimeout(r,60))
+	    }
+	    throw Error('missing '+label)
+	  }
+	  const click=async label=>(await wait(()=>[...document.querySelectorAll('button:enabled')].find(b=>b.textContent.trim()===label),label)).click()
+	  document.querySelector('.node-name[title="打开网页"]').click()
+	  await click('插入脚本')
+	  await click('新建脚本')
+	  await click('测试运行')
+	  await wait(()=>document.querySelector('.script-library pre')?.textContent==='你好，ChromiumAlpha','return')
+	  await click('保存并插入')
+	  await wait(()=>document.querySelector('input[inputmode=url]')?.value.includes('{{脚本:脚本01}}'),'insert')
+	  window.runtime.EventsEmit('script-ui-result','ok')
+	})().catch(e=>window.runtime.EventsEmit('script-ui-result',String(e)))`)
+	select {
+	case value := <-done:
+		if value != "ok" {
+			return errors.New(value)
+		}
+		fmt.Println("PASS script UI: test, save and insert")
+		return nil
+	case <-time.After(12 * time.Second):
+		return errors.New("script UI timed out")
 	}
 }
 

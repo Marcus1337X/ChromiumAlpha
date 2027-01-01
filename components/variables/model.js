@@ -15,6 +15,7 @@ export function nextName(flow, prefix) {
 
 export function nameError(flow, name, previous) {
   if (!name) return '请输入变量名称'
+  if (name.startsWith('脚本:')) return '变量名称不能以「脚本:」开头'
   if (/[{}\r\n]/.test(name)) return '变量名称不能包含花括号或换行'
   if (name !== previous && definitions(flow).some(item => item.name === name)) return '变量名称已存在'
   return ''

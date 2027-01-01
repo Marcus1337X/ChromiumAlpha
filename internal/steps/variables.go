@@ -14,11 +14,30 @@ type Preset struct {
 // An absent entry has been deleted. A nil value is waiting for acquisition.
 type Variables map[string]*string
 
+type Inputs struct {
+	Variables
+	Script func(string) (string, error)
+}
+
+const scriptPrefix = "脚本:"
+
+func UsesScripts(nodes []Node) bool {
+	for _, n := range nodes {
+		if strings.Contains(n.Text, "{{"+scriptPrefix) || strings.Contains(n.URL, "{{"+scriptPrefix) || strings.Contains(n.Find, "{{"+scriptPrefix) {
+			return true
+		}
+	}
+	return false
+}
+
 var reference = regexp.MustCompile(`\{\{([^{}\r\n]+)\}\}`)
 
 func NewVariables(presets []Preset, nodes []Node) (Variables, error) {
 	vars := Variables{}
 	add := func(name string, value *string) error {
+		if strings.HasPrefix(name, scriptPrefix) {
+			return fmt.Errorf("变量名称不能以「脚本:」开头")
+		}
 		if name == "" || strings.TrimSpace(name) != name || strings.ContainsAny(name, "{}\r\n") {
 			return fmt.Errorf("请填写有效的变量名称")
 		}
@@ -56,14 +75,19 @@ func NewVariables(presets []Preset, nodes []Node) (Variables, error) {
 }
 
 // Only parse the original template. Browser data may itself contain braces.
-func (v Variables) Expand(template string) (string, error) {
+func (in Inputs) Expand(template string) (string, error) {
 	var err error
 	result := reference.ReplaceAllStringFunc(template, func(token string) string {
 		if err != nil {
 			return ""
 		}
 		name := token[2 : len(token)-2]
-		value, ok := v[name]
+		if script, ok := strings.CutPrefix(name, scriptPrefix); ok {
+			var output string
+			output, err = in.Script(script)
+			return output
+		}
+		value, ok := in.Variables[name]
 		if !ok {
 			err = fmt.Errorf("变量「%s」不存在", name)
 			return ""
@@ -77,7 +101,8 @@ func (v Variables) Expand(template string) (string, error) {
 	return result, err
 }
 
-func (v Variables) Apply(n Node) error {
+func (in Inputs) Apply(n Node) error {
+	v := in.Variables
 	name := n.Variable
 	current, exists := v[name]
 	if !exists {
@@ -97,7 +122,7 @@ func (v Variables) Apply(n Node) error {
 	var find string
 	if n.Name == ReplaceVariable {
 		var err error
-		find, err = v.Expand(n.Find)
+		find, err = in.Expand(n.Find)
 		if err != nil {
 			return err
 		}
@@ -108,7 +133,7 @@ func (v Variables) Apply(n Node) error {
 			return nil
 		}
 	}
-	value, err := v.Expand(n.Text)
+	value, err := in.Expand(n.Text)
 	if err != nil {
 		return err
 	}

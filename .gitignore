@@ -2,6 +2,7 @@ node_modules/
 /dist/
 /internal/element/recorder.gen.js
 /internal/element/queries.gen.js
+/internal/scripts/python-*-embed-amd64.zip
 /build/bin/
 /wailsjs/
 /ChromiumAlpha.exe

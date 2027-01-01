@@ -36,11 +36,12 @@ func (a *App) execute(t *task) error {
 		node := t.pending[0]
 		a.report(t, "running", "执行 "+node.DisplayName())
 		var err error
+		inputs := steps.Inputs{Variables: t.variables, Script: a.scriptResolver(t)}
 		switch node.Name {
 		case steps.Open:
-			node.URL, err = t.variables.Expand(node.URL)
+			node.URL, err = inputs.Expand(node.URL)
 		case steps.TypeText:
-			node.Text, err = t.variables.Expand(node.Text)
+			node.Text, err = inputs.Expand(node.Text)
 			if err == nil && node.Text == "" {
 				err = fmt.Errorf("输入内容为空")
 			}
@@ -50,7 +51,7 @@ func (a *App) execute(t *task) error {
 		}
 		switch node.Name {
 		case steps.AppendVariable, steps.ReplaceVariable, steps.ClearVariable, steps.DeleteVariable:
-			err = t.variables.Apply(node)
+			err = inputs.Apply(node)
 		case steps.ReadText, steps.ReadURL, steps.ReadTitle:
 			var value string
 			value, err = steps.Read(t.ctx, a.manager.Active(), node)

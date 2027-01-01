@@ -27,6 +27,7 @@ type App struct {
 	pickBrowser  browser.Manager
 	mu           sync.Mutex
 	job          *task
+	testing      context.CancelFunc
 	picker       *elementTask
 	resetting    bool
 	latest       atomic.Pointer[status]
@@ -43,6 +44,7 @@ type task struct {
 	logs      []string
 	progress  string
 	variables steps.Variables
+	scripts   map[string]string
 }
 
 func (a *App) save(name string, data []byte) error {
@@ -81,6 +83,9 @@ func (a *App) ResetState() error {
 		return errors.New("正在重置软件状态")
 	}
 	a.resetting = true
+	if a.testing != nil {
+		a.testing()
+	}
 	a.stopPicker()
 	t := a.job
 	a.mu.Unlock()
@@ -104,6 +109,9 @@ func (a *App) ResetState() error {
 func (a *App) Start(flow, data string, headless bool, presets []steps.Preset) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.testing != nil {
+		return errors.New("请先停止脚本测试")
+	}
 	if a.picker != nil {
 		return errors.New("请先结束拾取或测试定位")
 	}
@@ -130,6 +138,17 @@ func (a *App) Start(flow, data string, headless bool, presets []steps.Preset) er
 	ctx, cancel := context.WithCancel(context.Background())
 	t := &task{ctx: ctx, cancel: cancel, done: make(chan struct{}), commands: make(chan string, 1), flow: flow, headless: headless, pending: nodes}
 	t.variables = variables
+	if steps.UsesScripts(nodes) {
+		list, err := a.Scripts()
+		if err != nil {
+			cancel()
+			return err
+		}
+		t.scripts = make(map[string]string, len(list))
+		for _, s := range list {
+			t.scripts[s.Name] = s.Code
+		}
+	}
 	a.job = t
 	go a.run(t)
 	return nil
@@ -158,6 +177,7 @@ func (a *App) Control(flow, command string) error {
 }
 
 func (a *App) shutdown() {
+	a.StopScript()
 	a.mu.Lock()
 	a.stopPicker()
 	t := a.job

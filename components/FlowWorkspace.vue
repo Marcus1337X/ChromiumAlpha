@@ -1,5 +1,6 @@
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, defineAsyncComponent } from 'vue'
+import { editor, loadScripts } from './scripts/library.js'
 import { api, busy, status, notify } from './execution.js'
 import EmptyFlow from './EmptyFlow.vue'
 import FlowPanels from './FlowPanels.vue'
@@ -8,6 +9,7 @@ import FlowSwitcher from './FlowSwitcher.vue'
 import { categories } from './nodes/operations.js'
 
 const limit = 10
+const ScriptLibrary = defineAsyncComponent(() => import('./scripts/ScriptLibrary.vue'))
 const flows = ref([])
 const active = ref(null)
 let saving = Promise.resolve()
@@ -39,6 +41,7 @@ onMounted(async () => {
         }
       }
     }
+    await loadScripts()
   } catch (error) {
     notify(error)
   }
@@ -69,6 +72,7 @@ function remove(index) {
       </FlowControls>
     </FlowPanels>
   </section>
+  <ScriptLibrary v-if="editor" :flows="flows" />
 </template>
 
 <style scoped>

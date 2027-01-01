@@ -1,0 +1,44 @@
+package main
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Marcus1337X/ChromiumAlpha/internal/steps"
+)
+
+func TestScriptFlow(t *testing.T) {
+	events := make(chan status, 10)
+	a := &App{dir: t.TempDir(), emit: func(key string, data any) {
+		if key == "execution" {
+			events <- data.(status)
+		}
+	}}
+	defer a.shutdown()
+	if err := a.SaveScripts([]Script{{Name: "编号", Code: "import uuid\ndef main(): return str(uuid.uuid4())"}}); err != nil {
+		t.Fatal(err)
+	}
+	nodes := `[{"name":"追加变量","variable":"内容","mode":"append","text":"{{脚本:编号}}/{{脚本:编号}}/{{姓名}}"},{"name":"暂停环境"}]`
+	if err := a.Start("test", nodes, false, []steps.Preset{{Name: "内容"}, {Name: "姓名", Value: "{{脚本:其他}}"}}); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		select {
+		case s := <-events:
+			if s.State == "running" {
+				continue
+			}
+			if s.State != "paused" {
+				t.Fatal(s.Logs)
+			}
+			parts := strings.Split(*s.Variables["内容"], "/")
+			if len(parts) != 3 || parts[0] != parts[1] || len(parts[0]) != 36 || parts[2] != "{{脚本:其他}}" {
+				t.Fatal(parts)
+			}
+			return
+		case <-time.After(10 * time.Second):
+			t.Fatal("flow did not pause")
+		}
+	}
+}
