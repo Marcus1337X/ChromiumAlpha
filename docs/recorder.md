@@ -9,7 +9,7 @@
 - [浏览器管理器](../internal/browser/manager.go) 为拾取单独使用 picker-profile 有头实例。仅列出该实例里的 HTTP(S) 页面。多页时明确选取 target，临时 session 用 WithDetachOnCancel 保留原页。目标隐藏、文档变化、执行上下文失效或超时会使拾取失效。执行只在流程的自动化标签页中查找。两个实例的重置操作互不影响。
 - [CDP 适配](../internal/element/world.go) 使用 Page.getFrameTree、Page.createIsolatedWorld、DOM.enable、Overlay.enable 和 Overlay.setInspectMode。监听 inspectNodeRequested、inspectModeCanceled 及文档变化。退出时 mode 为 none，同时传入 Chrome 需要的 highlightConfig。DOM.describeNode、DOM.resolveNode 和 Runtime.callFunctionOn 把真实节点交给当前文档的隔离环境。目标高亮 450 毫秒后复核。对象组释放时清除临时节点。
 - [定位器](../internal/element/locator.js) 用同一引擎完成拾取反查、测试和回放。等待保留直接命中的对象。身份信息使用标签、类型、角色、关联文字、名称、稳定标识等。标签文字只作证据，不声称是完整的无障碍名称。查询必须位于原来的来源、路径、表单或业务行。列表缺少业务键时，可使用同行唯一的静态文字。无法区分的重复目标保存为待确认，禁止执行。低可靠目标提示测试定位。URL 不保存查询串或片段，不能区分仅通过这些字段切换且身份完全相同的页面。
-- [执行器](../engine.go) 调用 [时间与页面等待](../internal/steps/wait.go) 或 [元素等待](../internal/element/wait.go)。流程停止通过上下文取消。时间等待的暂停即时保留剩余时长，其余等待遵循原有节点间暂停规则。元素等待每 150 毫秒检查一次，5 秒共用一个截止时间，不滚动、不聚焦、不写入。隐藏仍算存在，允许明确记录初始未出现。
+- [执行器](../engine.go) 调用 [时间与页面等待](../internal/steps/wait.go) 或 [元素等待](../internal/element/wait.go)。流程停止通过上下文取消。时间等待的暂停即时保留剩余时长，其余等待遵循原有节点间暂停规则。元素等待每 150 毫秒检查一次，默认限时 30 秒，不滚动、不聚焦、不写入。隐藏仍算存在，允许明确记录初始未出现。
 
 定位评分参考 [Playwright selectorGenerator.ts](https://github.com/microsoft/playwright/blob/caf60ae7e953a04aca123fe2a356d2b2d7a81c00/packages/injected/src/selectorGenerator.ts)（Copyright Microsoft Corporation，[Apache-2.0](../internal/element/upstream/PUPPETEER-LICENSE)），按测试属性、无障碍信息、文字与结构等证据排序，降低位置索引的优先级。使用 [Finder](https://github.com/antonmedv/finder) 4.0.2 补充 CSS，MIT 许可随生成脚本分发。不依赖 Playwright 运行时。
 
@@ -31,7 +31,7 @@ Go 层通过 Pick 按意图修正目标，Probe 只读返回匹配数、冲突�
 | dragStart、dragEnd | 分别拾取。按下后定位终点，移动后再次验证，失败时取消拖动并释放鼠标 |
 | appear、gone | 只观察存在性，不自动提升到交互控件 |
 
-[动作准备](../internal/element/prepare.go) 与[执行](../internal/element/actions.go) 共用 5 秒预算。必要时滚动，确认节点有布局区域，按所属视口裁剪并逐层换算坐标。两次采样间隔 40 毫秒，容差 1 CSS 像素。验证目标身份、遮挡和独立子控件，禁止脚本强制点击。确认前的短暂重建可重查，发出后失联不重发。调用方取消当前上下文后，恢复时须重新准备目标。通用动作不新增流程类型。
+[动作准备](../internal/element/prepare.go) 与[执行](../internal/element/actions.go) 共用[全局默认超时](../internal/timeout/timeout.go)，默认 30 秒。必要时滚动，确认节点有布局区域，按所属视口裁剪并逐层换算坐标。两次采样间隔 40 毫秒，容差 1 CSS 像素。验证目标身份、遮挡和独立子控件，禁止脚本强制点击。确认前的短暂重建可重查，发出后失联不重发。调用方取消当前上下文后，恢复时须重新准备目标。通用动作不新增流程类型。
 
 ## 上游与可重复构建
 

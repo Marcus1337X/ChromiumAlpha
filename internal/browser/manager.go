@@ -13,15 +13,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 )
 
-const (
-	startTimeout = 45 * time.Second
-	closeTimeout = 5 * time.Second
-)
+const closeTimeout = 5 * time.Second
 
 // Manager owns one Chrome process and its initial automation target.
 // Calls to Ensure and Close must be serialized by the caller.
@@ -78,7 +76,7 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		chromedp.Flag("load-extension", extension),
 		chromedp.ExecPath(executable),
 		chromedp.UserDataDir(profile),
-		chromedp.StartTimeout(startTimeout),
+		chromedp.StartTimeout(timeout.Default),
 		chromedp.Flag("no-first-run", true),
 		// Chrome for Testing omits its test banner in this launch mode.
 		chromedp.Flag("test-type", "gpu"),
@@ -132,7 +130,7 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 }
 
 func openStartPage(parent context.Context) error {
-	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
+	ctx, cancel := context.WithTimeout(parent, timeout.Default)
 	defer cancel()
 	if err := showStartPage(ctx); err != nil {
 		return err

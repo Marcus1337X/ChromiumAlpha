@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 )
 
 // Wait observes DOM membership. A hidden element is still present.
@@ -14,7 +16,7 @@ func Wait(flow, tab context.Context, s *Spec, intent string) (string, error) {
 	if err := s.Validate(intent); err != nil {
 		return "", err
 	}
-	ctx, cancel := context.WithTimeout(tab, 5*time.Second)
+	ctx, cancel := context.WithTimeout(tab, timeout.Default)
 	defer cancel()
 	stop := context.AfterFunc(flow, cancel)
 	defer stop()

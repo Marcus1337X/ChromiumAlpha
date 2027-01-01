@@ -10,6 +10,7 @@ import (
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element"
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element/keyboard"
 	"github.com/Marcus1337X/ChromiumAlpha/internal/steps"
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 	"github.com/chromedp/chromedp"
 )
 
@@ -96,6 +97,9 @@ func (a *App) execute(t *task) error {
 			if note != "" {
 				a.report(t, "running", note)
 			}
+		}
+		if err == context.DeadlineExceeded {
+			return fmt.Errorf("%s：操作超时（%d 秒）", node.DisplayName(), timeout.Default/time.Second)
 		}
 		if err != nil {
 			return fmt.Errorf("%s：%w", node.DisplayName(), err)

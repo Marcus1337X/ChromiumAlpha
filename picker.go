@@ -12,6 +12,7 @@ import (
 	"github.com/Marcus1337X/ChromiumAlpha/internal/browser"
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element"
 	"github.com/Marcus1337X/ChromiumAlpha/internal/steps"
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 	protocol "github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/page"
@@ -165,7 +166,7 @@ func (a *App) ElementTask(token, data string, probe bool, pageID string) (reply 
 	tab, detach := browser.AttachTab(root, selected)
 	duration := 90 * time.Second
 	if probe {
-		duration = 5 * time.Second
+		duration = timeout.Default
 	}
 	ctx, cancel := context.WithTimeout(tab, duration)
 	p := &elementTask{token, cancel, make(chan struct{})}

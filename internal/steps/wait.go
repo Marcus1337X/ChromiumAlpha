@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 	"github.com/chromedp/chromedp"
 )
 
@@ -59,7 +60,7 @@ func WaitLoaded(flow, tab context.Context) error {
 	if tab == nil {
 		return errors.New("请先启动环境")
 	}
-	ctx, cancel := context.WithTimeout(tab, 30*time.Second)
+	ctx, cancel := context.WithTimeout(tab, timeout.Default)
 	defer cancel()
 	stop := context.AfterFunc(flow, cancel)
 	defer stop()

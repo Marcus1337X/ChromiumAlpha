@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 )
@@ -33,7 +33,7 @@ func (m *Manager) ResetPicker(profile string) error {
 	if root == nil {
 		return m.Reset(profile)
 	}
-	ctx, cancel := context.WithTimeout(root, 45*time.Second)
+	ctx, cancel := context.WithTimeout(root, timeout.Default)
 	defer cancel()
 	tabs, err := chromedp.Targets(ctx)
 	if err != nil {
@@ -63,7 +63,7 @@ func (m *Manager) ResetPicker(profile string) error {
 
 // Unload the old document before clearing site data so it cannot write data back.
 func clearRunning(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, timeout.Default)
 	defer cancel()
 	if err := showStartPage(ctx); err != nil {
 		return err

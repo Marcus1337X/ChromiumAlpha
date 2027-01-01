@@ -1,6 +1,7 @@
 package element
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -53,13 +54,15 @@ func TestClickKeepsBusinessRowScope(t *testing.T) {
 func TestClickWaitsForReadinessAndRejectsCoveredTarget(t *testing.T) {
 	ctx := session(t)
 	button := pick(t, ctx, "form button", "click")
-	check(t, ctx, `(()=>{const b=document.querySelector('form button');b.disabled=true;setTimeout(()=>{b.disabled=false;b.animate([{transform:'translateX(30px)'},{transform:'none'}],200)},200);return true})()`)
+	check(t, ctx, `(()=>{const b=document.querySelector('form button');b.disabled=true;setTimeout(()=>{b.disabled=false;b.animate([{transform:'translateX(30px)'},{transform:'none'}],200)},5500);return true})()`)
 	if err := Execute(ctx, button, ""); err != nil {
 		t.Fatal("button did not become ready", err)
 	}
 	check(t, ctx, "counts.submit===1")
 	check(t, ctx, `(document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;z-index:99999;background:#fff"></div>'),true)`)
-	if err := Execute(ctx, button, ""); err == nil {
+	blocked, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := Execute(blocked, button, ""); err == nil {
 		t.Fatal("covered target was activated")
 	}
 	check(t, ctx, "counts.submit===1 && counts.click===1")
@@ -101,7 +104,9 @@ func TestInputRejectsReadOnlyAndFocusReplacement(t *testing.T) {
 	ctx := session(t)
 	field := pick(t, ctx, "input", "input")
 	check(t, ctx, `(query.readOnly=true,true)`)
-	if err := Execute(ctx, field, "must-not-write"); err == nil {
+	readOnly, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := Execute(readOnly, field, "must-not-write"); err == nil {
 		t.Fatal("read-only field accepted input")
 	}
 	check(t, ctx, `query.value==="" && counts.submit===0`)

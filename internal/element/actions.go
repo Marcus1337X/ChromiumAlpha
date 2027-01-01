@@ -3,12 +3,14 @@ package element
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"strconv"
 	"time"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element/keyboard"
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
@@ -86,11 +88,15 @@ func Execute(tab context.Context, s *Spec, value string) (err error) {
 	if s.Intent == "input" || s.Intent == "clear" {
 		return Keyboard(tab, s, keyboard.Request{Text: value, Clear: s.Intent == "clear"})
 	}
-	ctx, cancel := context.WithTimeout(tab, 5*time.Second)
+	ctx, cancel := context.WithTimeout(tab, timeout.Default)
 	defer cancel()
 	start := time.Now()
+	stage := "定位目标"
 	defer func() {
-		slog.Debug("element action", "intent", s.Intent, "elapsed", time.Since(start), "uncertain", errors.Is(err, uncertain), "success", err == nil)
+		if errors.Is(err, context.DeadlineExceeded) && tab.Err() == nil {
+			err = fmt.Errorf("%s超时（%d 秒）", stage, timeout.Default/time.Second)
+		}
+		slog.Debug("element action", "stage", stage, "intent", s.Intent, "elapsed", time.Since(start), "uncertain", errors.Is(err, uncertain), "success", err == nil)
 	}()
 	var wheel input.DispatchMouseEventParams
 	switch s.Intent {
@@ -122,6 +128,7 @@ func Execute(tab context.Context, s *Spec, value string) (err error) {
 		return err
 	}
 	defer p.route.close()
+	stage = "移动鼠标"
 	switch s.Intent {
 	case "hover", "move":
 		return p.approach(ctx)
@@ -129,8 +136,10 @@ func Execute(tab context.Context, s *Spec, value string) (err error) {
 		if err = p.approach(ctx); err != nil {
 			return err
 		}
+		stage = "发送点击事件"
 		return p.click(ctx)
 	default:
+		stage = "滚动网页"
 		return wheelAt(ctx, p.point.center(), wheel.DeltaX, wheel.DeltaY)
 	}
 }

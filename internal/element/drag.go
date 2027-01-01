@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element/motion"
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 )
@@ -16,7 +17,7 @@ func Drag(tab context.Context, source, destination *Spec) (err error) {
 	if err := destination.Validate("dragEnd"); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(tab, 9*time.Second)
+	ctx, cancel := context.WithTimeout(tab, timeout.Default)
 	defer cancel()
 	from, err := prepare(ctx, source)
 	if err != nil {

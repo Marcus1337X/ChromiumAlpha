@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element/keyboard"
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 	"github.com/chromedp/cdproto/dom"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/chromedp"
@@ -50,7 +51,7 @@ func Keyboard(tab context.Context, s *Spec, req keyboard.Request) (err error) {
 	if s != nil && s.Intent != mode {
 		return reason("INVALID_RULE")
 	}
-	setup := time.AfterFunc(5*time.Second, cancel)
+	setup := time.AfterFunc(timeout.Default, cancel)
 	defer setup.Stop()
 	if _, err = chromedp.Call(ctx, emulation.SetFocusEmulationEnabled, emulation.SetFocusEmulationEnabledParams{Enabled: true}); err != nil {
 		return errors.New("无法聚焦流程网页")

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
@@ -16,7 +17,7 @@ func Navigate(flow, page context.Context, node Node) error {
 	if page == nil {
 		return errors.New("请先启动环境")
 	}
-	ctx, cancel := context.WithTimeout(page, 30*time.Second)
+	ctx, cancel := context.WithTimeout(page, timeout.Default)
 	defer cancel()
 	stop := context.AfterFunc(flow, cancel)
 	defer stop()

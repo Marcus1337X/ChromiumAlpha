@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element/motion"
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
@@ -40,7 +41,7 @@ func wheelAt(ctx context.Context, at motion.Point, dx, dy float64) error {
 	})
 }
 func Wheel(tab context.Context, delta float64) error {
-	ctx, cancel := context.WithTimeout(tab, 3*time.Second)
+	ctx, cancel := context.WithTimeout(tab, timeout.Default)
 	defer cancel()
 	w, err := enter(ctx)
 	if err != nil {
