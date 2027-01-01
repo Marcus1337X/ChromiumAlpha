@@ -10,6 +10,7 @@ import (
 )
 
 type Node struct {
+	Variable    string        `json:"variable"`
 	ID          int           `json:"id"`
 	Name        string        `json:"name"`
 	Label       string        `json:"label"`
@@ -34,31 +35,37 @@ func (n Node) DisplayName() string {
 }
 
 const (
-	Launch      = "启动环境"
-	Pause       = "暂停环境"
-	Stop        = "停止环境"
-	Reset       = "重置环境"
-	Open        = "打开网页"
-	Reload      = "刷新网页"
-	Back        = "页面后退"
-	Forward     = "页面前进"
-	Delay       = "时间等待"
-	Loaded      = "页面加载"
-	Appear      = "元素出现"
-	Gone        = "元素消失"
-	TypeText    = "输入文本"
-	ClearText   = "清空文本"
-	SingleKey   = "单个按键"
-	KeyCombo    = "组合按键"
-	Click       = "左键单击"
-	DoubleClick = "左键双击"
-	RightClick  = "右键单击"
-	Hover       = "鼠标悬停"
-	Scroll      = "鼠标滚动"
-	Drag        = "鼠标拖拽"
+	Launch         = "启动环境"
+	Pause          = "暂停环境"
+	Stop           = "停止环境"
+	Reset          = "重置环境"
+	Open           = "打开网页"
+	Reload         = "刷新网页"
+	Back           = "页面后退"
+	Forward        = "页面前进"
+	Delay          = "时间等待"
+	Loaded         = "页面加载"
+	Appear         = "元素出现"
+	Gone           = "元素消失"
+	TypeText       = "输入文本"
+	ClearText      = "清空文本"
+	SingleKey      = "单个按键"
+	KeyCombo       = "组合按键"
+	Click          = "左键单击"
+	DoubleClick    = "左键双击"
+	RightClick     = "右键单击"
+	Hover          = "鼠标悬停"
+	Scroll         = "鼠标滚动"
+	Drag           = "鼠标拖拽"
+	ReadText       = "获取文本"
+	ReadURL        = "获取网址"
+	ReadTitle      = "获取标题"
+	SetVariable    = "设置变量"
+	ClearVariable  = "清空变量"
+	DeleteVariable = "删除变量"
 )
 
-var Intents = map[string]string{Appear: "appear", Gone: "gone", TypeText: "input", ClearText: "clear", Click: "click", DoubleClick: "doubleClick", RightClick: "rightClick", Hover: "hover", Drag: "dragStart"}
+var Intents = map[string]string{ReadText: "read", Appear: "appear", Gone: "gone", TypeText: "input", ClearText: "clear", Click: "click", DoubleClick: "doubleClick", RightClick: "rightClick", Hover: "hover", Drag: "dragStart"}
 
 func (n Node) webAddress() string {
 	addr := strings.TrimSpace(n.URL)
@@ -83,7 +90,7 @@ func (n Node) webAddress() string {
 func Validate(nodes []Node) error {
 	for i, node := range nodes {
 		switch node.Name {
-		case Launch, Pause, Stop, Reset, Reload, Back, Forward, Loaded:
+		case Launch, Pause, Stop, Reset, Reload, Back, Forward, Loaded, ReadURL, ReadTitle, SetVariable, ClearVariable, DeleteVariable:
 		case Delay:
 			if _, _, err := node.bounds(); err != nil {
 				return fmt.Errorf("第 %d 步「%s」：%w", i+1, node.DisplayName(), err)
@@ -111,7 +118,7 @@ func Validate(nodes []Node) error {
 				continue
 			}
 			fallthrough
-		case Appear, Gone, Click, DoubleClick, RightClick, Hover:
+		case ReadText, Appear, Gone, Click, DoubleClick, RightClick, Hover:
 			if err := node.Element.Validate(Intents[node.Name]); err != nil {
 				return fmt.Errorf("第 %d 步「%s」：%w", i+1, node.DisplayName(), err)
 			}
@@ -119,7 +126,7 @@ func Validate(nodes []Node) error {
 			if strings.TrimSpace(node.URL) == "" {
 				return fmt.Errorf("第 %d 步「%s」：请输入网页地址", i+1, node.DisplayName())
 			}
-			if node.webAddress() == "" {
+			if !reference.MatchString(node.URL) && node.webAddress() == "" {
 				return fmt.Errorf("第 %d 步「%s」：请输入有效网址，例如 example.com", i+1, node.DisplayName())
 			}
 		default:

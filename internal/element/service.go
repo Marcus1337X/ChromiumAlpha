@@ -149,6 +149,26 @@ func (w world) resolve(ctx context.Context, s *Spec, phase string) (Report, erro
 	return r, nil
 }
 
+func ReadText(ctx context.Context, s *Spec) (string, error) {
+	if err := s.Validate("read"); err != nil {
+		return "", err
+	}
+	var route route
+	defer route.close()
+	f, local, err := route.follow(ctx, s)
+	if err != nil {
+		return "", err
+	}
+	r, err := f.resolve(f.ctx, local, "read")
+	if err != nil {
+		return "", err
+	}
+	if r.Code != "OK" {
+		return "", reason(r.Code)
+	}
+	return r.Value, nil
+}
+
 func Probe(ctx context.Context, s *Spec, intent string) (Report, error) {
 	if err := s.Validate(intent); err != nil {
 		return Report{}, err

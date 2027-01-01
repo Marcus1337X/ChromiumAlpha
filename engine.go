@@ -37,6 +37,26 @@ func (a *App) execute(t *task) error {
 		a.report(t, "running", "执行 "+node.DisplayName())
 		var err error
 		switch node.Name {
+		case steps.Open:
+			node.URL, err = t.variables.Expand(node.URL)
+		case steps.TypeText:
+			node.Text, err = t.variables.Expand(node.Text)
+			if err == nil && node.Text == "" {
+				err = fmt.Errorf("输入内容为空")
+			}
+		}
+		if err != nil {
+			return fmt.Errorf("%s：%w", node.DisplayName(), err)
+		}
+		switch node.Name {
+		case steps.SetVariable, steps.ClearVariable, steps.DeleteVariable:
+			err = t.variables.Apply(node)
+		case steps.ReadText, steps.ReadURL, steps.ReadTitle:
+			var value string
+			value, err = steps.Read(t.ctx, a.manager.Active(), node)
+			if err == nil {
+				t.variables[node.Variable] = &value
+			}
 		case steps.Launch:
 			_, err = a.connect(t.headless)
 		case steps.Pause:

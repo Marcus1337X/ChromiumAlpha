@@ -2,8 +2,9 @@
 import { ref } from 'vue'
 import FlowSequence from './FlowSequence.vue'
 import OperationPicker from './OperationPicker.vue'
+import { nextName } from '../variables/model.js'
 
-const props = defineProps({ selected: Object, nodes: Array })
+const props = defineProps({ selected: Object, nodes: Array, flow: Object })
 const emit = defineEmits(['select'])
 const insertAt = defineModel('insertAt', Object)
 const menu = ref(null)
@@ -12,6 +13,7 @@ let target
 function addNode(operation) {
   const { list, index } = insertAt.value
   const node = { id: Date.now(), ...operation }
+  if (node.output) node.variable = nextName(props.flow, node.output)
   list.splice(index, 0, node)
   insertAt.value = null
   emit('select', null)

@@ -5,6 +5,29 @@ import (
 	"time"
 )
 
+func TestVariableReferences(t *testing.T) {
+	nodes := []Node{{Name: ReadURL, Variable: "网址"}}
+	if _, err := NewVariables([]Preset{{Name: "网址"}}, nodes); err == nil {
+		t.Fatal("duplicate accepted")
+	}
+	v, err := NewVariables([]Preset{{Name: "编号", Value: "{{网址}}"}}, nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = v.Expand("{{网址}}"); err == nil {
+		t.Fatal("used pending data")
+	}
+	if got, err := v.Expand("https://example.com/{{编号}}"); err != nil || got != "https://example.com/{{网址}}" {
+		t.Fatal(got, err)
+	}
+	if err = v.Apply(Node{Name: DeleteVariable, Variable: "编号"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = v.Expand("{{编号}}"); err == nil {
+		t.Fatal("used deleted data")
+	}
+}
+
 func TestDelay(t *testing.T) {
 	for _, value := range []string{"", "-1", "0.0001", "NaN", "1e3", "1s"} {
 		if _, err := (Node{Mode: "fixed", Seconds: value}).Duration(); err == nil {

@@ -1,15 +1,19 @@
 <script setup>
 import { ref, watch } from 'vue'
 import FlowIcon from './FlowIcon.vue'
+import NodeIcon from './nodes/NodeIcon.vue'
+import VariableList from './variables/VariableList.vue'
 import FlowNodes from './nodes/FlowNodes.vue'
 import { nodeLabel } from './nodes/operations.js'
 import NodeParameters from './parameters/NodeParameters.vue'
 
-const props = defineProps({ nodes: Array, active: Boolean })
+const props = defineProps({ flow: Object, active: Boolean })
+const variablesOpen = ref(false)
 const selectedNode = ref(null)
 const insertAt = ref(null)
 watch(() => props.active, active => {
   if (!active) {
+    variablesOpen.value = false
     selectedNode.value = null
     insertAt.value = null
   }
@@ -18,20 +22,26 @@ watch(() => props.active, active => {
 function onBackgroundClick(event) {
   if (event.target.closest('button, [popover], [role="dialog"]')) return
   if (insertAt.value !== null) insertAt.value = null
-  else if (!event.target.closest('aside')) selectedNode.value = null
+  else if (!event.target.closest('aside')) {
+    selectedNode.value = null
+    variablesOpen.value = false
+  }
 }
 </script>
 
 <template>
-  <div class="panels" :class="{ expanded: selectedNode }" @click="onBackgroundClick">
+  <div class="panels" :class="{ expanded: selectedNode || variablesOpen }" @click="onBackgroundClick">
     <section>
       <h2>
         <FlowIcon />
         流程编排
+        <button class="variables" :aria-pressed="variablesOpen" @click="variablesOpen = !variablesOpen; selectedNode = null; insertAt = null">
+          <NodeIcon icon="variable" />变量
+        </button>
       </h2>
       <div class="canvas">
-        <FlowNodes v-model:insert-at="insertAt" :nodes="nodes" :selected="selectedNode"
-                   @select="selectedNode = $event" />
+        <FlowNodes v-model:insert-at="insertAt" :nodes="flow.nodes" :flow="flow" :selected="selectedNode"
+                   @select="selectedNode = $event; variablesOpen = false" />
         <slot />
       </div>
       <svg v-if="selectedNode" class="collapse-hint" viewBox="0 0 20 20" aria-hidden="true">
@@ -39,8 +49,9 @@ function onBackgroundClick(event) {
       </svg>
     </section>
     <Transition name="settings" @before-leave="el => el.inert = true">
-      <aside v-if="selectedNode">
-        <h2>
+      <aside v-if="selectedNode || variablesOpen">
+        <h2 v-if="variablesOpen"><NodeIcon icon="variable" />变量列表</h2>
+        <h2 v-else>
           <svg viewBox="0 0 20 20" aria-hidden="true">
             <path d="M2 6h8m5 0h3M2 14h3m5 0h8" />
             <circle cx="12.5" cy="6" r="2.5" />
@@ -49,7 +60,8 @@ function onBackgroundClick(event) {
           参数设置
           <span :key="selectedNode.id" class="current-node" :title="nodeLabel(selectedNode)">{{ nodeLabel(selectedNode) }}</span>
         </h2>
-        <NodeParameters :key="selectedNode.id" :node="selectedNode" />
+        <VariableList v-if="variablesOpen" :flow="flow" />
+        <NodeParameters v-else :key="selectedNode.id" :node="selectedNode" :flow="flow" />
       </aside>
     </Transition>
   </div>
@@ -127,6 +139,7 @@ aside {
 }
 
 h2 {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -140,6 +153,24 @@ h2 {
   line-height: 20px;
 }
 
+.variables {
+  position: absolute;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.variables:hover { background: var(--control-hover); }
+.variables[aria-pressed=true] { background: var(--accent-background); color: var(--accent-pressed); }
+.variables[aria-pressed=true] svg { stroke: currentColor; }
 .current-node {
   min-width: 0;
   max-width: 50%;

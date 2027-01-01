@@ -2,6 +2,19 @@ package element
 
 import "testing"
 
+func TestReadLiveText(t *testing.T) {
+	ctx := session(t)
+	check(t, ctx, `(document.body.innerHTML='<p data-testid="price">旧价格</p><textarea name="note">old</textarea>',true)`)
+	price := pick(t, ctx, "p", "read")
+	note := pick(t, ctx, "textarea", "read")
+	check(t, ctx, `(document.querySelector('p').textContent='新价格',document.querySelector('textarea').value='  新值\n',true)`)
+	for spec, want := range map[*Spec]string{price: "新价格", note: "  新值\n"} {
+		if got, err := ReadText(ctx, spec); err != nil || got != want {
+			t.Fatalf("read %q, want %q: %v", got, want, err)
+		}
+	}
+}
+
 func TestPickerOrderListRerender(t *testing.T) {
 	ctx := session(t)
 	check(t, ctx, `(()=>{

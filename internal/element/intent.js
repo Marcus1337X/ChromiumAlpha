@@ -4,7 +4,7 @@ globalThis.intents ??= (() => {
   const editing = intent => intent === 'input' || intent === 'clear'
   const clicking = intent => ['click','doubleClick','rightClick'].includes(intent)
   const scrolling = intent => intent.startsWith('scroll') || intent.startsWith('pageScroll')
-  const observing = intent => intent === 'appear' || intent === 'gone'
+  const observing = intent => intent === 'appear' || intent === 'gone' || intent === 'read'
   function editable(n) {
     if (!n || n.readOnly || n.matches(':disabled,[aria-readonly=true]')) return false
     return n.isContentEditable || n.localName === 'textarea' ||

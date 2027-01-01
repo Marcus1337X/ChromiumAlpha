@@ -35,9 +35,10 @@ globalThis.locator ??= (() => {
     return cls.length ? '.' + cls.slice(0,3).join('.') : ''
   }
 
-  function differences(n, id) {
+  function differences(n, id, reading = false) {
     const actual = identity(n)
-    const fields = ['tag','type','role','label','name'].filter(k => actual[k] !== id[k])
+    const fields = ['tag','type','role','name'].filter(k => actual[k] !== id[k])
+    if (!reading && actual.label !== id.label) fields.push('label')
     if (id.key && actual.key !== id.key && (actual.key || (!id.label && !id.name))) fields.push('key')
     if (id.hint && hint(n) !== id.hint) fields.push('hint')
     if (id.domId && n.id !== id.domId) fields.push('domId')
@@ -53,9 +54,9 @@ globalThis.locator ??= (() => {
       .map(n => clean(n.textContent)).filter(s => safe(s) && !/^[\d\s.,%$¥]+$/.test(s))
   }
 
-  function anchors(node, id) {
+  function anchors(node, id, reading) {
     const tree = node.getRootNode()
-    const repeated = peers(tree,id).length > 1
+    const repeated = peers(tree,id,reading).length > 1
     let uncertain = false
     let parent = false
     const scope = []
@@ -68,7 +69,7 @@ globalThis.locator ??= (() => {
       else if (row) {
         const others = [...tree.querySelectorAll(n.localName)].filter(el => el !== n)
         const used = new Set(others.flatMap(labels))
-        const value = labels(n).find(text => !used.has(text))
+        const value = labels(n).find(text => !used.has(text) && (!reading || text !== clean(node.textContent)))
         if (value) scope.unshift({tag:n.localName, name:'$text', value})
         else if (repeated || !id.key) uncertain = true
       }
@@ -132,8 +133,8 @@ globalThis.locator ??= (() => {
     return nodes.filter(n => n instanceof Element && root.contains(n))
   }
 
-  function peers(root, id) {
-    const matches = [...root.querySelectorAll(CSS.escape(id.tag))].filter(n => !differences(n,id).length)
+  function peers(root, id, reading) {
+    const matches = [...root.querySelectorAll(CSS.escape(id.tag))].filter(n => !differences(n,id,reading).length)
     // A wrapper and its child often have identical text. Prefer the saved stable key
     // while it exists, and only consider missing keys when the original key is gone.
     if (id.key) {
@@ -176,21 +177,27 @@ globalThis.locator ??= (() => {
     const contextPath = roots.chain(node)
     if (!contextPath) return error('HOST_AMBIGUOUS')
     const id = identity(node)
+    // The output of a read is allowed to change between capture and replay.
+    const reading = intent === 'read'
+    if (reading) {
+      id.label = ''
+      if (safe(node.id) && !/\d{5,}|[a-f0-9]{8,}/i.test(node.id)) id.domId = node.id
+    }
     if (!id.label && !id.key && !id.name) id.hint = hint(node)
     else if (!id.key && peers(node.getRootNode(),id).length > 1) {
       // Only use explicit attributes to separate otherwise identical controls.
       const evidence = hint(node)
       if (evidence && !evidence.startsWith('.')) id.hint = evidence
     }
-    const {scope, uncertain} = anchors(node,id)
+    const {scope, uncertain} = anchors(node,id,reading)
     if (scope.length > 6) return error('PATH_DEPTH')
     let root = boundary(scope, contextPath)
     if (!root) return error('SCOPE_MISSING')
-    let matches = peers(root, id)
+    let matches = peers(root, id, reading)
     if (matches.length > 1 && safe(node.id) && !/\d{5,}|[a-f0-9]{8,}/i.test(node.id) &&
         root.querySelectorAll('#'+CSS.escape(node.id)).length === 1) {
       id.domId = node.id
-      matches = peers(root,id)
+      matches = peers(root,id,reading)
     }
     if (matches.length > 1 && scope.length < 6) {
       const region = distinguish(root,node,matches)
@@ -198,7 +205,7 @@ globalThis.locator ??= (() => {
         scope.push(region)
         root = boundary(scope,contextPath)
         if (!root) return error('SCOPE_MISSING')
-        matches = peers(root,id)
+        matches = peers(root,id,reading)
       }
     }
     const rules = []
@@ -213,6 +220,7 @@ globalThis.locator ??= (() => {
     if (scope.length || contextPath.length || !id.label && !id.key && !id.name)
       candidates.push({kind:'relative',order:8,segments:[CSS.escape(id.tag)]})
     for (const r of candidates) {
+      if (reading && (r.kind === 'text' || r.kind === 'aria')) continue
       if (!r.segments.length || r.segments.length > 16 || r.segments.some(s => !s || s.length > 1024 || sensitive.test(s))) continue
       if (rules.some(x => x.kind === r.kind && JSON.stringify(x.segments) === JSON.stringify(r.segments))) continue
       try {
@@ -224,7 +232,7 @@ globalThis.locator ??= (() => {
     if (!rules.length) return error('NO_SUPPORTED_SELECTOR')
     const kind = id.role === 'textbox' ? '输入框' : ({button:'按钮',link:'链接'})[id.role] || '元素'
     const anonymous = !id.label && !id.key && !id.name
-    const pending = (anonymous && !id.hint && !scope.length && intent !== 'appear' && intent !== 'gone') || uncertain || matches.length !== 1 || matches[0] !== node
+    const pending = (anonymous && !id.hint && !scope.length && !['appear','gone','read'].includes(intent)) || uncertain || matches.length !== 1 || matches[0] !== node
     const confidence = pending ? 'pending' : anonymous ? 'weak' :
       positional(rules[0]) ? 'weak' : id.key && !scope.some(a => a.name === '$text') ? 'high' : 'medium'
     const spec = {
@@ -286,7 +294,7 @@ globalThis.locator ??= (() => {
       if (differences(current,spec.identity).length) return error('IDENTITY_CONFLICT')
       return describe(current,spec.intent)
     }
-    let candidates = peers(root,spec.identity)
+    let candidates = peers(root,spec.identity,spec.intent === 'read')
     if (spec.position) {
       if (candidates.length !== spec.position.count) return error('COUNT_CHANGED',candidates.length)
       candidates = [candidates[spec.position.index-1]]
@@ -317,6 +325,10 @@ globalThis.locator ??= (() => {
     if (phase === 'verify' && current !== node) return error('REPLACED')
     if (phase === 'capture' && current !== node && (current?.isConnected || spec.confidence === 'weak')) return error('REPLACED')
     current = node
+    if (phase === 'read') {
+      const value = node.matches('input,textarea,select') ? node.value : node.innerText ?? node.textContent
+      return {code:'OK',count:1,rule,value}
+    }
     return describe(node,spec.intent,rule)
   }
 

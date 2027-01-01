@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sync"
@@ -32,15 +33,16 @@ type App struct {
 }
 
 type task struct {
-	ctx      context.Context
-	cancel   context.CancelFunc
-	done     chan struct{}
-	commands chan string
-	flow     string
-	headless bool
-	pending  []steps.Node
-	logs     []string
-	progress string
+	ctx       context.Context
+	cancel    context.CancelFunc
+	done      chan struct{}
+	commands  chan string
+	flow      string
+	headless  bool
+	pending   []steps.Node
+	logs      []string
+	progress  string
+	variables steps.Variables
 }
 
 func (a *App) save(name string, data []byte) error {
@@ -99,7 +101,7 @@ func (a *App) ResetState() error {
 	return a.save("flows.json", []byte("[]"))
 }
 
-func (a *App) Start(flow, data string, headless bool) error {
+func (a *App) Start(flow, data string, headless bool, presets []steps.Preset) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.picker != nil {
@@ -121,8 +123,13 @@ func (a *App) Start(flow, data string, headless bool) error {
 	if err := steps.Validate(nodes); err != nil {
 		return err
 	}
+	variables, err := steps.NewVariables(presets, nodes)
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t := &task{ctx: ctx, cancel: cancel, done: make(chan struct{}), commands: make(chan string, 1), flow: flow, headless: headless, pending: nodes}
+	t.variables = variables
 	a.job = t
 	go a.run(t)
 	return nil
@@ -164,11 +171,12 @@ func (a *App) shutdown() {
 }
 
 type status struct {
-	Flow     string
-	State    string
-	Headless bool
-	Node     int
-	Logs     []string
+	Flow      string
+	State     string
+	Headless  bool
+	Node      int
+	Logs      []string
+	Variables steps.Variables `json:",omitempty"`
 }
 
 // Current restores the live task after Vite reloads the WebView.
@@ -188,6 +196,10 @@ func (a *App) report(t *task, state, message string) {
 	}
 	if err != nil {
 		s.Logs = append(s.Logs, fmt.Sprintf("进度保存失败：%v", err))
+	}
+	// Attach a snapshot only after writing the log. Values never go to run.json.
+	if state == "running" || state == "paused" || state == "disconnected" || state == "connecting" {
+		s.Variables = maps.Clone(t.variables)
 	}
 	a.latest.Store(&s)
 	a.emit("execution", s)

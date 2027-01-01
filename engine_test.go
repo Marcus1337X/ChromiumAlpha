@@ -11,7 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Marcus1337X/ChromiumAlpha/internal/browser"
 	"github.com/Marcus1337X/ChromiumAlpha/internal/element"
+	"github.com/Marcus1337X/ChromiumAlpha/internal/steps"
+	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 )
 
@@ -52,7 +55,7 @@ func TestBrowserFlow(t *testing.T) {
 	}
 	start := func(nodes string) {
 		t.Helper()
-		if err := a.Start("test", nodes, true); err != nil {
+		if err := a.Start("test", nodes, true, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -88,7 +91,7 @@ func TestBrowserFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(page, `(async()=>{window.pageMarker=42;await caches.open("probe");localStorage.test="saved";document.cookie="test=1; Max-Age=3600";return localStorage.test==="saved" && document.cookie==="test=1"})()`)
-	if a.Start("other", `[{"name":"启动环境"}]`, false) == nil {
+	if a.Start("other", `[{"name":"启动环境"}]`, false, nil) == nil {
 		t.Fatal("second task accepted while paused")
 	}
 	control("resume")
@@ -208,6 +211,25 @@ func TestBrowserFlow(t *testing.T) {
 	start(`[{"name":"页面前进"}]`)
 	await("completed")
 	check(page, `location.pathname === "/second"`)
+	second, err := chromedp.CallBrowser(page, target.CreateTarget, target.CreateTargetParams{URL: "about:blank"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tab, detach := browser.AttachTab(page, second.TargetID)
+	addr := site.URL + "/other?item=42#details"
+	if err := chromedp.Do(tab, chromedp.Navigate(addr)); err != nil {
+		t.Fatal(err)
+	}
+	check(tab, `(document.title="Active page",!document.hidden)`)
+	start(`[{"name":"获取网址","variable":"网址"},{"name":"获取标题","variable":"标题"},{"name":"暂停环境"}]`)
+	await("paused")
+	values := a.Current().Variables
+	if values["网址"] == nil || *values["网址"] != addr || values["标题"] == nil || *values["标题"] != "Active page" {
+		t.Fatal("wrong tab", values)
+	}
+	control("resume")
+	await("completed")
+	detach()
 	start(`[{"name":"停止环境"}]`)
 	await("completed")
 	if page.Err() == nil {
@@ -226,7 +248,7 @@ func TestResetState(t *testing.T) {
 	if err := a.Save(`[{"name":"流程 01"}]`); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Start("test", `[{"name":"暂停环境"}]`, false); err != nil {
+	if err := a.Start("test", `[{"name":"暂停环境"}]`, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -242,6 +264,61 @@ func TestResetState(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(a.dir, "run.json")); !os.IsNotExist(err) {
 		t.Fatal("run log was not cleared")
+	}
+}
+
+func TestVariableLifecycle(t *testing.T) {
+	events := make(chan status, 16)
+	a := &App{dir: t.TempDir(), emit: func(key string, data any) {
+		if key == "execution" {
+			events <- data.(status)
+		}
+	}}
+	defer a.shutdown()
+	wait := func(state string) steps.Variables {
+		t.Helper()
+		for {
+			select {
+			case s := <-events:
+				if s.State == state {
+					return s.Variables
+				}
+				if s.State != "running" {
+					t.Fatal(s.Logs)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal(state)
+			}
+		}
+	}
+	presets := []steps.Preset{{Name: "姓", Value: "任"}, {Name: "名", Value: "意"}, {Name: "问候"}}
+	nodes := `[{"name":"设置变量","variable":"问候","text":"您好，{{姓}}{{名}}"},{"name":"暂停环境"},{"name":"清空变量","variable":"姓"},{"name":"删除变量","variable":"名"},{"name":"暂停环境"}]`
+	for _, cmd := range []string{"resume", "stop"} {
+		if err := a.Start("test", nodes, false, presets); err != nil {
+			t.Fatal(err)
+		}
+		v := wait("paused")
+		if v["问候"] == nil || *v["问候"] != "您好，任意" {
+			t.Fatal("preset interpolation", v)
+		}
+		if err := a.Control("test", "resume"); err != nil {
+			t.Fatal(err)
+		}
+		v = wait("paused")
+		if _, ok := v["名"]; ok || v["姓"] == nil || *v["姓"] != "" {
+			t.Fatal("clear/delete", v)
+		}
+		var disk status
+		raw, err := os.ReadFile(filepath.Join(a.dir, "run.json"))
+		if err != nil || json.Unmarshal(raw, &disk) != nil || disk.Variables != nil {
+			t.Fatal("runtime data in log", err)
+		}
+		if err := a.Control("test", cmd); err != nil {
+			t.Fatal(err)
+		}
+		if wait(map[string]string{"resume": "completed", "stop": "stopped"}[cmd]) != nil {
+			t.Fatal("stale variables")
+		}
 	}
 }
 

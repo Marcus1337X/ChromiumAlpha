@@ -25,7 +25,11 @@ func Navigate(flow, page context.Context, node Node) error {
 	var action chromedp.Action[chromedp.Void]
 	switch node.Name {
 	case Open:
-		action = chromedp.Navigate(node.webAddress())
+		address := node.webAddress()
+		if address == "" {
+			return errors.New("请输入有效网址，例如 example.com")
+		}
+		action = chromedp.Navigate(address)
 	case Reload:
 		action = chromedp.Reload()
 	case Back, Forward:
