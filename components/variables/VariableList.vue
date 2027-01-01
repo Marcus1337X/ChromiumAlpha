@@ -81,7 +81,6 @@ onMounted(() => {
       <nav aria-label="流程变量">
         <button v-for="item in rows" :key="item.name" @click="open(item)">
           <NodeIcon icon="variable" /><span>{{ item.name }}</span>
-          <span class="summary">{{ item.value == null ? '待获取' : item.value === '' ? '空值' : item.value }}</span>
         </button>
         <p v-if="!rows.length">暂无变量</p>
       </nav>
@@ -108,14 +107,16 @@ onMounted(() => {
           </div>
         </template>
       </ParameterForm>
-      <footer v-if="original && !live">
-        <button @click="back">取消</button>
-        <button class="primary" :disabled="!!error || blank" @click="save">保存</button>
+      <footer v-if="original && !live" class="actions">
+        <button class="primary" title="保存" aria-label="保存" :disabled="!!error || blank" @click="save">
+          <NodeIcon icon="save" />
+        </button>
       </footer>
     </template>
   </dialog>
 </template>
 
 <style scoped>
+.variable-library nav button { grid-template-columns: 16px minmax(0, 1fr); }
 .variable-library .output { margin: 8px 0 0; font: inherit; user-select: text; }
 </style>

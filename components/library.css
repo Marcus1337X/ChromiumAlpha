@@ -52,6 +52,8 @@
 .library-dialog .new { width: 100%; }
 .library-dialog footer { justify-content: flex-end; }
 .library-dialog footer button { min-width: 76px; }
+.library-dialog .actions { justify-content: center; }
+.library-dialog .actions button { min-width: 0; width: 36px; height: 36px; padding: 0; }
 .library-dialog .name { position: relative; display: grid; gap: 8px; }
 .library-dialog .name:has(> button) { grid-template-columns: minmax(0, 1fr) 36px; }
 .library-dialog .name .param-field { display: contents; }

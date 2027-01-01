@@ -211,8 +211,6 @@ onBeforeUnmount(() => { if (running.value) stop() })
 
 <style scoped>
 .creating { height: auto; }
-.script-library .actions { justify-content: center; }
-.script-library .actions button { min-width: 0; width: 36px; height: 36px; padding: 0; }
 .actions .test:enabled { color: var(--success); }
 .actions :is(.test, .danger) svg { fill: currentColor; }
 .copy + button { margin-left: 0; }
