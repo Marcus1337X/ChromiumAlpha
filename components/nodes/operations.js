@@ -64,13 +64,3 @@ export const categories = [
     ],
   },
 ]
-
-export function migrateNode(node) {
-  if (node.name === '终止环境') {
-    Object.assign(node, categories[0].actions.find(action => action.type === 'end'))
-  } else if (node.name === '设置变量') {
-    const replacement = categories.flatMap(group => group.actions).find(action => action.name === '替换变量')
-    if (node.label === node.name) delete node.label
-    Object.assign(node, replacement, { mode: 'whole', variable: node.variable, text: node.text })
-  }
-}
