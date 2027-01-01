@@ -33,6 +33,9 @@ const nameError = computed(() => {
   return ''
 })
 
+const tested = computed(() => result.value?.source === code.value && !result.value.error && !!code.value.trim())
+const canSave = computed(() => tested.value && !locked.value && !nameError.value && !confirmation.value)
+
 function showList() {
   page.value = 'list'
   original.value = null
@@ -92,20 +95,16 @@ async function persist(list) {
   }
 }
 async function save() {
-  if (locked.value || nameError.value) return
+  if (!canSave.value) return
   const item = { name: name.value.trim(), code: code.value }
   if (page.value === 'new') {
     if (!await persist([...scripts.value, item])) return
-    if (insert && item.code.trim()) {
-      close()
-      insert(scriptToken(item.name))
-    } else showList()
-    return
-  }
-  const previous = original.value.name
-  if (dirty.value && !await persist(scripts.value.map(s => s === original.value ? item : s))) return
-  if (item.name !== previous) {
-    for (const flow of props.flows) rename(flow, previous, item.name, scriptToken)
+  } else {
+    const previous = original.value.name
+    if (dirty.value && !await persist(scripts.value.map(s => s === original.value ? item : s))) return
+    if (item.name !== previous) {
+      for (const flow of props.flows) rename(flow, previous, item.name, scriptToken)
+    }
   }
   if (insert) {
     close()
@@ -126,8 +125,9 @@ async function test() {
   result.value = null
   running.value = true
   try {
-    const run = await api.TestScript(code.value)
-    result.value = run
+    const source = code.value
+    const run = await api.TestScript(source)
+    result.value = { ...run, source }
     error.value = run.error
   } catch (e) {
     error.value = e.message || String(e)
@@ -175,9 +175,7 @@ onBeforeUnmount(() => { if (running.value) stop() })
         <template #inputs>
           <div class="name">
             <ParameterInput v-model="name" label="脚本名称" required :error="nameError" :disabled="locked" example="生成用户名" />
-            <button v-if="page === 'new'" class="primary" title="保存" aria-label="保存"
-                    :disabled="locked || !!nameError" @click="save"><NodeIcon icon="save" /></button>
-            <button v-else class="danger" title="删除脚本" aria-label="删除脚本" :disabled="locked" @click="remove">
+            <button v-if="page === 'edit'" class="danger" title="删除脚本" aria-label="删除脚本" :disabled="locked" @click="remove">
               <NodeIcon icon="trash" />
             </button>
           </div>
@@ -197,17 +195,17 @@ onBeforeUnmount(() => { if (running.value) stop() })
           </div>
         </template>
       </ParameterForm>
-      <footer v-if="confirmation">
-        <span>放弃未保存的修改？</span>
-        <button @click="confirmation = null">取消</button>
-        <button class="danger" @click="confirm">放弃</button>
-      </footer>
-      <footer v-else-if="page === 'edit'" class="actions">
+      <footer class="actions">
+        <div v-if="confirmation" class="confirmation">
+          <span>放弃未保存的修改？</span>
+          <button @click="confirmation = null">取消</button>
+          <button class="danger" @click="confirm">放弃</button>
+        </div>
         <button v-if="running" class="danger" title="停止" aria-label="停止" @click="stop"><NodeIcon icon="stop" /></button>
-        <button v-else class="test" title="测试" aria-label="测试" :disabled="locked || !code.trim()" @click="test">
+        <button v-else class="test" title="测试" aria-label="测试" :disabled="locked || !!confirmation || !code.trim()" @click="test">
           <NodeIcon icon="play" />
         </button>
-        <button class="primary" title="保存" aria-label="保存" :disabled="locked || !!nameError || !code.trim()" @click="save">
+        <button class="primary" :title="tested ? '保存' : '测试通过后可保存'" aria-label="保存" :disabled="!canSave" @click="save">
           <NodeIcon icon="save" />
         </button>
       </footer>
@@ -216,6 +214,18 @@ onBeforeUnmount(() => { if (running.value) stop() })
 </template>
 
 <style scoped>
+.actions { position: relative; }
+.confirmation {
+  position: absolute;
+  inset: auto 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: var(--panel-background);
+  border-top: 1px solid var(--divider);
+}
+.actions .confirmation button { width: auto; padding: 0 12px; }
 .actions .test:enabled { color: var(--success); }
 .actions :is(.test, .danger) svg { fill: currentColor; }
 .copy + button { margin-left: 0; }

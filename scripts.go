@@ -38,6 +38,14 @@ func (a *App) SaveScripts(list []Script) error {
 	if a.job != nil || a.testing != nil || a.resetting {
 		return errors.New("请先停止运行")
 	}
+	stored, err := a.Scripts()
+	if err != nil {
+		return err
+	}
+	previous := make(map[string]string, len(stored))
+	for _, s := range stored {
+		previous[s.Name] = s.Code
+	}
 	names := map[string]bool{}
 	for _, s := range list {
 		if strings.TrimSpace(s.Name) == "" || s.Name != strings.TrimSpace(s.Name) || strings.ContainsAny(s.Name, "[]\r\n") {
@@ -47,12 +55,22 @@ func (a *App) SaveScripts(list []Script) error {
 			return errors.New("脚本名称已存在")
 		}
 		names[s.Name] = true
+		if code, exists := previous[s.Name]; exists && code == s.Code {
+			continue
+		}
+		if strings.TrimSpace(s.Code) == "" || s.Code != a.testedCode {
+			return fmt.Errorf("请先测试脚本「%s」，测试通过后再保存", s.Name)
+		}
 	}
 	data, err := json.Marshal(list)
 	if err != nil {
 		return err
 	}
-	return a.save("scripts.json", data)
+	if err := a.save("scripts.json", data); err != nil {
+		return err
+	}
+	a.testedCode = ""
+	return nil
 }
 
 func (a *App) TestScript(code string) (scripts.Result, error) {
@@ -61,16 +79,26 @@ func (a *App) TestScript(code string) (scripts.Result, error) {
 		a.mu.Unlock()
 		return scripts.Result{}, errors.New("请先结束当前操作")
 	}
+	a.testedCode = ""
+	if strings.TrimSpace(code) == "" {
+		a.mu.Unlock()
+		return scripts.Result{}, errors.New("请输入脚本内容")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	a.testing = cancel
 	a.mu.Unlock()
-	defer func() {
-		cancel()
-		a.mu.Lock()
-		a.testing = nil
-		a.mu.Unlock()
-	}()
-	return scripts.Run(ctx, a.dir, code), nil
+	result := scripts.Run(ctx, a.dir, code)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.testing = nil
+	if ctx.Err() != nil {
+		result.Error = "已停止脚本"
+	}
+	if result.Error == "" {
+		a.testedCode = code
+	}
+	return result, nil
 }
 
 func (a *App) StopScript() {

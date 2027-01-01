@@ -28,6 +28,7 @@ type App struct {
 	mu           sync.Mutex
 	job          *task
 	testing      context.CancelFunc
+	testedCode   string
 	picker       *elementTask
 	resetting    bool
 	latest       atomic.Pointer[status]
@@ -83,6 +84,7 @@ func (a *App) ResetState() error {
 		return errors.New("正在重置软件状态")
 	}
 	a.resetting = true
+	a.testedCode = ""
 	if a.testing != nil {
 		a.testing()
 	}

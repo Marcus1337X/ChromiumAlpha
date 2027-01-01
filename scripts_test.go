@@ -20,7 +20,17 @@ func TestScriptFlow(t *testing.T) {
 	if _, err := resolve("新脚本"); err == nil || !strings.Contains(err.Error(), "请先填写代码") {
 		t.Fatalf("expected empty script warning, got %v", err)
 	}
-	if err := a.SaveScripts([]Script{{Name: "编号", Code: "import uuid\ndef main(): return str(uuid.uuid4())"}}); err != nil {
+	script := Script{Name: "编号", Code: "import uuid\ndef main(): return str(uuid.uuid4())"}
+	if a.SaveScripts([]Script{script}) == nil {
+		t.Fatal("saved untested code")
+	}
+	if run, err := a.TestScript(script.Code); err != nil || run.Error != "" {
+		t.Fatal(run, err)
+	}
+	if a.SaveScripts([]Script{{Name: script.Name, Code: script.Code + "\nprint(1)"}}) == nil {
+		t.Fatal("saved modified code without a new test")
+	}
+	if err := a.SaveScripts([]Script{script}); err != nil {
 		t.Fatal(err)
 	}
 	nodes := `[{"name":"清空变量","variable":"内容"},{"name":"追加变量","variable":"内容","mode":"append","text":"$[编号]/$[编号]/${姓名}"},{"name":"暂停环境"}]`
