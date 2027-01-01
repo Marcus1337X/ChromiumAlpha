@@ -87,7 +87,7 @@ globalThis.locator ??= (() => {
     return root
   }
 
-  async function query(rule, root) {
+  async function query(rule, root, candidate) {
     const [s] = rule.segments
     let nodes
     if (rule.kind === 'relative') return [...root.querySelectorAll(s)]
@@ -100,7 +100,7 @@ globalThis.locator ??= (() => {
     } else if (rule.kind === 'xpath') {
       const list = document.evaluate(s, document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null)
       nodes = Array.from({length:list.snapshotLength}, (_, i) => list.snapshotItem(i))
-    } else nodes = await queries.all(rule, document)
+    } else nodes = await queries.all(rule, document, candidate)
     return nodes.filter(n => n instanceof Element && root.contains(n))
   }
 
@@ -237,12 +237,18 @@ globalThis.locator ??= (() => {
       if (phase !== 'capture' || !current?.isConnected || !root.contains(current)) return error('UNCONFIRMED')
       return {code:'OK', ...geometry(current)}
     }
+    if (phase === 'track') {
+      if (!current?.isConnected || !root.contains(current)) return error('REPLACED')
+      if (differences(current,spec.identity).length) return error('IDENTITY_CONFLICT')
+      return describe(current,spec.intent)
+    }
     const candidates = peers(root,spec.identity)
+    const unique = candidates.length === 1 ? candidates[0] : undefined
     let node, rule
     for (const r of [spec.primary,...spec.fallbacks]) {
       if (r.kind === 'aria' && !globalThis.recorderBindings) return error('ARIA_UNAVAILABLE')
       let found
-      try { found = await query(r, root) } catch { return error('INVALID_RULE') }
+      try { found = await query(r, root, unique) } catch { return error('INVALID_RULE') }
       if (!found.length) continue
       if (spec.confidence && positional(r) && node) continue
       if (r.kind === 'relative' && !candidates.length) continue
@@ -263,9 +269,12 @@ globalThis.locator ??= (() => {
     if (phase === 'verify' && current !== node) return error('REPLACED')
     if (phase === 'capture' && current !== node && (current?.isConnected || spec.confidence === 'weak')) return error('REPLACED')
     current = node
+    return describe(node,spec.intent,rule)
+  }
 
+  function describe(node,intent,rule) {
     const rect = geometry(node)
-    rect.readiness = intents.readiness(node,spec.intent,rect)
+    rect.readiness = intents.readiness(node,intent,rect)
     return {code:'OK',count:1,rule,...rect}
   }
 

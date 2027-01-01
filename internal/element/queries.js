@@ -22,7 +22,7 @@ function* elements(root) {
   }
 }
 
-function ariaMatches(root, selector, bindings) {
+function ariaMatches(root, selector, bindings, candidate) {
   let name
   let role
   const roleOnly = /^\[role="([^"]*)"\]$/.exec(selector)
@@ -31,17 +31,18 @@ function ariaMatches(root, selector, bindings) {
   else if (nameAndRole) [name, role] = [nameAndRole[1], nameAndRole[2]]
   else name = selector
 
-  const results = []
-  for (const node of elements(root)) {
-    if (name !== undefined && bindings.getAccessibleName(node) !== name) continue
-    if (role !== undefined && bindings.getAccessibleRole(node) !== role) continue
-    results.push(node)
-  }
-  return results
+  const matches = node =>
+    (name === undefined || bindings.getAccessibleName(node) === name) &&
+    (role === undefined || bindings.getAccessibleRole(node) === role)
+  // Only the unique identity match can pass resolve's intersection. A miss
+  // still requires the full query to distinguish absence from a conflict.
+  if (candidate && matches(candidate)) return [candidate]
+  return Array.from(elements(root)).filter(matches)
 }
 
-function queryARIA(segments, root) {
+function queryARIA(segments, root, candidate) {
   const bindings = accessibleBindings()
+  if (segments.length === 1) return ariaMatches(root, segments[0], bindings, candidate)
   let roots = [root]
   for (const selector of segments) {
     roots = roots.flatMap(parent => ariaMatches(parent, selector, bindings))
@@ -51,11 +52,11 @@ function queryARIA(segments, root) {
 }
 
 globalThis.queries = {
-  all(rule, root = document) {
+  all(rule, root = document, candidate) {
     if (!rule || !Array.isArray(rule.segments) || !rule.segments.length) {
       throw new Error('Invalid selector rule')
     }
-    if (rule.kind === 'aria') return queryARIA(rule.segments, root)
+    if (rule.kind === 'aria') return queryARIA(rule.segments, root, candidate)
     if (rule.kind === 'text') {
       if (rule.segments.length !== 1) throw new Error('Unsupported Text selector path')
       return [...textQuerySelectorAll(root, rule.segments[0])]

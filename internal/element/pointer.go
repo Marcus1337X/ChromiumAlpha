@@ -96,7 +96,11 @@ func (p *plan) move(ctx context.Context, start, box motion.Point, send func(moti
 			return err
 		}
 		if last || !time.Now().Before(observe) {
-			target, code, e := p.sample("verify")
+			phase := "track"
+			if last {
+				phase = "verify"
+			}
+			target, code, e := p.sample(phase)
 			if e != nil {
 				return e
 			}
