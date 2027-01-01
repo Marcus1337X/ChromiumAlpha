@@ -7,8 +7,11 @@ import (
 
 func TestVariableReferences(t *testing.T) {
 	nodes := []Node{{Name: ReadURL, Variable: "网址"}}
-	if _, err := NewVariables([]Preset{{Name: "网址"}}, nodes); err == nil {
+	if _, err := NewVariables([]Preset{{Name: "网址", Value: "example.com"}}, nodes); err == nil {
 		t.Fatal("duplicate accepted")
+	}
+	if _, err := NewVariables([]Preset{{Name: "空白", Value: " \t\n"}}, nil); err == nil {
+		t.Fatal("blank preset accepted")
 	}
 	v, err := NewVariables([]Preset{{Name: "编号", Value: "${网址}"}}, nodes)
 	if err != nil {

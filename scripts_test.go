@@ -19,8 +19,8 @@ func TestScriptFlow(t *testing.T) {
 	if err := a.SaveScripts([]Script{{Name: "编号", Code: "import uuid\ndef main(): return str(uuid.uuid4())"}}); err != nil {
 		t.Fatal(err)
 	}
-	nodes := `[{"name":"追加变量","variable":"内容","mode":"append","text":"$[编号]/$[编号]/${姓名}"},{"name":"暂停环境"}]`
-	if err := a.Start("test", nodes, false, []steps.Preset{{Name: "内容"}, {Name: "姓名", Value: "$[其他]"}}); err != nil {
+	nodes := `[{"name":"清空变量","variable":"内容"},{"name":"追加变量","variable":"内容","mode":"append","text":"$[编号]/$[编号]/${姓名}"},{"name":"暂停环境"}]`
+	if err := a.Start("test", nodes, false, []steps.Preset{{Name: "内容", Value: "初始值"}, {Name: "姓名", Value: "$[其他]"}}); err != nil {
 		t.Fatal(err)
 	}
 	for {

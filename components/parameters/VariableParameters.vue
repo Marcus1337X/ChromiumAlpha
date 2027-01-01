@@ -1,9 +1,8 @@
 <script setup>
 import NodeIcon from '../nodes/NodeIcon.vue'
-import { computed, inject, ref, useId } from 'vue'
+import { computed, inject, useId } from 'vue'
 import { ParameterChoices, ParameterInput } from './index.js'
-import { newPreset, parts, variableToken } from '../variables/model.js'
-import VariableName from '../variables/VariableName.vue'
+import { parts, variableToken } from '../variables/model.js'
 import { busy, status } from '../execution.js'
 
 const props = defineProps({ node: Object, variables: Array, flow: Object })
@@ -13,18 +12,9 @@ const sources = computed(() => props.variables.filter(item => item.name !== prop
 const appendError = computed(() => parts(props.node.text).some(part =>
   part.type === 'variable' && part.text === variableToken(props.node.variable)
 ) ? '追加内容不能引用目标变量' : '')
-const created = ref(null)
 const createVariable = inject('createVariable')
 function createTarget() {
-  const preset = newPreset()
-  if (props.variables.some(item => item.name === preset.name)) {
-    createVariable(name => { props.node.variable = name })
-    return
-  }
-  props.flow.presets ??= []
-  props.flow.presets.push(preset)
-  props.node.variable = preset.name
-  created.value = props.flow.presets.at(-1)
+  createVariable(name => { props.node.variable = name })
 }
 const positions = [
   { label: '头部', icon: 'start', value: 'prepend' },
@@ -51,10 +41,6 @@ const objects = [
     </div>
     <span v-if="missing" class="param-error" role="alert">变量已移除，请重新选择</span>
   </div>
-  <template v-if="created && created.name === node.variable">
-    <VariableName :flow="flow" :name="created.name" />
-    <ParameterInput v-model="created.value" label="变量内容" type="textarea" example="hello word" />
-  </template>
   <template v-if="node.name === '追加变量'">
     <ParameterChoices v-model="node.partial" label="追加对象" :options="objects" inline />
     <ParameterInput v-if="node.partial" v-model="node.find" label="指定部分" type="textarea" :rows="1" required example="word" />

@@ -43,6 +43,9 @@ func NewVariables(presets []Preset, nodes []Node) (Variables, error) {
 		return nil
 	}
 	for _, p := range presets {
+		if strings.TrimSpace(p.Value) == "" {
+			return nil, fmt.Errorf("变量「%s」的内容不能为空", p.Name)
+		}
 		if err := add(p.Name, &p.Value); err != nil {
 			return nil, err
 		}
