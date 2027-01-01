@@ -80,9 +80,7 @@ func (v Variables) Expand(template string) (string, error) {
 func (v Variables) Apply(n Node) error {
 	name := n.Variable
 	current, exists := v[name]
-	// Whole replacement can assign a fresh value even after a runtime deletion.
-	whole := n.Name == ReplaceVariable && n.Mode == "whole"
-	if !exists && !whole {
+	if !exists {
 		return fmt.Errorf("变量「%s」不存在", name)
 	}
 	switch n.Name {
@@ -93,11 +91,11 @@ func (v Variables) Apply(n Node) error {
 		v[name] = new(string)
 		return nil
 	}
-	if current == nil && !whole {
+	if current == nil {
 		return fmt.Errorf("变量「%s」尚未获取", name)
 	}
 	var find string
-	if n.Name == ReplaceVariable && !whole {
+	if n.Name == ReplaceVariable {
 		var err error
 		find, err = v.Expand(n.Find)
 		if err != nil {
@@ -123,6 +121,8 @@ func (v Variables) Apply(n Node) error {
 		value = strings.Replace(*current, find, value, 1)
 	case "all":
 		value = strings.ReplaceAll(*current, find, value)
+	default:
+		return fmt.Errorf("变量操作方式无效")
 	}
 	v[name] = &value
 	return nil

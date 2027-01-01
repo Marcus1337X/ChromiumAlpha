@@ -292,7 +292,7 @@ func TestVariableLifecycle(t *testing.T) {
 		}
 	}
 	presets := []steps.Preset{{Name: "姓", Value: "任"}, {Name: "名", Value: "意"}, {Name: "问候"}}
-	nodes := `[{"name":"替换变量","mode":"whole","variable":"问候","text":"您好，{{姓}}"},{"name":"追加变量","mode":"append","variable":"问候","text":"{{名}}"},{"name":"暂停环境"},{"name":"清空变量","variable":"姓"},{"name":"删除变量","variable":"名"},{"name":"暂停环境"}]`
+	nodes := `[{"name":"追加变量","mode":"append","variable":"问候","text":"您好，{{姓}}先生"},{"name":"替换变量","mode":"all","variable":"问候","find":"先生","text":"{{名}}"},{"name":"暂停环境"},{"name":"清空变量","variable":"姓"},{"name":"删除变量","variable":"名"},{"name":"暂停环境"}]`
 	for _, cmd := range []string{"resume", "stop"} {
 		if err := a.Start("test", nodes, false, presets); err != nil {
 			t.Fatal(err)

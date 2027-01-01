@@ -101,10 +101,10 @@ func Validate(nodes []Node) error {
 				return fmt.Errorf("第 %d 步「%s」：请输入追加内容", i+1, node.DisplayName())
 			}
 		case ReplaceVariable:
-			if node.Mode != "all" && node.Mode != "first" && node.Mode != "whole" {
+			if node.Mode != "all" && node.Mode != "first" {
 				return fmt.Errorf("第 %d 步「%s」：请选择替换范围", i+1, node.DisplayName())
 			}
-			if node.Mode != "whole" && node.Find == "" {
+			if node.Find == "" {
 				return fmt.Errorf("第 %d 步「%s」：请输入查找内容", i+1, node.DisplayName())
 			}
 		case Delay:

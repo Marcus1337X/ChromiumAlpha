@@ -40,7 +40,6 @@ func TestVariableEdits(t *testing.T) {
 		{ReplaceVariable, "all", ".", "", "前\n$1Aaa "},
 		{ReplaceVariable, "all", "{{查找}}", "{{查找}}!", "前\n$1Aa!a! "},
 		{ReplaceVariable, "all", "不存在", "x", "前\n$1Aa!a! "},
-		{ReplaceVariable, "whole", "", "[{{内容}}]", "[前\n$1Aa!a! ]"},
 	} {
 		n := Node{Name: tt.action, Variable: "内容", Mode: tt.mode, Find: tt.find, Text: tt.text}
 		if err := Validate([]Node{n}); err != nil {
@@ -51,6 +50,9 @@ func TestVariableEdits(t *testing.T) {
 		}
 	}
 	before := *v["内容"]
+	if Validate([]Node{{Name: ReplaceVariable, Mode: "all", Text: "x"}}) == nil {
+		t.Fatal("accepted missing search")
+	}
 	if err := v.Apply(Node{Name: ReplaceVariable, Variable: "内容", Mode: "all", Find: "{{空}}", Text: "x"}); err == nil || *v["内容"] != before {
 		t.Fatal("accepted empty expanded search")
 	}
