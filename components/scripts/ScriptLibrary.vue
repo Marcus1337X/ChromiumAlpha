@@ -23,7 +23,7 @@ const confirmation = ref(null)
 const revision = ref(0)
 const dirty = computed(() => name.value !== original.value.name || code.value !== original.value.code)
 const current = computed(() => scripts.value.indexOf(original.value))
-const example = 'def main():\n    print("测试成功")\n    return "你好，ChromiumAlpha"\n'
+const example = 'print("你好，ChromiumAlpha")\n'
 
 function select(item) {
   original.value = item
@@ -160,7 +160,7 @@ onBeforeUnmount(() => { if (running.value) stop() })
             <strong v-if="result.log">调试日志</strong>
             <pre v-if="result.log">{{ result.log }}</pre>
           </template>
-          <div v-else-if="!error">用 <code>return</code> 返回要插入的内容，<code>print()</code> 只写入调试日志。</div>
+          <div v-else-if="!error">粘贴 Python 代码后点「测试运行」。依次识别 <code>main()</code> 返回值、<code>result</code>、末行表达式和 <code>print()</code> 输出。</div>
           <div v-if="error" role="alert">{{ error }}</div>
         </div>
       </div>

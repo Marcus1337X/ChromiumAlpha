@@ -110,7 +110,7 @@ func Run(parent context.Context, dir, code string) Result {
 	case out.truncated:
 		result.Error = "脚本返回值超过 4 MB"
 	case json.Unmarshal(out.data, &result.Value) != nil:
-		result.Error = "未收到有效返回值，请检查 main()"
+		result.Error = "未收到有效输出，请检查脚本"
 	}
 	return result
 }
