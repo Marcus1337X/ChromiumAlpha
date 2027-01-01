@@ -135,3 +135,50 @@ func TestPickerComposedControls(t *testing.T) {
 	}
 	check(t, ctx, `clicks.join(',')==='pay,second'`)
 }
+
+func TestPickerRepeatedSidebarActions(t *testing.T) {
+	ctx := session(t)
+	check(t, ctx, `(()=>{
+	  document.body.innerHTML='<aside aria-label="Sidebar"><header><button>Log in</button></header><section><button>Log in</button></section></aside><main><button>Log in</button></main>'
+	  window.hits=[]
+	  document.addEventListener('click',e=>hits.push(e.target.parentElement.localName))
+	  return true
+	})()`)
+	spec := pick(t, ctx, "aside section button", "click")
+	if spec.Confidence == "pending" {
+		t.Fatal("nested region was ignored")
+	}
+	check(t, ctx, `(document.querySelector('aside').prepend(document.querySelector('section')),true)`)
+	if err := Execute(ctx, spec, ""); err != nil {
+		t.Fatal(err)
+	}
+	check(t, ctx, `hits.join(',')==='section'`)
+	check(t, ctx, `(document.querySelector('section').remove(),true)`)
+	if r, err := Probe(ctx, spec, "click"); err == nil || r.Code != "SCOPE_MISSING" {
+		t.Fatal(r.Code, err)
+	}
+}
+
+func TestConfirmedDuplicateTargets(t *testing.T) {
+	ctx := session(t)
+	check(t, ctx, `(()=>{
+	  document.body.innerHTML='<aside aria-label="Sidebar"><button>Log in</button><button>Log in</button></aside>'
+	  window.selected=[]
+	  document.querySelectorAll('button').forEach((button,i)=>button.onclick=()=>selected.push(i))
+	  return true
+	})()`)
+	spec := pick(t, ctx, "button:last-child", "click")
+	if spec.Position == nil || spec.Position.Index != 2 || spec.Confidence != "pending" {
+		t.Fatal("expected explicit second position")
+	}
+	spec.Confidence = "weak"
+	if err := Execute(ctx, spec, ""); err != nil {
+		t.Fatal(err)
+	}
+	check(t, ctx, `selected.join(',')==='1'`)
+	check(t, ctx, `(document.querySelector('aside').insertAdjacentHTML('afterbegin','<button>Log in</button>'),true)`)
+	if Execute(ctx, spec, "") == nil {
+		t.Fatal("accepted changed count")
+	}
+	check(t, ctx, `selected.join(',')==='1' && counts.click===1`)
+}

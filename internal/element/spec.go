@@ -24,8 +24,14 @@ type Host struct {
 	Origin    string  `json:"origin"`
 	Path      string  `json:"path"`
 }
+type Position struct {
+	Index int `json:"index"`
+	Count int `json:"count"`
+}
+
 type Spec struct {
-	Version   int `json:"version"`
+	Position  *Position `json:"position,omitempty"`
+	Version   int       `json:"version"`
 	Generator struct {
 		Source   string `json:"source"`
 		Revision string `json:"revision"`
@@ -47,6 +53,7 @@ type Spec struct {
 		Name  string `json:"name"`
 		Key   string `json:"key"`
 		Hint  string `json:"hint,omitempty"`
+		DomID string `json:"domId,omitempty"`
 	} `json:"identity"`
 	Confidence string `json:"confidence,omitempty"`
 	Primary    Rule   `json:"primary"`
@@ -55,6 +62,9 @@ type Spec struct {
 
 func (s *Spec) Validate(intent string) error {
 	if s != nil && s.Confidence == "pending" {
+		if s.Position != nil {
+			return fmt.Errorf("请先测试并确认第 %d 个元素", s.Position.Index)
+		}
 		return reason("UNCONFIRMED")
 	}
 	return s.validateSaved(intent)
@@ -66,6 +76,9 @@ func (s *Spec) validateSaved(intent string) error {
 	}
 	if s.Version != 2 || s.Generator.Adapter != 1 || s.Generator.Source != "devtools-recorder" {
 		return errors.New("不支持此元素版本，请重新拾取")
+	}
+	if p := s.Position; p != nil && (p.Count < 2 || p.Index < 1 || p.Index > p.Count || (s.Confidence != "pending" && s.Confidence != "weak")) {
+		return reason("INVALID_RULE")
 	}
 	if s.ContextPath == nil || len(s.ContextPath) > 16 {
 		return reason("PATH_DEPTH")
@@ -90,7 +103,7 @@ func (s *Spec) validateSaved(intent string) error {
 	if s.Confidence != "" && s.Confidence != "weak" && s.Confidence != "pending" && s.Confidence != "high" && s.Confidence != "medium" {
 		return reason("INVALID_RULE")
 	}
-	if id.Tag == "" || (s.Confidence != "weak" && s.Confidence != "pending" && id.Name == "" && id.Label == "" && id.Key == "") || len(id.Label) > 512 || len(id.Name) > 512 || len(id.Key) > 512 || len(id.Hint) > 512 {
+	if id.Tag == "" || (s.Confidence != "weak" && s.Confidence != "pending" && id.Name == "" && id.Label == "" && id.Key == "") || len(id.Label) > 512 || len(id.Name) > 512 || len(id.Key) > 512 || len(id.Hint) > 512 || len(id.DomID) > 512 {
 		return reason("INVALID_RULE")
 	}
 	for _, a := range s.Scope {
@@ -152,6 +165,7 @@ type Report struct {
 }
 
 var messages = map[string]string{
+	"COUNT_CHANGED":         "相似元素数量已变化，请重新拾取",
 	"UNCONFIRMED":           "目标待确认，请重新拾取可区分的元素",
 	"NOT_READY":             "目标当前不可操作，请检查禁用、只读或可见状态",
 	"BLOCKED":               "目标被其他内容遮挡，请检查弹窗或加载遮罩",

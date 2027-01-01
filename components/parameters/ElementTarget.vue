@@ -6,6 +6,8 @@ import NodeIcon from '../nodes/NodeIcon.vue'
 const props = defineProps({ node: Object, label: { type: String, default: '网页元素' }, destination: Boolean })
 const field = computed(() => props.destination ? 'destination' : 'element')
 const target = computed(() => props.node[field.value])
+const byOrder = computed(() => target.value?.position)
+const confirmOrder = computed(() => byOrder.value && target.value.confidence === 'pending')
 const phase = ref('')
 const pages = ref([])
 const opening = ref(false)
@@ -14,6 +16,8 @@ const resetting = ref(false)
 const error = ref('')
 const status = ref('')
 const savedStatus = computed(() => {
+  if (confirmOrder.value) return `同一区域有 ${byOrder.value.count} 个相似元素，顺序变化可能选错`
+  if (byOrder.value) return `按顺序定位 · 第 ${byOrder.value.index} 个，共 ${byOrder.value.count} 个`
   if (target.value?.confidence === 'pending') return '待确认 · 请重新拾取可区分的元素'
   if (target.value?.confidence === 'weak') return '定位依据较少，建议测试定位'
   return '上次验证 · 唯一匹配'
@@ -132,7 +136,9 @@ async function run(pageId) {
   error.value = ''
   const { id: step, name } = props.node
   try {
-    const reply = await api.ElementTask(id, JSON.stringify({ id: step, name, endpoint: props.destination, element: probe ? target.value : undefined }), probe, pageId)
+    const confirm = probe && confirmOrder.value
+    const element = confirm ? { ...target.value, confidence: 'weak' } : target.value
+    const reply = await api.ElementTask(id, JSON.stringify({ id: step, name, endpoint: props.destination, element: probe ? element : undefined }), probe, pageId)
     if (id !== token) return
     const data = JSON.parse(reply)
     if (probe) {
@@ -141,8 +147,19 @@ async function run(pageId) {
         suggestions.value = data.suggestions
         return
       }
+      if (confirm) {
+        if (!data.visible || !data.viewport) {
+          error.value = '目标不可见，请滚动到目标后再确认'
+          return
+        }
+        if (data.readiness !== 'OK') {
+          error.value = '目标暂不可操作，请检查遮挡或禁用状态'
+          return
+        }
+        props.node[field.value] = element
+      }
       const state = !data.visible ? '已隐藏' : data.viewport ? '可见' : '目标在视口外'
-      status.value = '唯一匹配 · ' + state
+      status.value = byOrder.value ? `按顺序定位 · 第 ${byOrder.value.index} 个 · ${state}` : '唯一匹配 · ' + state
     } else {
       props.node[field.value] = data
       status.value = ['pending', 'weak'].includes(data.confidence) ? '' : '唯一匹配'
@@ -211,7 +228,7 @@ async function run(pageId) {
             <NodeIcon icon="hover" />{{ target ? '重新拾取' : '拾取元素' }}
           </button>
           <button v-if="target" :disabled="locked || !pickerOpen" @click="request(true)">
-            <NodeIcon icon="eye" />测试定位
+            <NodeIcon icon="eye" />{{ confirmOrder ? `测试并确认第 ${byOrder.index} 个` : '测试定位' }}
           </button>
           <button v-if="target" :disabled="locked" @click="clear">
             <NodeIcon icon="erase" />清除元素

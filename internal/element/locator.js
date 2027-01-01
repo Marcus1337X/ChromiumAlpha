@@ -40,6 +40,7 @@ globalThis.locator ??= (() => {
     const fields = ['tag','type','role','label','name'].filter(k => actual[k] !== id[k])
     if (id.key && actual.key !== id.key && (actual.key || (!id.label && !id.name))) fields.push('key')
     if (id.hint && hint(n) !== id.hint) fields.push('hint')
+    if (id.domId && n.id !== id.domId) fields.push('domId')
     return fields
   }
 
@@ -76,11 +77,38 @@ globalThis.locator ??= (() => {
     return {scope, uncertain}
   }
 
+  // Narrow repeated controls inside the saved scope, without depending on
+  // CSS class names or sibling order. Re-evaluate the same boundary on replay.
+  const regions = 'section,aside,main,header,footer,nav,form,dialog,fieldset,[role=region],[role=dialog],[role=navigation]'
+  function heading(n) {
+    const el = n.querySelector(':scope > :is(h1,h2,h3,h4,h5,h6,legend,[role=heading])')
+    if (!el || el.isContentEditable || el.querySelector('button,a,input,textarea,[contenteditable]')) return ''
+    return clean(el.textContent)
+  }
+
+  function distinguish(root,node,matches) {
+    for (let n=node.parentElement; n && n!==root && !n.matches('html,body'); n=n.parentElement) {
+      if (matches.some(other => other !== node && n.contains(other))) break
+      const tag = n.localName
+      const title = heading(n)
+      if (!n.matches(regions) && !safe(title)) continue
+      const all = [...root.querySelectorAll(CSS.escape(tag))]
+      if (safe(title) && all.filter(el => heading(el) === title).length === 1)
+        return {tag,name:'$heading',value:title}
+      if (n.matches(regions) && all.length === 1) return {tag,name:'$region',value:tag}
+    }
+  }
+
   function boundary(scope, path) {
     let root = roots.follow(path)
     if (!root) return null
     for (const entry of scope) {
-      const matches = [...root.querySelectorAll(CSS.escape(entry.tag))].filter(n => entry.name === '$text' ? labels(n).includes(entry.value) : n.getAttribute(entry.name) === entry.value)
+      const matches = [...root.querySelectorAll(CSS.escape(entry.tag))].filter(n => {
+        if (entry.name === '$heading') return heading(n) === entry.value
+        if (entry.name === '$region') return n.matches(regions) && n.localName === entry.value
+        if (entry.name === '$text') return labels(n).includes(entry.value)
+        return n.getAttribute(entry.name) === entry.value
+      })
       if (matches.length !== 1) return null
       root = matches[0]
     }
@@ -156,9 +184,23 @@ globalThis.locator ??= (() => {
     }
     const {scope, uncertain} = anchors(node,id)
     if (scope.length > 6) return error('PATH_DEPTH')
-    const root = boundary(scope, contextPath)
+    let root = boundary(scope, contextPath)
     if (!root) return error('SCOPE_MISSING')
-    const matches = peers(root, id)
+    let matches = peers(root, id)
+    if (matches.length > 1 && safe(node.id) && !/\d{5,}|[a-f0-9]{8,}/i.test(node.id) &&
+        root.querySelectorAll('#'+CSS.escape(node.id)).length === 1) {
+      id.domId = node.id
+      matches = peers(root,id)
+    }
+    if (matches.length > 1 && scope.length < 6) {
+      const region = distinguish(root,node,matches)
+      if (region) {
+        scope.push(region)
+        root = boundary(scope,contextPath)
+        if (!root) return error('SCOPE_MISSING')
+        matches = peers(root,id)
+      }
+    }
     const rules = []
     const candidates = recorder.generate(node)
     if (id.hint && !id.hint.startsWith('.')) {
@@ -193,6 +235,8 @@ globalThis.locator ??= (() => {
       identity:id, primary:rules[0], fallbacks:rules.slice(1),
     }
     current = node
+    if (matches.length > 1 && matches.includes(node))
+      spec.position = {index:matches.indexOf(node)+1, count:matches.length}
     if (pending) return {code:'OK', count:matches.length, spec, ...geometry(node)}
     const report = await resolve(spec, 'probe')
     if (report.code !== 'OK' || current !== node) return error('IDENTITY_CONFLICT')
@@ -242,7 +286,11 @@ globalThis.locator ??= (() => {
       if (differences(current,spec.identity).length) return error('IDENTITY_CONFLICT')
       return describe(current,spec.intent)
     }
-    const candidates = peers(root,spec.identity)
+    let candidates = peers(root,spec.identity)
+    if (spec.position) {
+      if (candidates.length !== spec.position.count) return error('COUNT_CHANGED',candidates.length)
+      candidates = [candidates[spec.position.index-1]]
+    }
     const unique = candidates.length === 1 ? candidates[0] : undefined
     let node, rule
     for (const r of [spec.primary,...spec.fallbacks]) {

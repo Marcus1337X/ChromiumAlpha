@@ -145,9 +145,20 @@ func TestScope(t *testing.T) {
 		t.Fatal(r, err)
 	}
 	check(t, ctx, `(document.querySelector('form').insertAdjacentHTML("afterend","<button>重复</button><button>重复</button>"),true)`)
-	draft := pick(t, ctx, "body>button", "click")
+	draft := pick(t, ctx, "body>button+button", "click")
 	if draft.Confidence != "pending" || draft.Validate("click") == nil || Execute(ctx, draft, "") == nil {
 		t.Fatal("ambiguous draft became actionable")
+	}
+	if draft.Position == nil || draft.Position.Index != 2 || draft.Position.Count != 2 {
+		t.Fatal("missing ordinal", draft.Position)
+	}
+	draft.Confidence = "weak"
+	if r, err := Probe(ctx, draft, "click"); err != nil || r.Count != 1 {
+		t.Fatal(r.Code, err)
+	}
+	check(t, ctx, `(document.querySelector("body>button").remove(),true)`)
+	if r, err := Probe(ctx, draft, "click"); err == nil || r.Code != "COUNT_CHANGED" {
+		t.Fatal(r.Code, err)
 	}
 	check(t, ctx, `(document.querySelector('form button').style.paddingRight="105px",true)`)
 	button := pick(t, ctx, "form button", "appear")
