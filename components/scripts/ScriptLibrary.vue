@@ -56,7 +56,7 @@ function select(item) {
 }
 function guard(action) {
   if (running.value || saving.value) return
-  if (dirty.value) confirmation.value = { text: '放弃未保存的修改？', label: '放弃', action }
+  if (dirty.value) confirmation.value = action
   else action()
 }
 function close() {
@@ -71,7 +71,7 @@ function cancel() {
   else guard(showList)
 }
 function confirm() {
-  const action = confirmation.value.action
+  const action = confirmation.value
   confirmation.value = null
   action()
 }
@@ -106,17 +106,14 @@ async function save() {
     insert(scriptToken(item.name))
   } else showList()
 }
-function remove() {
+async function remove() {
   const item = original.value
   const used = props.flows.filter(flow => inUse(flow, item.name, scriptToken))
   if (used.length) {
     error.value = '请先移除以下流程中的引用：' + used.map(flow => flow.name).join('、')
     return
   }
-  confirmation.value = { text: '删除「' + item.name + '」？此操作无法撤销。', label: '删除', action: async () => {
-    const list = scripts.value.filter(s => s !== item)
-    if (await persist(list)) showList()
-  } }
+  if (await persist(scripts.value.filter(s => s !== item))) showList()
 }
 async function test() {
   error.value = ''
@@ -195,9 +192,9 @@ onBeforeUnmount(() => { if (running.value) stop() })
         </template>
       </ParameterForm>
       <footer v-if="confirmation">
-        <span>{{ confirmation.text }}</span>
+        <span>放弃未保存的修改？</span>
         <button @click="confirmation = null">取消</button>
-        <button class="danger" @click="confirm">{{ confirmation.label }}</button>
+        <button class="danger" @click="confirm">放弃</button>
       </footer>
       <footer v-else-if="page === 'edit'" class="actions">
         <button v-if="running" class="danger" title="停止" aria-label="停止" @click="stop"><NodeIcon icon="stop" /></button>
