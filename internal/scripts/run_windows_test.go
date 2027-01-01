@@ -31,8 +31,8 @@ func TestRun(t *testing.T) {
 	dir := t.TempDir()
 	r := Run(t.Context(), dir, `def main():
     print("日志")
-    return "  中文\n{{名字}} "`)
-	if r.Error != "" || r.Value != "  中文\n{{名字}} " || r.Log != "日志" {
+    return "  中文\n${名字} "`)
+	if r.Error != "" || r.Value != "  中文\n${名字} " || r.Log != "日志" {
 		t.Fatal(r)
 	}
 	r = Run(t.Context(), dir, "def main(): pass")

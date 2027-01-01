@@ -1,6 +1,7 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue'
-import { openScripts, scripts, scriptPrefix } from '../scripts/library.js'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watchPostEffect } from 'vue'
+import { openScripts, scripts } from '../scripts/library.js'
+import { variableToken, scriptToken, parts } from '../variables/model.js'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
@@ -12,6 +13,7 @@ const props = defineProps({
   error: String,
   required: Boolean,
   variables: Array,
+  rows: { type: Number, default: 3 },
 })
 const model = defineModel()
 const id = useId()
@@ -22,9 +24,26 @@ function toggle(kind) {
   hideExample()
 }
 const field = ref(null)
-async function insert(name) {
+const highlights = ref(null)
+const composing = ref(false)
+const segments = computed(() => props.variables && model.value && !composing.value ? parts(model.value) : [])
+function syncScroll() {
+  if (!highlights.value || !field.value) return
+  highlights.value.scrollTop = field.value.scrollTop
+  highlights.value.scrollLeft = field.value.scrollLeft
+}
+watchPostEffect(cleanup => {
+  if (!highlights.value) return
+  const resize = new ResizeObserver(() => {
+    if (!highlights.value) return
+    highlights.value.style.width = field.value.clientWidth + 'px'
+    syncScroll()
+  })
+  resize.observe(field.value)
+  cleanup(() => resize.disconnect())
+})
+async function insert(token) {
   const input = field.value
-  const token = '{{' + name + '}}'
   const start = input.selectionStart
   model.value = input.value.slice(0, start) + token + input.value.slice(input.selectionEnd)
   choosing.value = ''
@@ -44,6 +63,9 @@ function hideExample() {
 }
 
 const events = {
+  scroll: syncScroll,
+  compositionstart() { composing.value = true },
+  compositionend() { composing.value = false },
   mouseenter() {
     if (props.example && !props.error) timer = setTimeout(() => { showing.value = true }, 2000)
   },
@@ -67,17 +89,21 @@ onBeforeUnmount(hideExample)
       <button type="button" :aria-expanded="choosing === 'variables'" @mousedown.prevent @click="toggle('variables')">插入变量</button>
       <button type="button" :aria-expanded="choosing === 'scripts'" @mousedown.prevent @click="toggle('scripts')">插入脚本</button>
     </div>
-    <textarea v-if="type === 'textarea'" ref="field" v-bind="$attrs" :id="id" v-model="model" rows="3"
-              v-on="events" :required="required" :aria-invalid="!!error" :aria-describedby="describedBy" />
-    <input v-else ref="field" v-bind="$attrs" :id="id" v-model="model" :type="type"
-           v-on="events" :required="required" :aria-invalid="!!error" :aria-describedby="describedBy">
+    <div class="control" :class="{ marked: segments.length }">
+      <textarea v-if="type === 'textarea'" ref="field" v-bind="$attrs" :id="id" v-model="model" :rows="rows"
+                v-on="events" :required="required" :aria-invalid="!!error" :aria-describedby="describedBy" />
+      <input v-else ref="field" v-bind="$attrs" :id="id" v-model="model" :type="type"
+             v-on="events" :required="required" :aria-invalid="!!error" :aria-describedby="describedBy">
+      <div v-if="segments.length" ref="highlights" class="highlights" aria-hidden="true"><span
+        v-for="(part,index) in segments" :key="index" :class="part.type">{{ part.text }}</span></div>
+    </div>
     <div v-if="choosing === 'scripts'" class="tokens">
-      <button v-for="item in scripts" :key="item.name" type="button" @mousedown.prevent @click="insert(scriptPrefix + item.name)">{{ item.name }}</button>
+      <button v-for="item in scripts" :key="item.name" type="button" @mousedown.prevent @click="insert(scriptToken(item.name))">{{ item.name }}</button>
       <button type="button" @mousedown.prevent @click="openScripts(insert)">新建脚本</button>
     </div>
     <div v-else-if="choosing === 'variables'" class="tokens">
       <span v-if="!variables.length" class="param-hint">请先添加变量</span>
-      <button v-for="item in variables" :key="item.name" type="button" @mousedown.prevent @click="insert(item.name)">{{ item.name }}</button>
+      <button v-for="item in variables" :key="item.name" type="button" @mousedown.prevent @click="insert(variableToken(item.name))">{{ item.name }}</button>
     </div>
     <span v-if="showing && !error" :id="id + '-example'" role="tooltip" class="param-example">{{ example }}</span>
     <span v-if="hint || error" :id="id + '-help'" :class="error ? 'param-error' : 'param-hint'"
@@ -86,6 +112,18 @@ onBeforeUnmount(hideExample)
 </template>
 
 <style scoped>
+.control { position: relative; min-width: 0; }
+.control :is(textarea,input) { display: block; }
+.highlights { position: absolute; inset: 1px; padding: 7px 10px; overflow: hidden; pointer-events: none; user-select: none; white-space: pre; }
+textarea + .highlights { white-space: pre-wrap; overflow-wrap: break-word; }
+textarea + .highlights::after { content: '\200b'; }
+.highlights .variable { color: var(--accent); }
+.highlights .script { color: #744DA9; }
+@media (forced-colors: none) {
+  .control.marked :is(textarea,input) { -webkit-text-fill-color: transparent; caret-color: var(--text-primary); }
+  .control.marked :is(textarea,input)::selection { background: var(--accent-background); }
+}
+@media (forced-colors: active) { .highlights { display: none; } }
 .param-field:has(.insert) { grid-template-columns: minmax(0, 1fr) auto; }
 .param-field:has(.insert) > :not(label, .insert) { grid-column: 1 / -1; }
 .insert { display: flex; align-items: start; gap: 4px; }

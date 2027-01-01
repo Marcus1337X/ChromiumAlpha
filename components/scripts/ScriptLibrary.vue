@@ -3,8 +3,8 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { api, busy } from '../execution.js'
 import { ParameterInput } from '../parameters/index.js'
 import NodeIcon from '../nodes/NodeIcon.vue'
-import { rename, inUse } from '../variables/model.js'
-import { editor, scripts, scriptPrefix } from './library.js'
+import { rename, inUse, scriptToken } from '../variables/model.js'
+import { editor, scripts } from './library.js'
 import PythonEditor from './PythonEditor.vue'
 import './library.css'
 
@@ -83,18 +83,18 @@ async function save() {
   else list[index] = item
   if (!await persist(list)) return
   if (index >= 0 && title !== previous) {
-    for (const flow of props.flows) rename(flow, scriptPrefix + previous, scriptPrefix + title)
+    for (const flow of props.flows) rename(flow, previous, title, scriptToken)
   }
   original.value = item
   name.value = title
   if (insert) {
     close()
-    insert(scriptPrefix + title)
+    insert(scriptToken(title))
   }
 }
 function remove() {
   const item = original.value
-  const used = props.flows.filter(flow => inUse(flow, scriptPrefix + item.name))
+  const used = props.flows.filter(flow => inUse(flow, item.name, scriptToken))
   if (used.length) {
     error.value = '请先移除以下流程中的引用：' + used.map(flow => flow.name).join('、')
     return

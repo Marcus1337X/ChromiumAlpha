@@ -17,6 +17,7 @@ type Node struct {
 	URL         string        `json:"url"`
 	Text        string        `json:"text"`
 	Find        string        `json:"find"`
+	Partial     bool          `json:"partial"`
 	Keys        []string      `json:"keys"`
 	Destination *element.Spec `json:"destination"`
 	Direction   string        `json:"direction"`
@@ -94,6 +95,9 @@ func Validate(nodes []Node) error {
 		switch node.Name {
 		case Launch, Pause, Stop, Reset, Reload, Back, Forward, Loaded, ReadURL, ReadTitle, ClearVariable, DeleteVariable:
 		case AppendVariable:
+			if node.Partial && node.Find == "" {
+				return fmt.Errorf("第 %d 步「%s」：请输入指定部分", i+1, node.DisplayName())
+			}
 			if node.Mode != "prepend" && node.Mode != "append" {
 				return fmt.Errorf("第 %d 步「%s」：请选择追加位置", i+1, node.DisplayName())
 			}
@@ -101,11 +105,8 @@ func Validate(nodes []Node) error {
 				return fmt.Errorf("第 %d 步「%s」：请输入追加内容", i+1, node.DisplayName())
 			}
 		case ReplaceVariable:
-			if node.Mode != "all" && node.Mode != "first" {
-				return fmt.Errorf("第 %d 步「%s」：请选择替换范围", i+1, node.DisplayName())
-			}
 			if node.Find == "" {
-				return fmt.Errorf("第 %d 步「%s」：请输入查找内容", i+1, node.DisplayName())
+				return fmt.Errorf("第 %d 步「%s」：请输入替换部分", i+1, node.DisplayName())
 			}
 		case Delay:
 			if _, _, err := node.bounds(); err != nil {

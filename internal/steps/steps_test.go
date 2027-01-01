@@ -10,20 +10,20 @@ func TestVariableReferences(t *testing.T) {
 	if _, err := NewVariables([]Preset{{Name: "网址"}}, nodes); err == nil {
 		t.Fatal("duplicate accepted")
 	}
-	v, err := NewVariables([]Preset{{Name: "编号", Value: "{{网址}}"}}, nodes)
+	v, err := NewVariables([]Preset{{Name: "编号", Value: "${网址}"}}, nodes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = (Inputs{Variables: v}).Expand("{{网址}}"); err == nil {
+	if _, err = (Inputs{Variables: v}).Expand("${网址}"); err == nil {
 		t.Fatal("used pending data")
 	}
-	if got, err := (Inputs{Variables: v}).Expand("https://example.com/{{编号}}"); err != nil || got != "https://example.com/{{网址}}" {
+	if got, err := (Inputs{Variables: v}).Expand("https://example.com/${编号}"); err != nil || got != "https://example.com/${网址}" {
 		t.Fatal(got, err)
 	}
 	if err = (Inputs{Variables: v}).Apply(Node{Name: DeleteVariable, Variable: "编号"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = (Inputs{Variables: v}).Expand("{{编号}}"); err == nil {
+	if _, err = (Inputs{Variables: v}).Expand("${编号}"); err == nil {
 		t.Fatal("used deleted data")
 	}
 }
@@ -35,13 +35,14 @@ func TestVariableEdits(t *testing.T) {
 	}
 	for _, tt := range []struct{ action, mode, find, text, want string }{
 		{AppendVariable, "prepend", "", "前\n", "前\na.A.a"},
-		{AppendVariable, "append", "", "{{查找}} ", "前\na.A.aa "},
-		{ReplaceVariable, "first", "{{查找}}", "$1", "前\n$1.A.aa "},
-		{ReplaceVariable, "all", ".", "", "前\n$1Aaa "},
-		{ReplaceVariable, "all", "{{查找}}", "{{查找}}!", "前\n$1Aa!a! "},
-		{ReplaceVariable, "all", "不存在", "x", "前\n$1Aa!a! "},
+		{AppendVariable, "append", "", "${查找} ", "前\na.A.aa "},
+		{AppendVariable, "prepend", "${查找}", "X", "前\nXa.A.XaXa "},
+		{AppendVariable, "append", "Xa", "!", "前\nXa!.A.Xa!Xa! "},
+		{ReplaceVariable, "", ".", "", "前\nXa!AXa!Xa! "},
+		{ReplaceVariable, "", "${查找}", "$1", "前\nX$1!AX$1!X$1! "},
+		{ReplaceVariable, "", "不存在", "x", "前\nX$1!AX$1!X$1! "},
 	} {
-		n := Node{Name: tt.action, Variable: "内容", Mode: tt.mode, Find: tt.find, Text: tt.text}
+		n := Node{Name: tt.action, Variable: "内容", Mode: tt.mode, Partial: tt.action == AppendVariable && tt.find != "", Find: tt.find, Text: tt.text}
 		if err := Validate([]Node{n}); err != nil {
 			t.Fatal(err)
 		}
@@ -50,10 +51,10 @@ func TestVariableEdits(t *testing.T) {
 		}
 	}
 	before := *v["内容"]
-	if Validate([]Node{{Name: ReplaceVariable, Mode: "all", Text: "x"}}) == nil {
+	if Validate([]Node{{Name: ReplaceVariable, Text: "x"}}) == nil {
 		t.Fatal("accepted missing search")
 	}
-	if err := (Inputs{Variables: v}).Apply(Node{Name: ReplaceVariable, Variable: "内容", Mode: "all", Find: "{{空}}", Text: "x"}); err == nil || *v["内容"] != before {
+	if err := (Inputs{Variables: v}).Apply(Node{Name: ReplaceVariable, Variable: "内容", Find: "${空}", Text: "x"}); err == nil || *v["内容"] != before {
 		t.Fatal("accepted empty expanded search")
 	}
 }

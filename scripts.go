@@ -40,7 +40,7 @@ func (a *App) SaveScripts(list []Script) error {
 	}
 	names := map[string]bool{}
 	for _, s := range list {
-		if strings.TrimSpace(s.Name) == "" || s.Name != strings.TrimSpace(s.Name) || strings.ContainsAny(s.Name, "{}\r\n") {
+		if strings.TrimSpace(s.Name) == "" || s.Name != strings.TrimSpace(s.Name) || strings.ContainsAny(s.Name, "[]\r\n") {
 			return errors.New("请输入有效的脚本名称")
 		}
 		if names[s.Name] {

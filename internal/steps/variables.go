@@ -19,25 +19,20 @@ type Inputs struct {
 	Script func(string) (string, error)
 }
 
-const scriptPrefix = "脚本:"
-
 func UsesScripts(nodes []Node) bool {
 	for _, n := range nodes {
-		if strings.Contains(n.Text, "{{"+scriptPrefix) || strings.Contains(n.URL, "{{"+scriptPrefix) || strings.Contains(n.Find, "{{"+scriptPrefix) {
+		if strings.Contains(n.Text, "$[") || strings.Contains(n.URL, "$[") || strings.Contains(n.Find, "$[") {
 			return true
 		}
 	}
 	return false
 }
 
-var reference = regexp.MustCompile(`\{\{([^{}\r\n]+)\}\}`)
+var reference = regexp.MustCompile(`\$\{[^{}\r\n]+\}|\$\[[^\[\]\r\n]+\]`)
 
 func NewVariables(presets []Preset, nodes []Node) (Variables, error) {
 	vars := Variables{}
 	add := func(name string, value *string) error {
-		if strings.HasPrefix(name, scriptPrefix) {
-			return fmt.Errorf("变量名称不能以「脚本:」开头")
-		}
 		if name == "" || strings.TrimSpace(name) != name || strings.ContainsAny(name, "{}\r\n") {
 			return fmt.Errorf("请填写有效的变量名称")
 		}
@@ -81,10 +76,10 @@ func (in Inputs) Expand(template string) (string, error) {
 		if err != nil {
 			return ""
 		}
-		name := token[2 : len(token)-2]
-		if script, ok := strings.CutPrefix(name, scriptPrefix); ok {
+		name := token[2 : len(token)-1]
+		if token[1] == '[' {
 			var output string
-			output, err = in.Script(script)
+			output, err = in.Script(name)
 			return output
 		}
 		value, ok := in.Variables[name]
@@ -120,14 +115,14 @@ func (in Inputs) Apply(n Node) error {
 		return fmt.Errorf("变量「%s」尚未获取", name)
 	}
 	var find string
-	if n.Name == ReplaceVariable {
+	if n.Name == ReplaceVariable || n.Partial {
 		var err error
 		find, err = in.Expand(n.Find)
 		if err != nil {
 			return err
 		}
 		if find == "" {
-			return fmt.Errorf("查找内容不能为空")
+			return fmt.Errorf("匹配内容不能为空")
 		}
 		if !strings.Contains(*current, find) {
 			return nil
@@ -137,17 +132,19 @@ func (in Inputs) Apply(n Node) error {
 	if err != nil {
 		return err
 	}
-	switch n.Mode {
-	case "prepend":
-		value += *current
-	case "append":
-		value = *current + value
-	case "first":
-		value = strings.Replace(*current, find, value, 1)
-	case "all":
+	if n.Name == AppendVariable {
+		part := *current
+		if n.Partial {
+			part = find
+		}
+		if n.Mode == "prepend" {
+			value += part
+		} else {
+			value = part + value
+		}
+	}
+	if find != "" {
 		value = strings.ReplaceAll(*current, find, value)
-	default:
-		return fmt.Errorf("变量操作方式无效")
 	}
 	v[name] = &value
 	return nil

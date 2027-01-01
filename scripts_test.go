@@ -19,8 +19,8 @@ func TestScriptFlow(t *testing.T) {
 	if err := a.SaveScripts([]Script{{Name: "编号", Code: "import uuid\ndef main(): return str(uuid.uuid4())"}}); err != nil {
 		t.Fatal(err)
 	}
-	nodes := `[{"name":"追加变量","variable":"内容","mode":"append","text":"{{脚本:编号}}/{{脚本:编号}}/{{姓名}}"},{"name":"暂停环境"}]`
-	if err := a.Start("test", nodes, false, []steps.Preset{{Name: "内容"}, {Name: "姓名", Value: "{{脚本:其他}}"}}); err != nil {
+	nodes := `[{"name":"追加变量","variable":"内容","mode":"append","text":"$[编号]/$[编号]/${姓名}"},{"name":"暂停环境"}]`
+	if err := a.Start("test", nodes, false, []steps.Preset{{Name: "内容"}, {Name: "姓名", Value: "$[其他]"}}); err != nil {
 		t.Fatal(err)
 	}
 	for {
@@ -33,7 +33,7 @@ func TestScriptFlow(t *testing.T) {
 				t.Fatal(s.Logs)
 			}
 			parts := strings.Split(*s.Variables["内容"], "/")
-			if len(parts) != 3 || parts[0] != parts[1] || len(parts[0]) != 36 || parts[2] != "{{脚本:其他}}" {
+			if len(parts) != 3 || parts[0] != parts[1] || len(parts[0]) != 36 || parts[2] != "$[其他]" {
 				t.Fatal(parts)
 			}
 			return

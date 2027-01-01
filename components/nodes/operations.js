@@ -57,8 +57,8 @@ export const categories = [
   {
     name: '变量操作', icon: 'variable',
     actions: [
-      { name: '追加变量', icon: 'append', tone: 'blue', mode: 'append', text: '', variable: '', description: '在变量内容的开头或末尾追加内容' },
-      { name: '替换变量', icon: 'replace', tone: 'blue', mode: 'all', find: '', text: '', variable: '', description: '替换变量中的指定内容' },
+      { name: '追加变量', icon: 'append', tone: 'blue', mode: 'append', partial: false, find: '', text: '', variable: '', description: '在变量整体或指定部分的头部、尾部追加内容' },
+      { name: '替换变量', icon: 'replace', tone: 'blue', find: '', text: '', variable: '', description: '替换变量中所有匹配的指定内容' },
       { name: '清空变量', icon: 'erase', tone: 'amber', variable: '', description: '清除指定变量内容' },
       { name: '删除变量', icon: 'trash', tone: 'red', variable: '', description: '彻底删除指定变量' },
     ],

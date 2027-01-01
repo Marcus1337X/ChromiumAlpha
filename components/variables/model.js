@@ -15,22 +15,34 @@ export function nextName(flow, prefix) {
 
 export function nameError(flow, name, previous) {
   if (!name) return '请输入变量名称'
-  if (name.startsWith('脚本:')) return '变量名称不能以「脚本:」开头'
   if (/[{}\r\n]/.test(name)) return '变量名称不能包含花括号或换行'
   if (name !== previous && definitions(flow).some(item => item.name === name)) return '变量名称已存在'
   return ''
 }
 
-const token = /\{\{([^{}\r\n]+)\}\}/g
+const token = /\$\{[^{}\r\n]+\}|\$\[[^\[\]\r\n]+\]/g
+export const variableToken = name => '${' + name + '}'
+export const scriptToken = name => '$[' + name + ']'
+export function parts(value) {
+  const segments = []
+  let offset = 0
+  for (const match of value.matchAll(token)) {
+    if (match.index > offset) segments.push({ text: value.slice(offset, match.index) })
+    segments.push({ text: match[0], type: match[0][1] === '[' ? 'script' : 'variable' })
+    offset = match.index + match[0].length
+  }
+  if (offset && offset < value.length) segments.push({ text: value.slice(offset) })
+  return segments
+}
 const templateFields = ['text', 'url', 'find']
-export function rename(flow, previous, name) {
+export function rename(flow, previous, name, format = variableToken) {
   if (name === previous) return
-  const preset = flow.presets?.find(item => item.name === previous)
+  const preset = format === variableToken && flow.presets?.find(item => item.name === previous)
   if (preset) preset.name = name
   for (const node of flow.nodes) {
-    if (node.variable === previous) node.variable = name
+    if (format === variableToken && node.variable === previous) node.variable = name
     for (const field of templateFields) {
-      if (node[field]) node[field] = node[field].replace(token, (raw, key) => key === previous ? '{{' + name + '}}' : raw)
+      if (node[field]) node[field] = node[field].replace(token, raw => raw === format(previous) ? format(name) : raw)
     }
   }
 }
@@ -42,7 +54,8 @@ export function addPreset(flow) {
   return name
 }
 
-export function inUse(flow, name) {
-  return flow.nodes.some(node => node.variable === name ||
-    templateFields.some(field => node[field]?.includes('{{' + name + '}}')))
+export function inUse(flow, name, format = variableToken) {
+  const reference = format(name)
+  return flow.nodes.some(node => (format === variableToken && node.variable === name) ||
+    templateFields.some(field => node[field]?.match(token)?.includes(reference)))
 }
