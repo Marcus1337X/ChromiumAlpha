@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,10 +34,17 @@ func TestPickerDesktopReturn(t *testing.T) {
 	defer windows.CoUninitialize()
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
+		if r.URL.Path == "/duplicates" {
+			fmt.Fprint(w, `<!doctype html><style>body{margin:0}button{width:160px;height:80px}</style><aside aria-label="Sidebar"><button>Log in</button><button>Log in</button></aside><script>window.hits=[];document.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>hits.push(i))</script>`)
+			return
+		}
 		fmt.Fprint(w, `<!doctype html><title>Picker</title><button data-testid="pick" style="padding:64px">Pick me</button>`)
 	}))
 	defer site.Close()
 	a := &App{dir: t.TempDir(), exe: os.Getenv("CHROME_TEST_EXE")}
+	if err := a.Save(fmt.Sprintf(`[{"id":"ui","name":"验证","nodes":[{"id":1,"name":"启动环境","icon":"power"},{"id":2,"name":"打开网页","icon":"globe","url":"%s/duplicates"},{"id":3,"name":"左键单击","description":"鼠标左键单击","icon":"pointer","tone":"green","intent":"click"}]}]`, site.URL)); err != nil {
+		t.Fatal(err)
+	}
 	options := desktopOptions(a, "")
 	options.SingleInstanceLock = nil
 	ready := make(chan struct{})
@@ -46,7 +54,11 @@ func TestPickerDesktopReturn(t *testing.T) {
 	options.OnDomReady = func(ctx context.Context) {
 		defer wr.Quit(ctx)
 		<-ready
-		result <- exercisePicker(a, site.URL)
+		if err := exercisePicker(a, site.URL); err != nil {
+			result <- err
+			return
+		}
+		result <- exerciseDuplicateButtons(ctx, a, site.URL+"/duplicates")
 	}
 	if err := wails.Run(options); err != nil {
 		t.Fatal(err)
@@ -57,6 +69,8 @@ func TestPickerDesktopReturn(t *testing.T) {
 }
 
 func exercisePicker(a *App, url string) error {
+	originalEmit, originalShow := a.emit, a.showClient
+	defer func() { a.emit = originalEmit; a.showClient = originalShow }()
 	var page context.Context
 	var clickErr error
 	phase := "starting"
@@ -127,4 +141,58 @@ func exercisePicker(a *App, url string) error {
 		return fmt.Errorf("picker phase %s: %w", phase, pickErr)
 	}
 	return nil
+}
+
+// Drive the shipped Vue controls. Only the selection gesture in Chrome is
+// supplied by CDP. The test never assigns a confidence level or calls Start.
+func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
+	if err := a.SetPickerOpen(true); err != nil {
+		return err
+	}
+	page := a.pickBrowser.Active()
+	if err := chromedp.Do(page, chromedp.Navigate(url)); err != nil {
+		return err
+	}
+	emit := a.emit
+	a.emit = func(name string, data any) {
+		emit(name, data)
+		if name == "element-phase" && data.(map[string]string)["phase"] == "picking" {
+			if err := chromedp.Do(page, chromedp.MouseEvent(chromedp.MouseMoved, 240, 40), chromedp.MouseClickXY(240, 40)); err != nil {
+				a.CancelElement(data.(map[string]string)["token"])
+			}
+		}
+	}
+	wr.WindowExecJS(ctx, `(async()=>{
+	  const wait=async fn=>{for(let i=0;i<160;i++){const v=fn();if(v)return v;await new Promise(r=>setTimeout(r,80))}throw Error('control unavailable')}
+	  const button=label=>[...document.querySelectorAll('.target button:enabled')].find(b=>b.textContent.trim()===label)
+	  window.dispatchEvent(new Event('focus'))
+	  ;(await wait(()=>document.querySelector('.node-name[title="左键单击"]'))).click()
+	  ;(await wait(()=>button('拾取元素'))).click()
+	  ;(await wait(()=>button('测试并确认第 2 个'))).click()
+	  await wait(()=>document.querySelector('.target')?.textContent.includes('按顺序定位'))
+	  ;(await wait(()=>document.querySelector('.controls button[aria-label="运行"]:enabled'))).click()
+	})()`)
+	for until := time.Now().Add(32 * time.Second); time.Now().Before(until); time.Sleep(100 * time.Millisecond) {
+		s := a.Current()
+		if s == nil || s.State == "running" {
+			continue
+		}
+		if s.State != "completed" {
+			return fmt.Errorf("duplicate flow: %v", s.Logs)
+		}
+		raw, err := a.Load()
+		if err != nil || !strings.Contains(raw, `"confidence":"weak"`) || !strings.Contains(raw, `"index":2`) {
+			return fmt.Errorf("confirmed selection was not persisted: %v", err)
+		}
+		for i, tab := range []context.Context{page, a.manager.Active()} {
+			hits, err := chromedp.Run(tab, chromedp.Evaluate[string]("JSON.stringify(window.hits)"))
+			if err != nil || hits != []string{"[]", "[1]"}[i] {
+				return fmt.Errorf("tab %d unexpected clicks %s: %v", i, hits, err)
+			}
+		}
+		fmt.Println("PASS duplicate UI: picked second, confirmed and saved, no picker activation, only second clicked once in flow")
+		return nil
+	}
+	raw, _ := a.Load()
+	return fmt.Errorf("duplicate UI timed out, saved flow: %s", raw)
 }
