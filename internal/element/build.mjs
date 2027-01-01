@@ -5,10 +5,11 @@ import { readFile, writeFile } from 'node:fs/promises'
 const dir = 'internal/element/'
 const bsd = (await readFile(dir + 'upstream/LICENSE', 'utf8')).replaceAll('\r\n', '\n')
 const apache = (await readFile(dir + 'upstream/PUPPETEER-LICENSE', 'utf8')).replaceAll('\r\n', '\n')
+const finder = (await readFile('node_modules/@medv/finder/LICENSE', 'utf8')).replaceAll('\r\n', '\n')
 const apacheComment = apache.split('\n').map(line => '// ' + line).join('\n')
 
 for (const [entry, outputFile, banner] of [
-  ['recorder.js', 'recorder.gen.js', bsd + '\n' + apacheComment],
+  ['recorder.js', 'recorder.gen.js', bsd + '\n' + apacheComment + '\n/*\n' + finder + '\n*/'],
   ['queries.js', 'queries.gen.js', bsd + '\n' + apacheComment],
 ]) {
   const build = await rolldown({ input: dir + entry })

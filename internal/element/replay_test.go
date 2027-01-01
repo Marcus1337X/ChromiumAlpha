@@ -145,8 +145,9 @@ func TestScope(t *testing.T) {
 		t.Fatal(r, err)
 	}
 	check(t, ctx, `(document.querySelector('form').insertAdjacentHTML("afterend","<button>重复</button><button>重复</button>"),true)`)
-	if _, err := Pick(ctx, "appear", selectAt(t, ctx, "body>button"), func() {}); err == nil || err.Error() != reason("AMBIGUOUS").Error() {
-		t.Fatal(err)
+	draft := pick(t, ctx, "body>button", "click")
+	if draft.Confidence != "pending" || draft.Validate("click") == nil || Execute(ctx, draft, "") == nil {
+		t.Fatal("ambiguous draft became actionable")
 	}
 	check(t, ctx, `(document.querySelector('form button').style.paddingRight="105px",true)`)
 	button := pick(t, ctx, "form button", "appear")

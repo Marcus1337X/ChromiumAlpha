@@ -26,30 +26,61 @@ globalThis.locator ??= (() => {
     return { tag, type, role, label: safe(label) ? label : '', name: safe(name) ? name : '', key:safe(key) ? key : '' }
   }
 
+  function hint(n) {
+    for (const k of ['data-test','data-qa','data-cy','data-test-id','title','placeholder']) {
+      const v = clean(n.getAttribute(k))
+      if (safe(v)) return k + '=' + v
+    }
+    const cls = [...n.classList].filter(c => safe(c) && /^[a-z][a-z_-]{2,48}$/i.test(c)).sort()
+    return cls.length ? '.' + cls.slice(0,3).join('.') : ''
+  }
+
   function differences(n, id) {
     const actual = identity(n)
     const fields = ['tag','type','role','label','name'].filter(k => actual[k] !== id[k])
     if (id.key && actual.key !== id.key && (actual.key || (!id.label && !id.name))) fields.push('key')
+    if (id.hint && hint(n) !== id.hint) fields.push('hint')
     return fields
   }
 
-  function anchors(node) {
+  // Only use static leaves outside controls as business-row evidence.
+  const rows = 'tr,li,[role=row],[role=listitem],article'
+  function labels(row) {
+    return [...row.querySelectorAll('td,th,span,strong,h2,h3,h4,[role=cell]')]
+      .filter(n => !n.childElementCount && !n.isContentEditable &&
+        !n.closest('button,a,label,select,textarea,[role=button]') && n.closest(rows) === row)
+      .map(n => clean(n.textContent)).filter(s => safe(s) && !/^[\d\s.,%$¥]+$/.test(s))
+  }
+
+  function anchors(node, id) {
+    const tree = node.getRootNode()
+    const repeated = peers(tree,id).length > 1
+    let uncertain = false
+    let parent = false
     const scope = []
     for (let n = node.parentElement; n; n = n.parentElement) {
-      if (!n.matches(groups)) continue
+      const row = n.matches(rows)
+      if (!row && !n.matches(groups) && (!repeated || parent || !n.matches('[id],[data-testid],[data-key]'))) continue
       const name = keys.find(k => safe(n.getAttribute(k)) &&
         node.getRootNode().querySelectorAll(n.localName + '[' + k + '="' + CSS.escape(n.getAttribute(k)) + '"]').length === 1)
       if (name) scope.unshift({ tag:n.localName, name, value:n.getAttribute(name) })
-      else if (n.matches('tr,li,[role=row],[role=listitem]')) return null
+      else if (row) {
+        const others = [...tree.querySelectorAll(n.localName)].filter(el => el !== n)
+        const used = new Set(others.flatMap(labels))
+        const value = labels(n).find(text => !used.has(text))
+        if (value) scope.unshift({tag:n.localName, name:'$text', value})
+        else if (repeated || !id.key) uncertain = true
+      }
+      if (name) parent = true
     }
-    return scope
+    return {scope, uncertain}
   }
 
   function boundary(scope, path) {
     let root = roots.follow(path)
     if (!root) return null
     for (const entry of scope) {
-      const matches = [...root.querySelectorAll(CSS.escape(entry.tag))].filter(n => n.getAttribute(entry.name) === entry.value)
+      const matches = [...root.querySelectorAll(CSS.escape(entry.tag))].filter(n => entry.name === '$text' ? labels(n).includes(entry.value) : n.getAttribute(entry.name) === entry.value)
       if (matches.length !== 1) return null
       root = matches[0]
     }
@@ -59,6 +90,7 @@ globalThis.locator ??= (() => {
   async function query(rule, root) {
     const [s] = rule.segments
     let nodes
+    if (rule.kind === 'relative') return [...root.querySelectorAll(s)]
     if (rule.kind === 'css') {
       let contexts = [document]
       for (const part of rule.segments) {
@@ -83,6 +115,22 @@ globalThis.locator ??= (() => {
     return matches
   }
 
+  const positional = r => r.segments.some(s => /:nth-|\[\d+\]/.test(s))
+  // Adapted from Microsoft Playwright selectorGenerator.ts (Apache-2.0).
+  // Penalize long chains and positional selectors even when unique today.
+  function score(rule) {
+    const weights = rule.segments.map(s => {
+      if (rule.kind === 'aria') return 100
+      if (rule.kind === 'text') return 180
+      if (/data-testid/.test(s)) return 1
+      if (/data-(test|qa|cy)/.test(s)) return 2
+      if (/#[\w-]|@id=/.test(s)) return 500
+      if (/\[[@]?(name|aria-label)/.test(s)) return 520
+      return rule.kind === 'relative' ? 530 : 600 + s.length
+    })
+    return weights.reduce((sum,w,i) => sum + w*(weights.length-i),0) + (positional(rule) ? 10000 : 0)
+  }
+
   async function pick(hit, intent) {
     if (!globalThis.recorder) return error('RECORDER_UNAVAILABLE')
     if (document.hidden || !hit.isConnected) return error('PAGE_CHANGED')
@@ -92,40 +140,43 @@ globalThis.locator ??= (() => {
     const contextPath = roots.chain(node)
     if (!contextPath) return error('CONTEXT_UNSUPPORTED')
     const id = identity(node)
-    if (!id.label && !id.name && !id.key) return error('NO_SUPPORTED_SELECTOR')
-    const scope = anchors(node)
-    if (!scope || scope.length > 6) return error('AMBIGUOUS')
+    if (!id.label && !id.key && !id.name) id.hint = hint(node)
+    const {scope, uncertain} = anchors(node,id)
+    if (scope.length > 6) return error('CONTEXT_UNSUPPORTED')
     const root = boundary(scope, contextPath)
     if (!root) return error('SCOPE_MISSING')
     const matches = peers(root, id)
-    if (matches.length !== 1) return error('AMBIGUOUS', matches.length)
     const rules = []
-    for (const r of recorder.generate(node)) {
+    const candidates = recorder.generate(node)
+    try { candidates.push(...recorder.supplemental(node)) }
+    catch { /* Finder can exhaust its bounded search. Recorder runs independently. */ }
+    if (scope.length || !id.label && !id.key && !id.name)
+      candidates.push({kind:'relative',order:8,segments:[CSS.escape(id.tag)]})
+    for (const r of candidates) {
       if (!r.segments.length || r.segments.length > 16 || r.segments.some(s => !s || s.length > 1024 || sensitive.test(s))) continue
       if (rules.some(x => x.kind === r.kind && JSON.stringify(x.segments) === JSON.stringify(r.segments))) continue
-      if (scope.length && r.segments.some(s => /:nth-|\/(?:tr|li)\[\d+\]/.test(s))) continue
       try {
         const found = await query(r, root)
         if (found.length === 1 && found[0] === node) rules.push(r)
       } catch { continue } // Some valid DOM attribute strings cannot be represented in XPath 1.0.
     }
-    // Prefer independent evidence to a second expression for the same test key.
-    if (rules.length > 3) {
-      const first = rules.splice(0,2)
-      const evidence = r => /data-(?:test|qa|cy)|#|@id=/.test(r.segments.join(' ')) ? 1 : 0
-      rules.sort((a,b) => evidence(a)-evidence(b) || a.order-b.order)
-      rules.splice(1)
-      rules.unshift(...first)
-    }
+    rules.sort((a,b) => score(a)-score(b) || a.order-b.order)
     const page = roots.owner()
     if (!rules.length || !/^https?:/.test(page.origin) || sensitive.test(page.path)) return error('NO_SUPPORTED_SELECTOR')
     const kind = id.role === 'textbox' ? '输入框' : ({button:'按钮',link:'链接'})[id.role] || '元素'
+    const anonymous = !id.label && !id.key && !id.name
+    const pending = (anonymous && !id.hint && !scope.length && intent !== 'appear' && intent !== 'gone') || uncertain || matches.length !== 1 || matches[0] !== node
+    const confidence = pending ? 'pending' : anonymous ? 'weak' :
+      positional(rules[0]) ? 'weak' : id.key && !scope.some(a => a.name === '$text') ? 'high' : 'medium'
     const spec = {
+      confidence,
       version:2, generator:{source:'devtools-recorder',revision:recorder.revision,adapterVersion:1},
-      intent, name:(id.label || id.name || id.key) + ' · ' + kind,
+      intent, name:(id.label || id.name || id.key || id.tag) + ' · ' + kind,
       page, contextPath, scope,
       identity:id, primary:rules[0], fallbacks:rules.slice(1),
     }
+    current = node
+    if (pending) return {code:'OK', count:matches.length, spec, ...geometry(node)}
     const report = await resolve(spec, 'probe')
     if (report.code !== 'OK' || current !== node) return error('IDENTITY_CONFLICT')
     return {...report, spec}
@@ -165,6 +216,10 @@ globalThis.locator ??= (() => {
     if (page.origin !== spec.page.origin || page.path !== spec.page.path) return error('PAGE_CHANGED')
     const root = boundary(spec.scope, spec.contextPath)
     if (!root) return error('SCOPE_MISSING')
+    if (spec.confidence === 'pending') {
+      if (phase !== 'capture' || !current?.isConnected || !root.contains(current)) return error('UNCONFIRMED')
+      return {code:'OK', ...geometry(current)}
+    }
     const candidates = peers(root,spec.identity)
     let node, rule
     for (const r of [spec.primary,...spec.fallbacks]) {
@@ -172,6 +227,8 @@ globalThis.locator ??= (() => {
       let found
       try { found = await query(r, root) } catch { return error('INVALID_RULE') }
       if (!found.length) continue
+      if (spec.confidence && positional(r) && node) continue
+      if (r.kind === 'relative' && !candidates.length) continue
       const verified = found.filter(n => valid(n,spec.intent) && candidates.includes(n))
       if (!verified.length || (node && !verified.includes(node))) {
         const conflicts = verified.length ? ['node'] : [...new Set(found.flatMap(n=>differences(n,spec.identity)))]
@@ -187,6 +244,7 @@ globalThis.locator ??= (() => {
     }
     if (candidates.length !== 1) return error('AMBIGUOUS', candidates.length)
     if (phase === 'verify' && current !== node) return error('REPLACED')
+    if (phase === 'capture' && current !== node && (current?.isConnected || spec.confidence === 'weak')) return error('REPLACED')
     current = node
 
     const rect = geometry(node)

@@ -13,6 +13,11 @@ const confirming = ref(false)
 const resetting = ref(false)
 const error = ref('')
 const status = ref('')
+const savedStatus = computed(() => {
+  if (target.value?.confidence === 'pending') return '待确认 · 请重新拾取可区分的元素'
+  if (target.value?.confidence === 'weak') return '定位依据较少，建议测试定位'
+  return '上次验证 · 唯一匹配'
+})
 const suggestions = ref([])
 const locked = computed(() => busy.value || !!elementToken.value || opening.value || resetting.value)
 const messages = {
@@ -140,7 +145,7 @@ async function run(pageId) {
       status.value = '唯一匹配 · ' + state
     } else {
       props.node[field.value] = data
-      status.value = '唯一匹配'
+      status.value = ['pending', 'weak'].includes(data.confidence) ? '' : '唯一匹配'
     }
   } catch (e) {
     if (token === id) error.value = pickerMessage(e)
@@ -184,7 +189,7 @@ async function run(pageId) {
         <span>{{ target.name }}</span>
       </div>
       <div aria-live="polite" :class="{ failure: error }">
-        {{ messages[phase] || error || (target ? status || '上次验证 · 唯一匹配' :
+        {{ messages[phase] || error || (target ? status || savedStatus :
           ['input', 'clear'].includes(node.intent) ? '未拾取时使用当前焦点所在的输入框' : '请选择网页元素') }}
       </div>
       <ol v-if="suggestions.length" class="suggestions">

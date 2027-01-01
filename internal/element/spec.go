@@ -45,12 +45,21 @@ type Spec struct {
 		Label string `json:"label"`
 		Name  string `json:"name"`
 		Key   string `json:"key"`
+		Hint  string `json:"hint,omitempty"`
 	} `json:"identity"`
-	Primary   Rule   `json:"primary"`
-	Fallbacks []Rule `json:"fallbacks"`
+	Confidence string `json:"confidence,omitempty"`
+	Primary    Rule   `json:"primary"`
+	Fallbacks  []Rule `json:"fallbacks"`
 }
 
 func (s *Spec) Validate(intent string) error {
+	if s != nil && s.Confidence == "pending" {
+		return reason("UNCONFIRMED")
+	}
+	return s.validateSaved(intent)
+}
+
+func (s *Spec) validateSaved(intent string) error {
 	if s == nil {
 		return errors.New("请选择网页元素")
 	}
@@ -71,10 +80,13 @@ func (s *Spec) Validate(intent string) error {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || (!embedded && !strings.HasPrefix(s.Page.Path, "/")) {
 		return reason("INVALID_RULE")
 	}
-	if s.Intent != intent || s.Scope == nil || len(s.Scope) > 6 || s.Fallbacks == nil || len(s.Fallbacks) > 2 {
+	if s.Intent != intent || s.Scope == nil || len(s.Scope) > 6 || s.Fallbacks == nil || len(s.Fallbacks) > 11 {
 		return reason("INVALID_RULE")
 	}
-	if id.Tag == "" || (id.Name == "" && id.Label == "" && id.Key == "") || len(id.Label) > 512 || len(id.Name) > 512 || len(id.Key) > 512 {
+	if s.Confidence != "" && s.Confidence != "weak" && s.Confidence != "pending" && s.Confidence != "high" && s.Confidence != "medium" {
+		return reason("INVALID_RULE")
+	}
+	if id.Tag == "" || (s.Confidence != "weak" && s.Confidence != "pending" && id.Name == "" && id.Label == "" && id.Key == "") || len(id.Label) > 512 || len(id.Name) > 512 || len(id.Key) > 512 || len(id.Hint) > 512 {
 		return reason("INVALID_RULE")
 	}
 	for _, a := range s.Scope {
@@ -99,7 +111,7 @@ func (s *Spec) Validate(intent string) error {
 			if len(r.Segments) != depth {
 				return reason("INVALID_RULE")
 			}
-		case "xpath", "text":
+		case "xpath", "text", "relative":
 			if len(r.Segments) != 1 {
 				return reason("INVALID_RULE")
 			}
@@ -136,6 +148,7 @@ type Report struct {
 }
 
 var messages = map[string]string{
+	"UNCONFIRMED":           "目标待确认，请重新拾取可区分的元素",
 	"NOT_READY":             "目标当前不可操作，请检查禁用、只读或可见状态",
 	"BLOCKED":               "目标被其他内容遮挡，请检查弹窗或加载遮罩",
 	"REPLACED":              "目标已被替换，请重新定位",

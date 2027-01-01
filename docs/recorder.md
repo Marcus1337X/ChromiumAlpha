@@ -4,12 +4,14 @@
 
 ## 调用路径与数据
 
-- [工作区](../components/FlowWorkspace.vue) 通过 Wails 的 App.Load、Save 存取 flows.json。原节点保持原格式。新目标写在 node.element，包含版本 2、生成器版本、来源及路径、作用域、身份、一条主规则和最多两条备用规则。读取后在测试定位及执行前校验。未知规则版本不执行。
+- [工作区](../components/FlowWorkspace.vue) 通过 Wails 的 App.Load、Save 存取 flows.json。原节点保持原格式。新目标写在 node.element，包含版本 2、生成器版本、来源及路径、作用域、身份、一条主规则及去重后的备用规则。读取后在测试定位及执行前校验。未知规则版本不执行。
 - [ElementTarget](../components/parameters/ElementTarget.vue) 通过 [App.ElementTask](../picker.go) 锁定当前步骤的请求令牌，和流程任务互斥。切换步骤、关闭面板、切换流程时注销并取消。成功后一次性替换目标。取消或失败不覆盖。单次拾取最长 90 秒。
 - [浏览器管理器](../internal/browser/manager.go) 为拾取单独使用 picker-profile 有头实例。仅列出该实例里的 HTTP(S) 页面。多页时明确选取 target，临时 session 用 WithDetachOnCancel 保留原页。目标隐藏、文档变化、执行上下文失效或超时会使拾取失效。执行只在流程的自动化标签页中查找。两个实例的重置操作互不影响。
 - [CDP 适配](../internal/element/world.go) 使用 Page.getFrameTree、Page.createIsolatedWorld、DOM.enable、Overlay.enable 和 Overlay.setInspectMode。监听 inspectNodeRequested、inspectModeCanceled 及文档变化。退出时 mode 为 none，同时传入 Chrome 需要的 highlightConfig。DOM.describeNode、DOM.resolveNode 和 Runtime.callFunctionOn 把真实节点交给当前文档的隔离环境。目标高亮 450 毫秒后复核。对象组释放时清除临时节点。
-- [定位器](../internal/element/locator.js) 用同一引擎完成拾取反查、测试和回放。等待保留直接命中的对象。身份信息使用标签、类型、角色、关联文字、名称、稳定标识等。标签文字只作证据，不声称是完整的无障碍名称。查询必须位于原来的来源、路径、表单或业务行。无法可靠识别、冲突、同名歧义均拒绝。URL 不保存查询串或片段，不能区分仅通过这些字段切换且身份完全相同的页面。
+- [定位器](../internal/element/locator.js) 用同一引擎完成拾取反查、测试和回放。等待保留直接命中的对象。身份信息使用标签、类型、角色、关联文字、名称、稳定标识等。标签文字只作证据，不声称是完整的无障碍名称。查询必须位于原来的来源、路径、表单或业务行。列表缺少业务键时，可使用同行唯一的静态文字。无法区分的重复目标保存为待确认，禁止执行。低可靠目标提示测试定位。URL 不保存查询串或片段，不能区分仅通过这些字段切换且身份完全相同的页面。
 - [执行器](../engine.go) 调用 [时间与页面等待](../internal/steps/wait.go) 或 [元素等待](../internal/element/wait.go)。流程停止通过上下文取消。时间等待的暂停即时保留剩余时长，其余等待遵循原有节点间暂停规则。元素等待每 150 毫秒检查一次，5 秒共用一个截止时间，不滚动、不聚焦、不写入。隐藏仍算存在，允许明确记录初始未出现。
+
+定位评分参考 [Playwright selectorGenerator.ts](https://github.com/microsoft/playwright/blob/caf60ae7e953a04aca123fe2a356d2b2d7a81c00/packages/injected/src/selectorGenerator.ts)（Copyright Microsoft Corporation，[Apache-2.0](../internal/element/upstream/PUPPETEER-LICENSE)），按测试属性、无障碍信息、文字与结构等证据排序，降低位置索引的优先级。使用 [Finder](https://github.com/antonmedv/finder) 4.0.2 补充 CSS，MIT 许可随生成脚本分发。不依赖 Playwright 运行时。
 
 ## 通用元素服务
 
@@ -72,7 +74,7 @@ go test -p 1 -count=1 -timeout 180s ./internal/browser ./internal/steps .
 | T04 | 从 label 定位输入框，测试定位不改变焦点或内容，执行输入后只修改关联输入框 |
 | T05 | 真实拾取后 JSON 往返，修改 ID 和 class 后由备用规则找回。另测 App.Save、Load 和刷新后执行 |
 | T06 | 重排行后点击 A102 一次，A101 零次。移除 A102 后报告范围丢失 |
-| T07 | 重复按钮缺乏唯一证据时拒绝 |
+| T07 | 重复按钮缺乏唯一证据时可保存但不可执行 |
 | T08 | 主标识复用时报告身份冲突 |
 | T09 | 等待暂时禁用及动画结束，只提交一次。持续遮挡时超时，点击总数不增加 |
 | T10 | 125% 缩放的嵌套滚动容器内找回视口外按钮并点击。持续遮挡另测 |

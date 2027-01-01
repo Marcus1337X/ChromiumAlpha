@@ -1,3 +1,4 @@
+import { finder } from '@medv/finder'
 import { computeCSSSelector } from './upstream/CSSSelector.ts'
 import { computeXPath } from './upstream/XPath.ts'
 import { computeARIASelector } from './upstream/ARIASelector.ts'
@@ -11,6 +12,11 @@ const revision = 'ce43d32f95704058b19f2a15bc27464838851d38'
 
 globalThis.recorder = {
   revision,
+  supplemental(node) {
+    if (node.getRootNode() !== document || !document.body?.contains(node)) return []
+    const css = finder(node, { attr: () => false, timeoutMs: 50, maxNumberOfPathChecks: 100 })
+    return [{kind:'css', order:7, segments:[css]}]
+  },
   generate(node) {
     const bindings = globalThis.recorderBindings
     const fields = 'input,textarea,select,[contenteditable]:not([contenteditable="false"])'

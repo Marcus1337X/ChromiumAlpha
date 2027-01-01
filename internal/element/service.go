@@ -105,10 +105,11 @@ func Pick(ctx context.Context, intent string, ready, analyzing func()) (*Spec, e
 	if err = w.call(ctx, obj, "function(intent){return locator.pick(this,intent)}", intent, &r); err != nil {
 		return nil, err
 	}
+	slog.Debug("element pick", "intent", intent, "code", r.Code, "matches", r.Count, "rule", r.Rule)
 	if r.Code != "OK" {
 		return nil, reason(r.Code)
 	}
-	if err = r.Spec.Validate(intent); err != nil {
+	if err = r.Spec.validateSaved(intent); err != nil {
 		return nil, err
 	}
 	if err = w.flash(ctx, 450*time.Millisecond); err != nil {
@@ -117,7 +118,7 @@ func Pick(ctx context.Context, intent string, ready, analyzing func()) (*Spec, e
 	if err = w.visible(ctx); err != nil {
 		return nil, err
 	}
-	check, err := w.resolve(ctx, r.Spec, "verify")
+	check, err := w.resolve(ctx, r.Spec, "capture")
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +132,7 @@ func Pick(ctx context.Context, intent string, ready, analyzing func()) (*Spec, e
 	if r.Spec.ContextPath == nil {
 		r.Spec.ContextPath = []Host{}
 	}
-	return r.Spec, r.Spec.Validate(intent)
+	return r.Spec, r.Spec.validateSaved(intent)
 }
 
 func (w world) resolve(ctx context.Context, s *Spec, phase string) (Report, error) {
