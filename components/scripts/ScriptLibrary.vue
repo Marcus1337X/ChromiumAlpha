@@ -22,7 +22,9 @@ const locked = computed(() => running.value || saving.value || busy.value)
 const confirmation = ref(null)
 const page = ref('list')
 const title = computed(() => ({ list: '脚本列表', new: '新建脚本', edit: '编辑脚本' })[page.value])
-const dirty = computed(() => page.value === 'edit' && (name.value !== original.value.name || code.value !== original.value.code))
+const dirty = computed(() => page.value === 'new'
+  ? name.value !== '新脚本' || code.value !== ''
+  : page.value === 'edit' && (name.value !== original.value.name || code.value !== original.value.code))
 const nameError = computed(() => {
   const value = name.value.trim()
   if (!value) return '请输入脚本名称'
@@ -67,7 +69,7 @@ function cancel() {
   if (saving.value) return
   if (confirmation.value) confirmation.value = null
   else if (running.value) stop()
-  else if (page.value === 'list' || (page.value === 'new' && insert)) close()
+  else if (page.value === 'list' || (page.value === 'new' && insert)) guard(close)
   else guard(showList)
 }
 function confirm() {
@@ -93,7 +95,11 @@ async function save() {
   if (locked.value || nameError.value) return
   const item = { name: name.value.trim(), code: code.value }
   if (page.value === 'new') {
-    if (await persist([...scripts.value, item])) showList()
+    if (!await persist([...scripts.value, item])) return
+    if (insert && item.code.trim()) {
+      close()
+      insert(scriptToken(item.name))
+    } else showList()
     return
   }
   const previous = original.value.name
@@ -140,7 +146,7 @@ onBeforeUnmount(() => { if (running.value) stop() })
 </script>
 
 <template>
-  <dialog ref="dialog" class="library-dialog script-library" :class="{ 'library-list': page === 'list', creating: page === 'new' }"
+  <dialog ref="dialog" class="library-dialog script-library" :class="{ 'library-list': page === 'list' }"
           :aria-label="title" @cancel.prevent="cancel">
     <header>
       <NodeIcon icon="code" /><strong>{{ title }}</strong>
@@ -175,7 +181,7 @@ onBeforeUnmount(() => { if (running.value) stop() })
               <NodeIcon icon="trash" />
             </button>
           </div>
-          <div v-if="page === 'edit'" class="source">
+          <div class="source">
             <strong>脚本内容</strong>
             <PythonEditor v-model="code" :inert="locked" @update:model-value="result = null; error = ''" />
           </div>
@@ -210,11 +216,10 @@ onBeforeUnmount(() => { if (running.value) stop() })
 </template>
 
 <style scoped>
-.creating { height: auto; }
 .actions .test:enabled { color: var(--success); }
 .actions :is(.test, .danger) svg { fill: currentColor; }
 .copy + button { margin-left: 0; }
-.script-library:not(.creating) :deep(.param-group) { height: 100%; grid-template-rows: auto minmax(120px, 1fr); gap: 14px; }
+.script-library :deep(.param-group) { height: 100%; grid-template-rows: auto minmax(120px, 1fr); gap: 14px; }
 .source { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; min-width: 0; }
 .output { max-height: 94px; user-select: text; }
 </style>
