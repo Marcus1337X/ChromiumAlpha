@@ -8,12 +8,12 @@
   border-radius: 12px;
   background: white;
   box-shadow: 0 12px 36px #00000029;
-  font: 13px/20px "Segoe UI", "Microsoft YaHei", sans-serif;
+  font: var(--ui-body)/20px "Segoe UI", "Microsoft YaHei", sans-serif;
 }
 .script-library[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
 .script-library::backdrop { background: #0000004D; }
 .script-library :is(header,footer,.script-name,button) { display: flex; align-items: center; gap: 8px; }
-.script-library header { padding: 8px 12px 8px 18px; background: #F3F6FA; border-bottom: 1px solid var(--control-border); font-size: 14px; }
+.script-library header { padding: 8px 12px 8px 18px; background: #F3F6FA; border-bottom: 1px solid var(--control-border); font-size: var(--ui-heading); }
 .script-library header button { margin-left: auto; }
 .script-library button {
   flex: none;

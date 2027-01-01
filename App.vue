@@ -55,8 +55,8 @@ dialog {
   box-shadow: 0 12px 36px #00000029;
 }
 dialog::backdrop { background: #0000004D; }
-h2 { font-size: 17px; margin: 0; }
-p { margin: 10px 0 20px; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
+h2 { font-size: 15px; margin: 0; }
+p { margin: 10px 0 20px; color: var(--text-secondary); font-size: var(--ui-heading); line-height: 1.6; }
 footer { display: flex; justify-content: flex-end; gap: 8px; }
 [role="alert"] { color: var(--danger); overflow-wrap: anywhere; }
 button {
@@ -76,6 +76,8 @@ button:disabled { opacity: .65; cursor: default; }
 
 <style>
 :root {
+  --ui-body: 12px;
+  --ui-heading: 13px;
   color-scheme: light;
   --app-background: #F3F3F3;
   --panel-background: #F7F7F7;
@@ -113,7 +115,8 @@ button:disabled { opacity: .65; cursor: default; }
   background: var(--app-background);
 }
 
-body { margin: 0; }
+body { margin: 0; font-size: var(--ui-body); }
+button, input, select, textarea { font-family: inherit; font-size: inherit; }
 
 /* Keep the drag target wider than the visible thumb. */
 @media (forced-colors: none) {

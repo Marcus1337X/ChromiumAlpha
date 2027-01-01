@@ -50,7 +50,7 @@ button {
   background: transparent;
   color: inherit;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--ui-body);
   cursor: pointer;
 }
 
@@ -68,7 +68,7 @@ svg {
   border-radius: 999px;
   background: var(--content-background);
   box-shadow: 0 2px 4px var(--shadow-light);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .pill svg:first-child, .add svg { color: var(--accent); }

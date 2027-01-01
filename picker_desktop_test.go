@@ -85,7 +85,7 @@ func exerciseScriptLibrary(ctx context.Context) error {
 	    }
 	    throw Error('missing '+label)
 	  }
-	  const click=async label=>(await wait(()=>[...document.querySelectorAll('button:enabled')].find(b=>b.textContent.trim()===label),label)).click()
+	  const click=async label=>(await wait(()=>[...document.querySelectorAll('button:enabled')].find(b=>(b.getAttribute('aria-label')||b.textContent.trim())===label),label)).click()
 	  document.querySelector('.node-name[title="打开网页"]').click()
 	  await click('插入脚本')
 	  await click('新建脚本')
@@ -99,10 +99,17 @@ func exerciseScriptLibrary(ctx context.Context) error {
 	  await click('追加变量')
 	  ;(await wait(()=>document.querySelector('.node-name[title="追加变量"]'),'append node')).click()
 	  await click('新建变量')
-	  await wait(()=>document.querySelector('.param-choices input:checked')?.value==='变量01','selected variable')
-	  const part=await wait(()=>[...document.querySelectorAll('.param-choices label')].find(el=>el.textContent==='指定部分'),'target part')
+	  await wait(()=>document.querySelector('.target-row select')?.value==='变量01','selected variable')
+	  const part=await wait(()=>document.querySelector('.param-choices input[aria-label="指定部分"]'),'target part')
 	  part.click()
-	  await wait(()=>[...document.querySelectorAll('.param-field label')].some(el=>el.textContent.includes('指定部分')),'match input')
+	  const match=await wait(()=>[...document.querySelectorAll('.param-field label')].find(el=>el.textContent.includes('指定部分')),'match input')
+	  if(match.parentElement.querySelector('.insert'))throw Error('unexpected insert controls')
+	  await click('新建变量')
+	  await wait(()=>document.querySelector('.target-row select')?.value==='变量02','second variable')
+	  const list=document.querySelector('.target-row select')
+	  list.value='变量01'
+	  list.dispatchEvent(new Event('change',{bubbles:true}))
+	  await wait(()=>list.value==='变量01'&&!list.closest('.parameters').innerText.includes('初始内容'),'switch target')
 	  window.runtime.EventsEmit('script-ui-result','ok')
 	})().catch(e=>window.runtime.EventsEmit('script-ui-result',String(e)))`)
 	select {
@@ -220,7 +227,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	    const v=fn();if(v)return v
 	    await new Promise(r=>setTimeout(r,80))
 	  }throw Error('control unavailable: '+document.querySelector('.target')?.innerText)}
-	  const button=label=>[...document.querySelectorAll('.target button:enabled')].find(b=>b.textContent.trim()===label)
+	  const button=label=>[...document.querySelectorAll('.target button:enabled')].find(b=>(b.getAttribute('aria-label')||b.textContent.trim())===label)
 	  window.dispatchEvent(new Event('focus'))
 	  ;(await wait(()=>document.querySelector('.node-name[title="左键单击"]'))).click()
 	  ;(await wait(()=>button('拾取元素'))).click()

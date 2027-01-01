@@ -23,6 +23,7 @@ const confirmation = ref(null)
 const revision = ref(0)
 const dirty = computed(() => name.value !== original.value.name || code.value !== original.value.code)
 const current = computed(() => scripts.value.indexOf(original.value))
+const saveLabel = computed(() => insert ? '保存并插入' : current.value >= 0 && !dirty.value ? '已保存' : '保存')
 const example = 'print("你好，ChromiumAlpha")\n'
 
 function select(item) {
@@ -131,14 +132,14 @@ onBeforeUnmount(() => { if (running.value) stop() })
   <dialog ref="dialog" class="script-library" aria-label="Python 脚本库" @cancel.prevent="cancel">
     <header>
       <NodeIcon icon="code" /><strong>Python 脚本库</strong>
-      <button aria-label="关闭" :disabled="running || saving" @click="guard(close)">
+      <button title="关闭" aria-label="关闭" :disabled="running || saving" @click="guard(close)">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M3 13 13 3" /></svg>
       </button>
     </header>
     <div class="script-body" :inert="!!confirmation">
       <nav aria-label="共享脚本">
-        <button class="new" :disabled="locked" @click="guard(() => create())">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" /></svg>新建脚本
+        <button class="new" title="新建脚本" aria-label="新建脚本" :disabled="locked" @click="guard(() => create())">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" /></svg>
         </button>
         <button v-for="item in scripts" :key="item.name" :disabled="running || saving"
                 :aria-pressed="original === item" @click="guard(() => select(item))">
@@ -148,8 +149,8 @@ onBeforeUnmount(() => { if (running.value) stop() })
       <div class="workspace parameters">
         <div class="script-name">
           <ParameterInput v-model="name" label="脚本名称" example="生成用户名" :disabled="locked" />
-          <button :disabled="locked" @click="create(code)">复制</button>
-          <button v-if="current >= 0" class="danger" :disabled="locked" @click="remove">删除</button>
+          <button :disabled="locked" title="复制脚本" aria-label="复制脚本" @click="create(code)"><NodeIcon icon="copy" /></button>
+          <button v-if="current >= 0" class="danger" :disabled="locked" title="删除脚本" aria-label="删除脚本" @click="remove"><NodeIcon icon="trash" /></button>
         </div>
         <PythonEditor :key="revision" v-model="code" :inert="locked" @update:model-value="result = null; error = ''" />
         <div class="output" aria-live="polite">
@@ -172,10 +173,11 @@ onBeforeUnmount(() => { if (running.value) stop() })
     </footer>
     <footer v-else>
       <span>{{ busy ? '流程结束后可修改脚本' : '各流程共享脚本。脚本可访问本机文件，仅运行可信代码。' }}</span>
-      <button v-if="running" class="danger" @click="stop">停止</button>
-      <button v-else :disabled="locked" @click="test"><NodeIcon icon="play" />测试运行</button>
-      <button class="primary" :disabled="locked || (!insert && current >= 0 && !dirty)" @click="save">
-        {{ insert ? '保存并插入' : current >= 0 && !dirty ? '已保存' : '保存' }}
+      <button v-if="running" class="danger" title="停止" aria-label="停止" @click="stop"><NodeIcon icon="stop" /></button>
+      <button v-else :disabled="locked" title="测试运行" aria-label="测试运行" @click="test"><NodeIcon icon="play" /></button>
+      <button class="primary" :disabled="locked || (!insert && current >= 0 && !dirty)" @click="save"
+              :title="saveLabel" :aria-label="saveLabel">
+        <NodeIcon icon="save" />
       </button>
     </footer>
   </dialog>

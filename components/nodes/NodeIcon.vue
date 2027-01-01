@@ -1,5 +1,16 @@
 <script>
 const paths = {
+  edit: 'M3 13 13 3a2.83 2.83 0 0 1 4 4L7 17l-5 1ZM11 5l4 4',
+  plus: 'M10 3v14M3 10h14',
+  done: 'M3 10l5 5L17 5',
+  copy: 'M6 6h11v11H6ZM3 13V3h10',
+  save: 'M3 3h11l3 3v11H3ZM6 3v5h7V3M6 17v-6h8v6',
+  up: 'M10 17V3M4 9l6-6 6 6',
+  down: 'M10 3v14M4 11l6 6 6-6',
+  start: 'M3 4v12M17 10H7m5-5-5 5 5 5',
+  end: 'M17 4v12M3 10h10m-5-5 5 5-5 5',
+  range: 'M3 5v10M17 5v10M3 10h14M6 7l-3 3 3 3m8-6 3 3-3 3',
+  match: 'M13 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0Zm-1 4 5 5M6 8h4',
   variable: 'M6 3H5q-2 0-2 2v3l-2 2 2 2v3q0 2 2 2h1M14 3h1q2 0 2 2v3l2 2-2 2v3q0 2-2 2h-1M8 8l4 4m0-4-4 4',
   readText: 'M7 3H3v4m10-4h4v4M3 13v4h4m6 0h4v-4M6 7h8m-4 0v7m-2 0h4',
   title: 'M2 3h16v14H2zM2 7h16M6 10h8m-4 0v5',

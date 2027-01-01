@@ -1,4 +1,5 @@
 <script setup>
+import NodeIcon from '../nodes/NodeIcon.vue'
 import { useId } from 'vue'
 
 defineProps({
@@ -16,10 +17,10 @@ const id = useId()
   <fieldset class="param-choices" :aria-describedby="error ? id + '-error' : undefined">
     <legend>{{ label }}</legend>
     <div class="options" :class="{ inline: inline && !multiple }">
-      <label v-for="option in options" :key="option.value">
+      <label v-for="option in options" :key="option.value" :title="option.icon ? option.label : undefined">
         <input v-model="model" :type="multiple ? 'checkbox' : 'radio'" :name="id"
-               :value="option.value" :disabled="option.disabled">
-        <span>{{ option.label }}<small v-if="option.hint" class="param-hint">{{ option.hint }}</small></span>
+               :aria-label="option.label" :value="option.value" :disabled="option.disabled">
+        <NodeIcon v-if="option.icon" :icon="option.icon" /><span v-else>{{ option.label }}<small v-if="option.hint" class="param-hint">{{ option.hint }}</small></span>
       </label>
     </div>
     <span v-if="error" :id="id + '-error'" class="param-error" role="alert">{{ error }}</span>
@@ -45,9 +46,10 @@ label:active { background: var(--control-pressed); }
 input { margin: 0; width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
 small { display: block; }
 .inline { grid-template-columns: repeat(auto-fit, minmax(min(84px, 100%), 1fr)); gap: 3px; padding: 3px; background: var(--panel-background); border-color: var(--card-border); }
-.inline label { position: relative; justify-content: center; padding: 5px 6px; min-height: 30px; border: 1px solid transparent; text-align: center; }
+label svg { width: 17px; height: 17px; flex: none; }
+.inline label { gap: 5px; position: relative; justify-content: center; padding: 5px 6px; min-height: 30px; border: 1px solid transparent; text-align: center; }
 .inline input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: inherit; }
-.inline label:has(:enabled:checked) { background: var(--content-background); border-color: var(--control-border); color: var(--accent-pressed); font-weight: 600; box-shadow: 0 1px 3px var(--shadow-light); }
+.inline label:has(:enabled:checked) { background: var(--content-background); border-color: var(--control-border); color: var(--accent-pressed); box-shadow: 0 1px 3px var(--shadow-light); }
 label:has(:disabled) { background: var(--disabled-background); color: var(--icon-disabled); cursor: default; }
 label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .param-error { display: block; margin-top: 6px; }

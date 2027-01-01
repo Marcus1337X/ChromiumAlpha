@@ -58,7 +58,7 @@ button {
   background: transparent;
   color: var(--text-primary);
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--ui-body);
   cursor: pointer;
 }
 
@@ -77,11 +77,11 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   border-radius: 8px;
   background: var(--content-background);
   box-shadow: 0 2px 4px var(--shadow-light), 0 6px 18px var(--shadow-medium);
-  font-size: 13px;
+  font-size: var(--ui-body);
   line-height: 20px;
 }
 
-strong { font-size: 14px; }
+strong { font-size: var(--ui-heading); }
 strong svg { width: 16px; height: 16px; padding: 4px; }
 p { margin: 8px 0 4px; }
 

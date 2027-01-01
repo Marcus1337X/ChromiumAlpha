@@ -9,7 +9,7 @@ import VariableParameters from './VariableParameters.vue'
 
 const props = defineProps({ node: Object, flow: Object })
 const variables = computed(() => definitions(props.flow))
-const directions = [{ label: '向上', value: 'up' }, { label: '向下', value: 'down' }]
+const directions = [{ label: '向上', icon: 'up', value: 'up' }, { label: '向下', icon: 'down', value: 'down' }]
 const isKey = computed(() => ['单个按键', '组合按键'].includes(props.node.name))
 const label = computed({
   get: () => props.node.label ?? props.node.name,

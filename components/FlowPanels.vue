@@ -36,9 +36,9 @@ function onBackgroundClick(event) {
       <h2>
         <FlowIcon />
         流程编排
-        <button class="scripts" @click="openScripts()"><NodeIcon icon="code" />脚本</button>
-        <button class="variables" :aria-pressed="variablesOpen" @click="variablesOpen = !variablesOpen; selectedNode = null; insertAt = null">
-          <NodeIcon icon="variable" />变量
+        <button class="scripts" title="脚本库" aria-label="脚本库" @click="openScripts()"><NodeIcon icon="code" /></button>
+        <button class="variables" title="变量列表" aria-label="变量列表" :aria-pressed="variablesOpen" @click="variablesOpen = !variablesOpen; selectedNode = null; insertAt = null">
+          <NodeIcon icon="variable" />
         </button>
       </h2>
       <div class="canvas">
@@ -150,7 +150,7 @@ h2 {
   padding: 12px 16px;
   background: #F3F6FA;
   border-bottom: 1px solid var(--control-border);
-  font-size: 14px;
+  font-size: var(--ui-heading);
   font-weight: 600;
   line-height: 20px;
 }
@@ -162,15 +162,13 @@ h2 {
   align-items: center;
   gap: 5px;
   padding: 5px 8px;
-  font: inherit;
-  font-size: 13px;
   color: inherit;
   border: none;
   border-radius: 6px;
   background: transparent;
   cursor: pointer;
 }
-.scripts { right: 80px; }
+.scripts { right: 48px; }
 .scripts:hover, .variables:hover { background: var(--control-hover); }
 .variables[aria-pressed=true] { background: var(--accent-background); color: var(--accent-pressed); }
 .variables[aria-pressed=true] svg { stroke: currentColor; }
@@ -186,8 +184,8 @@ h2 {
   border-radius: 5px;
   background: var(--accent-background);
   color: var(--accent-pressed);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--ui-body);
+  font-weight: 400;
   line-height: 18px;
 }
 

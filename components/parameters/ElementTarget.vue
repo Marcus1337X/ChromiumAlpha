@@ -174,6 +174,10 @@ async function run(pageId) {
     }
   }
 }
+
+const cancelLabel = computed(() => phase.value === 'testing' ? '取消测试' : '取消拾取')
+const pickLabel = computed(() => target.value ? '重新拾取' : '拾取元素')
+const testLabel = computed(() => confirmOrder.value ? '测试并确认第 ' + byOrder.value.index + ' 个' : '测试定位')
 </script>
 
 <template>
@@ -181,13 +185,12 @@ async function run(pageId) {
     <div class="heading">
       <strong>{{ label }}</strong>
       <template v-if="!destination">
-        <button class="environment" :disabled="locked || confirming" :aria-pressed="pickerOpen"
-                :title="pickerOpen ? '关闭拾取环境' : '打开拾取环境'" @click="toggleEnvironment">
-          <NodeIcon icon="power" />拾取环境
-          <span>{{ opening ? '切换中…' : pickerOpen ? '已开启' : '已关闭' }}</span>
+        <button class="environment" aria-label="拾取环境" :disabled="locked || confirming" :aria-pressed="pickerOpen"
+                :title="opening ? '切换中…' : pickerOpen ? '关闭拾取环境' : '打开拾取环境'" @click="toggleEnvironment">
+          <NodeIcon icon="power" />
         </button>
         <button :disabled="locked || confirming" aria-label="重置拾取环境" title="重置拾取环境" @click="confirming = true; error = ''">
-          <NodeIcon icon="refresh" />重置
+          <NodeIcon icon="refresh" />
         </button>
       </template>
     </div>
@@ -220,18 +223,18 @@ async function run(pageId) {
         </button>
       </div>
       <div class="buttons">
-        <button v-if="phase" @click="cancelFromPanel">
-          <NodeIcon icon="closeTab" />{{ phase === 'testing' ? '取消测试' : '取消拾取' }}
+        <button v-if="phase" @click="cancelFromPanel" :title="cancelLabel" :aria-label="cancelLabel">
+          <NodeIcon icon="closeTab" />
         </button>
         <template v-else>
-          <button class="primary" :disabled="locked || !pickerOpen" @click="request(false)">
-            <NodeIcon icon="hover" />{{ target ? '重新拾取' : '拾取元素' }}
+          <button class="primary" :title="pickLabel" :aria-label="pickLabel" :disabled="locked || !pickerOpen" @click="request(false)">
+            <NodeIcon icon="hover" />
           </button>
-          <button v-if="target" :disabled="locked || !pickerOpen" @click="request(true)">
-            <NodeIcon icon="eye" />{{ confirmOrder ? `测试并确认第 ${byOrder.index} 个` : '测试定位' }}
+          <button v-if="target" :disabled="locked || !pickerOpen" @click="request(true)" :title="testLabel" :aria-label="testLabel">
+            <NodeIcon icon="eye" />
           </button>
-          <button v-if="target" :disabled="locked" @click="clear">
-            <NodeIcon icon="erase" />清除元素
+          <button v-if="target" :disabled="locked" @click="clear" title="清除元素" aria-label="清除元素">
+            <NodeIcon icon="erase" />
           </button>
         </template>
       </div>
@@ -242,11 +245,10 @@ async function run(pageId) {
 <style scoped>
 .target { display: grid; gap: 8px; min-width: 0; }
 strong { font-weight: 600; }
-.heading { display: flex; align-items: center; flex-wrap: wrap; }
+.heading { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .heading strong { margin-right: auto; }
-.heading button { color: var(--accent-pressed); border-color: transparent; min-height: 28px; }
+.heading button { width: 30px; padding: 0; color: var(--accent-pressed); border-color: transparent; min-height: 28px; }
 .heading .environment { color: var(--text-secondary); border-color: var(--control-border); }
-.environment span { font-size: 12px; }
 .heading .environment[aria-pressed="true"] { color: var(--accent-pressed); background: var(--accent-background); border-color: var(--accent); }
 .heading .environment[aria-pressed="true"]:enabled:hover { background: var(--accent); color: white; }
 .pages { display: grid; gap: 4px; max-height: 170px; overflow: auto; }

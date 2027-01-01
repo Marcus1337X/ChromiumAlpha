@@ -22,11 +22,11 @@ function apply() {
 <template>
   <div class="param-field">
     <strong>已选按键</strong>
-    <button type="button" class="summary" aria-haspopup="dialog" @click="open">
+    <button type="button" class="summary" title="选择按键" aria-label="选择按键" aria-haspopup="dialog" @click="open">
       <span class="caps">
         <kbd v-for="code in selected" :key="code">{{ keyName(code, true) }}</kbd>
       </span>
-      <span class="choose"><NodeIcon icon="keyboard" />选择按键</span>
+      <span class="choose"><NodeIcon icon="keyboard" /></span>
     </button>
     <dialog ref="dialog" :aria-label="multiple ? '选择组合键' : '选择单键'" @click.self="dialog.close()">
       <div class="sheet">
@@ -35,7 +35,7 @@ function apply() {
           <div class="caps" aria-live="polite">
             <kbd v-for="code in draft" :key="code">{{ keyName(code, true) }}</kbd>
           </div>
-          <button type="button" class="clear" :disabled="!draft.length" @click="draft = []">清空</button>
+          <button type="button" class="clear" title="清空按键" aria-label="清空按键" :disabled="!draft.length" @click="draft = []"><NodeIcon icon="erase" /></button>
         </header>
         <div class="board">
           <div v-for="(group, i) in [...rows, navigation, numpad]" :key="i"
@@ -107,9 +107,9 @@ dialog {
 dialog::backdrop { background: #0000004D; }
 .sheet { padding: clamp(12px, 2vw, 22px); }
 header { min-height: 32px; margin-bottom: 16px; gap: 16px; }
-header strong { flex: none; font-size: 15px; }
+header strong { flex: none; font-size: var(--ui-heading); }
 header .caps { max-height: 80px; overflow: auto; }
-.clear { margin-left: auto; flex: none; border: none; color: var(--accent); padding: 5px 10px; }
+.clear { display: grid; place-items: center; margin-left: auto; flex: none; border: none; color: var(--accent); padding: 5px 10px; }
 .board {
   --gap: clamp(3px, .48vw, 6px);
   display: grid;
@@ -130,7 +130,7 @@ header .caps { max-height: 80px; overflow: auto; }
   padding: 0;
   display: grid;
   place-items: center;
-  font-size: clamp(10px, 1.32vw, 13px);
+  font-size: clamp(10px, 1.32vw, var(--ui-body));
   line-height: 1;
   white-space: nowrap;
   box-shadow: 0 1px 1px var(--shadow-light);

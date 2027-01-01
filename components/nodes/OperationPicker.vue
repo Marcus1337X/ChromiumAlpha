@@ -85,7 +85,7 @@ button {
   background: transparent;
   color: var(--text-primary);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--ui-heading);
   font-weight: 600;
   cursor: pointer;
 }

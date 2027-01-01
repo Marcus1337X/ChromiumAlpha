@@ -55,7 +55,7 @@ p {
   margin: 16px 0 0;
   white-space: nowrap;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--ui-heading);
   line-height: 20px;
 }
 </style>

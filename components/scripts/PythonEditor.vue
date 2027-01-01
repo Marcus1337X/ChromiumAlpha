@@ -34,7 +34,7 @@ onBeforeUnmount(() => view?.destroy())
 .python:focus-within { outline: 2px solid var(--focus); }
 :deep(.cm-editor) { height: 100%; }
 :deep(.cm-editor.cm-focused) { outline: none; }
-:deep(.cm-scroller) { font: 14px/1.65 Consolas, monospace; overflow: auto; }
+:deep(.cm-scroller) { font: var(--ui-heading)/1.65 Consolas, monospace; overflow: auto; }
 :deep(.cm-gutters) { background: var(--panel-background); color: var(--text-muted); border-color: var(--divider); }
 :deep(.cm-activeLine) { background: #F3F6FA; }
 </style>

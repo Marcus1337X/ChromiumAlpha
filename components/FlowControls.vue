@@ -27,7 +27,6 @@ function toggle() {
         <path d="M2 5.5h12" />
         <path v-if="headless" d="m1 1 14 14" />
       </svg>
-      {{ headless ? '无头' : '有头' }}
     </button>
     <button
       type="button"
@@ -101,7 +100,7 @@ button {
   gap: 4px;
   color: var(--text-primary);
 }
-.mode { border-radius: 999px; gap: 6px; font-weight: 600; }
+.mode { width: 34px; padding: 0; border-radius: 999px; }
 .mode svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
 .mode:enabled svg { color: var(--accent); }
 .mode[aria-pressed="true"]:enabled { color: var(--accent); border-color: var(--accent); }
@@ -125,7 +124,7 @@ button {
   width: 322px;
   max-height: calc(100dvh - 160px);
   padding: 16px;
-  font-size: 13px;
+  font-size: var(--ui-body);
   color: var(--text-primary);
   border: 1px solid var(--card-border);
   border-radius: 10px;

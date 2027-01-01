@@ -51,14 +51,15 @@ function addAfter(index) {
         </div>
       </div>
       <div v-if="index !== endIndex" class="connector">
-        <button type="button" :aria-label="(branch || '') + (index === nodes.length - 1 ? '添加节点' : '插入节点')"
+        <button type="button" :title="index === nodes.length - 1 ? '添加节点' : '插入节点'"
+                :aria-label="(branch || '') + (index === nodes.length - 1 ? '添加节点' : '插入节点')"
                 @click="addAfter(index + 1)">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
         </button>
       </div>
     </template>
     <div v-if="!nodes.length" class="connector">
-      <button type="button" :aria-label="branch + '添加节点'"
+      <button type="button" title="添加节点" :aria-label="branch + '添加节点'"
               :title="continuation ? '空分支直接汇合，继续执行「' + continuation.name + '」' : '空分支直接汇合，流程结束'"
               @click="addAfter(0)">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>

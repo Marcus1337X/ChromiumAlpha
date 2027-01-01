@@ -3,8 +3,8 @@ import { ParameterChoices, SecondsInput } from './index.js'
 
 defineProps({ node: Object })
 const modes = [
-  { label: '固定时间', value: 'fixed' },
-  { label: '区间时间', value: 'range' },
+  { label: '固定时间', icon: 'clock', value: 'fixed' },
+  { label: '区间时间', icon: 'range', value: 'range' },
 ]
 </script>
 

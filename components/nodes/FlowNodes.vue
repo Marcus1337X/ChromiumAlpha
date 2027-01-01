@@ -68,7 +68,7 @@ function deleteNode() {
   overflow: auto;
   padding: 32px 0 66px;
   scroll-padding-bottom: 66px;
-  font-size: 14px;
+  font-size: var(--ui-heading);
 }
 
 button {

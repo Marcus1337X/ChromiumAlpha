@@ -1,4 +1,5 @@
 <script setup>
+import NodeIcon from '../nodes/NodeIcon.vue'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watchPostEffect } from 'vue'
 import { openScripts, scripts } from '../scripts/library.js'
 import { variableToken, scriptToken, parts } from '../variables/model.js'
@@ -86,8 +87,8 @@ onBeforeUnmount(hideExample)
       <span v-if="required" class="param-required" aria-hidden="true">必填</span>
     </label>
     <div v-if="variables" class="insert">
-      <button type="button" :aria-expanded="choosing === 'variables'" @mousedown.prevent @click="toggle('variables')">插入变量</button>
-      <button type="button" :aria-expanded="choosing === 'scripts'" @mousedown.prevent @click="toggle('scripts')">插入脚本</button>
+      <button type="button" :aria-expanded="choosing === 'variables'" @mousedown.prevent @click="toggle('variables')" title="插入变量" aria-label="插入变量"><NodeIcon icon="variable" /></button>
+      <button type="button" :aria-expanded="choosing === 'scripts'" @mousedown.prevent @click="toggle('scripts')" title="插入脚本" aria-label="插入脚本"><NodeIcon icon="code" /></button>
     </div>
     <div class="control" :class="{ marked: segments.length }">
       <textarea v-if="type === 'textarea'" ref="field" v-bind="$attrs" :id="id" v-model="model" :rows="rows"
@@ -99,7 +100,7 @@ onBeforeUnmount(hideExample)
     </div>
     <div v-if="choosing === 'scripts'" class="tokens">
       <button v-for="item in scripts" :key="item.name" type="button" @mousedown.prevent @click="insert(scriptToken(item.name))">{{ item.name }}</button>
-      <button type="button" @mousedown.prevent @click="openScripts(insert)">新建脚本</button>
+      <button type="button" @mousedown.prevent @click="openScripts(insert)" title="新建脚本" aria-label="新建脚本"><NodeIcon icon="plus" /></button>
     </div>
     <div v-else-if="choosing === 'variables'" class="tokens">
       <span v-if="!variables.length" class="param-hint">请先添加变量</span>
@@ -126,7 +127,9 @@ textarea + .highlights::after { content: '\200b'; }
 @media (forced-colors: active) { .highlights { display: none; } }
 .param-field:has(.insert) { grid-template-columns: minmax(0, 1fr) auto; }
 .param-field:has(.insert) > :not(label, .insert) { grid-column: 1 / -1; }
-.insert { display: flex; align-items: start; gap: 4px; }
+.insert button, .tokens button[aria-label] { display: grid; place-items: center; width: 26px; height: 24px; padding: 0; }
+button svg { width: 16px; height: 16px; }
+.insert { display: flex; margin-block: -2px; align-items: center; gap: 4px; }
 button { border: 0; border-radius: 4px; background: transparent; color: var(--accent-pressed); font: inherit; font-size: 12px; padding: 0 4px; cursor: pointer; }
 button:focus-visible { outline: 2px solid var(--focus); }
 .tokens { display: flex; flex-wrap: wrap; gap: 6px; }
