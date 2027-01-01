@@ -57,8 +57,13 @@ function commit() {
   }
   selected.value = draft.value.name = name
 }
-function saveOnBlur() {
+function autosave() {
   if (!(creating.value && props.insert)) commit()
+}
+function updateContent(value) {
+  draft.value.value = value
+  touched.value = true
+  autosave()
 }
 function insert() {
   commit()
@@ -70,7 +75,7 @@ function remove() {
   select(rows.value[0])
 }
 function close() {
-  saveOnBlur()
+  autosave()
   dialog.value.close()
 }
 onMounted(() => {
@@ -105,14 +110,14 @@ onMounted(() => {
       <div v-if="editing" class="workspace parameters">
         <div class="library-name">
           <ParameterInput v-model="draft.name" label="变量名称" :error="error" required example="用户名"
-                          @blur="saveOnBlur" @keydown.enter="!$event.isComposing && $event.target.blur()" />
+                          @blur="autosave" @keydown.enter="!$event.isComposing && $event.target.blur()" />
           <button class="danger" title="删除变量" aria-label="删除变量" :disabled="referenced" @click="remove">
             <NodeIcon icon="trash" />
           </button>
         </div>
-        <ParameterInput v-model="draft.value" label="变量内容" type="textarea" required
+        <ParameterInput :model-value="draft.value" label="变量内容" type="textarea" required
                         :error="touched && blank ? '变量内容不能为空' : ''"
-                        @input="touched = true" @blur="touched = true; saveOnBlur()" />
+                        @update:model-value="updateContent" @blur="touched = true" />
       </div>
       <div v-else-if="current" class="workspace parameters">
         <VariableName :flow="flow" :name="current.name" @renamed="selected = $event" />
