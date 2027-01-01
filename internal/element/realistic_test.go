@@ -109,3 +109,29 @@ func TestPickerDecoratedControls(t *testing.T) {
 		}
 	}
 }
+
+func TestPickerComposedControls(t *testing.T) {
+	ctx := session(t)
+	check(t, ctx, `(()=>{
+	  document.body.innerHTML='<action-bar><span>Pay</span></action-bar><button data-qa="first">Apply</button><button data-qa="second">Apply</button>'
+	  const bar=document.querySelector('action-bar')
+	  bar.attachShadow({mode:'open'}).innerHTML='<button aria-label="Pay"><slot></slot></button>'
+	  window.clicks=[]
+	  bar.shadowRoot.querySelector('button').onclick=()=>clicks.push('pay')
+	  for(const b of document.querySelectorAll('button')) b.onclick=()=>clicks.push(b.dataset.qa)
+	  return true
+	})()`)
+	pay := pick(t, ctx, "action-bar span", "click")
+	if pay.Identity.Tag != "button" || len(pay.ContextPath) != 1 {
+		t.Fatal("slot did not resolve to inner button")
+	}
+	if err := Execute(ctx, pay, ""); err != nil {
+		t.Fatal(err)
+	}
+	apply := pick(t, ctx, "button[data-qa=second]", "click")
+	check(t, ctx, `(document.body.prepend(document.querySelector('button[data-qa=second]')),true)`)
+	if err := Execute(ctx, apply, ""); err != nil {
+		t.Fatal(err)
+	}
+	check(t, ctx, `clicks.join(',')==='pay,second'`)
+}

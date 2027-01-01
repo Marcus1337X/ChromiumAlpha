@@ -13,6 +13,10 @@
 
 定位评分参考 [Playwright selectorGenerator.ts](https://github.com/microsoft/playwright/blob/caf60ae7e953a04aca123fe2a356d2b2d7a81c00/packages/injected/src/selectorGenerator.ts)（Copyright Microsoft Corporation，[Apache-2.0](../internal/element/upstream/PUPPETEER-LICENSE)），按测试属性、无障碍信息、文字与结构等证据排序，降低位置索引的优先级。使用 [Finder](https://github.com/antonmedv/finder) 4.0.2 补充 CSS，MIT 许可随生成脚本分发。不依赖 Playwright 运行时。
 
+## 拾取目标判定
+
+先把 CSS 伪元素还原为所属元素，再按操作沿实际渲染层级查找目标，包括开放式组件和插槽。点击优先选择最近的交互控件，输入识别关联的表单控件，滚动按方向选择可滚动容器，拖拽识别可拖动源，等待保留观察对象。回放时从目标中心重新检查实际命中路径，遇到遮挡、其他控件或禁用状态时拒绝触发。网站名称、具体文案和固定坐标不参与判定。
+
 ## 通用元素服务
 
 Go 层通过 Pick 按意图修正目标，Probe 只读返回匹配数、冲突字段、可见性和就绪状态。Execute、Drag 仅供内部调用，未导出为 Wails 绑定。

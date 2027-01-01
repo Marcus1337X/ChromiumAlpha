@@ -1,6 +1,6 @@
 // Runs in the selected frame's isolated world. Probing never changes focus or scroll.
 globalThis.intents ??= (() => {
-  const controls = 'button,a[href],input,textarea,select,summary,[contenteditable=true],[role=button],[role=link],[role=checkbox],[role=menuitem],[role=switch],[tabindex],[onclick]'
+  const controls = 'button,a[href],input,textarea,select,summary,[contenteditable=true],[role=tab],[role=option],[role=radio],[role=menuitemcheckbox],[role=menuitemradio],[role=treeitem],[role=button],[role=link],[role=checkbox],[role=menuitem],[role=switch],[tabindex],[onclick]'
   const editing = intent => intent === 'input' || intent === 'clear'
   const clicking = intent => ['click','doubleClick','rightClick'].includes(intent)
   const scrolling = intent => intent.startsWith('scroll') || intent.startsWith('pageScroll')
@@ -18,42 +18,65 @@ globalThis.intents ??= (() => {
     const end = horizontal ? n.scrollWidth-n.clientWidth : n.scrollHeight-n.clientHeight
     return /Left$|Up$/.test(intent) ? offset > 0 : offset < end
   }
+  // The rendered event path may cross a slot or open shadow boundary.
+  function parent(n) {
+    if (n.assignedSlot) return n.assignedSlot
+    if (n.parentElement) return n.parentElement
+    const root = n.getRootNode()
+    return root.mode === 'open' ? root.host : null
+  }
+
   function target(hit,intent,groups) {
     if (!hit || hit.matches('canvas,iframe,frame,object,embed')) return hit
     if (intent.startsWith('pageScroll')) return document.scrollingElement
-    if (!editing(intent) && !clicking(intent) && !scrolling(intent)) return hit
-    let n = hit
-    for (let i=0; n && i<12; i++,n=n.parentElement) {
+    if (!editing(intent) && !clicking(intent) && !scrolling(intent) && intent !== 'dragStart') return hit
+    for (let n=hit; n; n=parent(n)) {
       if (scrolling(intent)) {
         if (scrollable(n,intent)) return n
-      } else if (editing(intent)) {
+        continue
+      }
+      if (editing(intent)) {
         if (n.localName === 'label') return editable(n.control) ? n.control : null
         if (n.isContentEditable && n.parentElement?.isContentEditable) continue
         if (editable(n)) return n
         if (n.matches(controls)) return null
+      } else if (intent === 'dragStart') {
+        if (n.matches('[draggable=true]')) return n
+        if (n.matches('a[href],img,[draggable=false]')) break
       } else if (n.matches(controls)) return n
       if (n.matches(groups)) break
     }
-    return clicking(intent) ? hit : null
+    return clicking(intent) || intent === 'dragStart' ? hit : null
   }
+
+  function hitAt(x,y) {
+    let hit = document.elementFromPoint(x,y)
+    while (hit?.shadowRoot) {
+      const inner = hit.shadowRoot.elementFromPoint(x,y)
+      if (!inner || inner === hit) break
+      hit = inner
+    }
+    return hit
+  }
+
   function readiness(n,intent,rect) {
     if (observing(intent)) return 'OK'
     if (!n.isConnected || document.hidden || !rect.visible || !rect.viewport ||
         n.closest('[inert],[aria-disabled=true]') || n.matches(':disabled') ||
         (editing(intent) && !editable(n)) || (scrolling(intent) && !scrollable(n,intent)) ||
         n.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)) return 'NOT_READY'
-    const hit = n.getRootNode().elementFromPoint(rect.x,rect.y)
-    if (!hit || !n.contains(hit) || !roots.topAt(hit,rect.x,rect.y)) return 'BLOCKED'
-    if (clicking(intent) && n.shadowRoot) {
-      const inner = n.shadowRoot.elementFromPoint(rect.x,rect.y)
-      if (inner?.closest(controls)) return 'BLOCKED'
+    // Follow the same rendered ancestry as acquisition. Never walk through
+    // another control or an unrelated overlay to reach the stored target.
+    const hit = hitAt(rect.x,rect.y)
+    let reached = false
+    for (let p=hit; p; p=parent(p)) {
+      if (p.matches('[inert],[aria-disabled=true],:disabled')) return 'NOT_READY'
+      if (p === n) reached = true
+      if (reached) continue
+      if (scrolling(intent) && scrollable(p,intent)) return 'BLOCKED'
+      if ((clicking(intent) || editing(intent)) && p.matches(controls)) return 'BLOCKED'
     }
-    if (scrolling(intent)) {
-      for (let p=hit; p && p!==n; p=p.parentElement) if (scrollable(p,intent)) return 'BLOCKED'
-    } else if (clicking(intent) || editing(intent)) {
-      for (let p=hit; p && p!==n; p=p.parentElement) if (p.matches(controls)) return 'BLOCKED'
-    }
-    return 'OK'
+    return reached ? 'OK' : 'BLOCKED'
   }
   function activeEditor(n) {
     if (!n?.isConnected || !editable(n) || document.hidden) return false

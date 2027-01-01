@@ -149,6 +149,11 @@ globalThis.locator ??= (() => {
     if (!contextPath) return error('HOST_AMBIGUOUS')
     const id = identity(node)
     if (!id.label && !id.key && !id.name) id.hint = hint(node)
+    else if (!id.key && peers(node.getRootNode(),id).length > 1) {
+      // Only use explicit attributes to separate otherwise identical controls.
+      const evidence = hint(node)
+      if (evidence && !evidence.startsWith('.')) id.hint = evidence
+    }
     const {scope, uncertain} = anchors(node,id)
     if (scope.length > 6) return error('PATH_DEPTH')
     const root = boundary(scope, contextPath)
@@ -156,6 +161,11 @@ globalThis.locator ??= (() => {
     const matches = peers(root, id)
     const rules = []
     const candidates = recorder.generate(node)
+    if (id.hint && !id.hint.startsWith('.')) {
+      const attr = id.hint.split('=')[0]
+      const selector = CSS.escape(id.tag) + '[' + attr + '="' + CSS.escape(node.getAttribute(attr)) + '"]'
+      candidates.push({kind:'relative',order:9,segments:[selector]})
+    }
     try { candidates.push(...recorder.supplemental(node)) }
     catch { /* Finder can exhaust its bounded search. Recorder runs independently. */ }
     if (scope.length || contextPath.length || !id.label && !id.key && !id.name)
