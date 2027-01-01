@@ -22,7 +22,7 @@ function* elements(root) {
   }
 }
 
-function ariaMatches(root, selector, bindings, candidate) {
+function ariaPredicate(selector, bindings) {
   let name
   let role
   const roleOnly = /^\[role="([^"]*)"\]$/.exec(selector)
@@ -31,12 +31,26 @@ function ariaMatches(root, selector, bindings, candidate) {
   else if (nameAndRole) [name, role] = [nameAndRole[1], nameAndRole[2]]
   else name = selector
 
-  const matches = node =>
+  return node =>
     (name === undefined || bindings.getAccessibleName(node) === name) &&
     (role === undefined || bindings.getAccessibleRole(node) === role)
-  // Only the unique identity match can pass resolve's intersection. A miss
-  // still requires the full query to distinguish absence from a conflict.
-  if (candidate && matches(candidate)) return [candidate]
+}
+
+// elements(parent) includes parent itself and descends into open shadow roots.
+// Only the candidate can pass resolve's identity and position intersection.
+function matchesPath(candidate, path) {
+  if (!path.at(-1)(candidate)) return false
+  let node = candidate
+  for (let i = path.length - 2; i >= 0; i--) {
+    while (!path[i](node)) {
+      node = node.parentElement ?? node.getRootNode().host
+      if (!node) return false
+    }
+  }
+  return true
+}
+
+function ariaMatches(root, matches) {
   const results = []
   for (const node of elements(root)) if (matches(node)) results.push(node)
   return results
@@ -44,10 +58,12 @@ function ariaMatches(root, selector, bindings, candidate) {
 
 function queryARIA(segments, root, candidate) {
   const bindings = accessibleBindings()
-  if (segments.length === 1) return ariaMatches(root, segments[0], bindings, candidate)
+  const path = segments.map(selector => ariaPredicate(selector, bindings))
+  if (candidate && matchesPath(candidate, path)) return [candidate]
+  // A miss still requires the full query to distinguish absence from conflict.
   let roots = [root]
-  for (const selector of segments) {
-    roots = roots.flatMap(parent => ariaMatches(parent, selector, bindings))
+  for (const matches of path) {
+    roots = roots.flatMap(parent => ariaMatches(parent, matches))
     if (!roots.length) break
   }
   return [...new Set(roots)]
