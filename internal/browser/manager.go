@@ -39,6 +39,16 @@ type Manager struct {
 // for sequential chromedp.Run calls. Callers should derive task-specific
 // cancellable contexts from it rather than canceling it directly.
 func (m *Manager) Ensure(executable, profile string, headless bool) (context.Context, error) {
+	return m.ensure(executable, profile, headless, false)
+}
+
+// EnsurePicker lets Chrome restore its own session, including navigation
+// history, active tab, window placement and document scroll offsets.
+func (m *Manager) EnsurePicker(executable, profile string) (context.Context, error) {
+	return m.ensure(executable, profile, false, true)
+}
+
+func (m *Manager) ensure(executable, profile string, headless, picker bool) (context.Context, error) {
 	if strings.TrimSpace(executable) == "" || strings.TrimSpace(profile) == "" {
 		return nil, fmt.Errorf("Chrome executable and profile are required")
 	}
@@ -64,13 +74,26 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 	} else if info.IsDir() {
 		return nil, fmt.Errorf("Chrome executable is a directory: %s", executable)
 	}
-	if err := configureProfile(profile); err != nil {
+	if err := configureProfile(profile, picker); err != nil {
 		return nil, fmt.Errorf("configure Chrome profile: %w", err)
 	}
 
-	extension, err := prepareStartPage(profile)
+	extension, err := prepareStartPage(profile, picker)
 	if err != nil {
 		return nil, fmt.Errorf("prepare start page: %w", err)
+	}
+	restore := false
+	if picker {
+		files, err := os.ReadDir(filepath.Join(profile, "Default", "Sessions"))
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+		for _, file := range files {
+			if strings.HasPrefix(file.Name(), "Session_") {
+				restore = true
+				break
+			}
+		}
 	}
 	options := []chromedp.ExecAllocatorOption{
 		chromedp.Flag("load-extension", extension),
@@ -84,6 +107,11 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		// On manual window close CDP can disconnect before Chrome finishes
 		// flushing its profile. Allow it to exit before forcing cancellation.
 		chromedp.ModifyCmdFunc(func(cmd *exec.Cmd) {
+			// chromedp appends a URL which would otherwise add a blank tab
+			// and take focus away from the previously selected page.
+			if restore && cmd.Args[len(cmd.Args)-1] == "about:blank" {
+				cmd.Args = cmd.Args[:len(cmd.Args)-1]
+			}
 			cmd.Cancel = nil
 			cmd.WaitDelay = closeTimeout
 		}),
@@ -92,6 +120,9 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 		chromedp.Flag("no-default-browser-check", true),
 		chromedp.Flag("lang", "en-US"),
 		chromedp.Flag("accept-lang", preferredLanguages),
+	}
+	if restore {
+		options = append(options, chromedp.Flag("restore-last-session", true))
 	}
 	if headless {
 		options = append(options, chromedp.Flag("headless", true))
@@ -103,7 +134,7 @@ func (m *Manager) Ensure(executable, profile string, headless bool) (context.Con
 	if err == nil {
 		_, err = chromedp.Call(targetCtx, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: "America/New_York"})
 	}
-	if err == nil {
+	if err == nil && !restore {
 		err = openStartPage(targetCtx)
 	}
 	if err != nil {

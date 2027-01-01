@@ -77,7 +77,7 @@ func (a *App) SetPickerOpen(open bool) error {
 	if a.pickBrowser.Active() != nil {
 		return nil
 	}
-	root, err := a.pickBrowser.Ensure(a.exe, filepath.Join(a.dir, "picker-profile"), false)
+	root, err := a.pickBrowser.EnsurePicker(a.exe, filepath.Join(a.dir, "picker-profile"))
 	if err != nil {
 		return err
 	}
@@ -218,8 +218,21 @@ func (a *App) ElementTask(token, data string, probe bool, pageID string) (reply 
 	}
 	// An occluded Chrome window can remain hidden to its renderer briefly
 	// after Windows uncovers it. Start inspection only once it is visible.
-	if _, err = chromedp.Run(ctx, chromedp.Poll[bool]("!document.hidden", chromedp.WithPollingInterval(40*time.Millisecond), chromedp.WithPollingTimeout(2*time.Second))); err != nil {
-		return "", errors.New("拾取页面尚未显示，请检查浏览器窗口")
+	// Restored tabs can finish navigation before chromedp subscribes to
+	// frame events. Evaluate directly without waiting on its frame cache.
+	for until := time.Now().Add(2 * time.Second); ; {
+		visible, e := chromedp.Run(ctx, chromedp.Evaluate[bool]("!document.hidden"))
+		if e == nil && visible {
+			break
+		}
+		if time.Now().After(until) {
+			return "", errors.New("拾取页面尚未显示，请检查浏览器窗口")
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(40 * time.Millisecond):
+		}
 	}
 	if a.showClient != nil {
 		pid := chromedp.FromContext(root).Browser.Process().Pid

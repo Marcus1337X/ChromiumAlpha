@@ -31,7 +31,11 @@ func AttachTab(root context.Context, id target.ID) (context.Context, context.Can
 func (m *Manager) ResetPicker(profile string) error {
 	root := m.Active()
 	if root == nil {
-		return m.Reset(profile)
+		if err := m.Reset(profile); err != nil {
+			return err
+		}
+		// Explicitly resetting a closed picker also discards its saved tabs.
+		return os.RemoveAll(filepath.Join(profile, "Default", "Sessions"))
 	}
 	ctx, cancel := context.WithTimeout(root, timeout.Default)
 	defer cancel()

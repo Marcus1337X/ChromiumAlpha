@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"embed"
+	"encoding/json"
 	"os"
 	"path/filepath"
 
@@ -16,7 +17,7 @@ const startURL = "chrome://newtab/"
 //go:embed start/*
 var startFiles embed.FS
 
-func prepareStartPage(profile string) (string, error) {
+func prepareStartPage(profile string, picker bool) (string, error) {
 	dir := filepath.Join(profile, "start-extension")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", err
@@ -26,9 +27,23 @@ func prepareStartPage(profile string) (string, error) {
 		return "", err
 	}
 	for _, file := range files {
+		if !picker && file.Name() == "resume.js" {
+			continue
+		}
 		data, err := startFiles.ReadFile("start/" + file.Name())
 		if err != nil {
 			return "", err
+		}
+		if picker && file.Name() == "manifest.json" {
+			var manifest map[string]json.RawMessage
+			if err = json.Unmarshal(data, &manifest); err != nil {
+				return "", err
+			}
+			manifest["content_scripts"] = json.RawMessage(`[{"matches":["http://*/*","https://*/*"],"js":["resume.js"],"run_at":"document_start"}]`)
+			data, err = json.Marshal(manifest)
+			if err != nil {
+				return "", err
+			}
 		}
 		if err = os.WriteFile(filepath.Join(dir, file.Name()), data, 0600); err != nil {
 			return "", err

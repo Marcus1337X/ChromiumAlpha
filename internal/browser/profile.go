@@ -9,7 +9,7 @@ import (
 const preferredLanguages = "en-US,en"
 
 // Update only the managed profile while Chrome is closed.
-func configureProfile(profile string) error {
+func configureProfile(profile string, picker bool) error {
 	dir := filepath.Join(profile, "Default")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -41,7 +41,21 @@ func configureProfile(profile string) error {
 			return err
 		}
 	}
-	if string(intl["selected_languages"]) == string(languages) &&
+	if picker {
+		// Chromium's "Continue where you left off" also retains session storage.
+		session := make(map[string]json.RawMessage)
+		if raw, ok := prefs["session"]; ok {
+			if err := json.Unmarshal(raw, &session); err != nil {
+				return err
+			}
+		}
+		session["restore_on_startup"] = json.RawMessage("1")
+		prefs["session"], err = json.Marshal(session)
+		if err != nil {
+			return err
+		}
+	}
+	if !picker && string(intl["selected_languages"]) == string(languages) &&
 		string(omnibox["ai_mode_settings"]) == "1" &&
 		string(omnibox["show_ai_mode_omnibox_button"]) == "false" {
 		return nil
