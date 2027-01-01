@@ -6,6 +6,7 @@ on:
     paths:
       - '**/*.go'
       - 'internal/element/**'
+      - 'components/parameters/ElementTarget.vue'
       - 'internal/browser/start/**'
       - 'go.mod'
       - 'go.sum'
@@ -42,12 +43,15 @@ jobs:
           name: ChromiumAlphaPreview
           path: build/bin/ChromiumAlphaPreview.exe
           if-no-files-found: error
-      - name: Test browser automation
+      - name: Check desktop picking, confirmation and flow playback
         shell: pwsh
         run: |
           $env:CHROME_TEST_EXE = "$env:LOCALAPPDATA\ChromiumAlpha\159.0.8154.112\chrome-win64\chrome.exe"
           go test -tags desktop,production -run '^TestPickerDesktopReturn$' -count=1 -timeout 60s -v .
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Test browser automation
+        shell: pwsh
+        run: |
+          $env:CHROME_TEST_EXE = "$env:LOCALAPPDATA\ChromiumAlpha\159.0.8154.112\chrome-win64\chrome.exe"
           go test -p 1 -count=1 -timeout 180s -v ./internal/element/...
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go test -p 1 -count=1 -timeout 180s ./internal/browser ./internal/steps .

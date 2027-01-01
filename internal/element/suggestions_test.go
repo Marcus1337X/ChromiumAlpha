@@ -37,6 +37,11 @@ func TestSuggestionsRankAndNeverReplace(t *testing.T) {
 			t.Fatalf("lower evidence must not outrank two-evidence candidates: %+v", report.Suggestions)
 		}
 	}
+	// Check replay while the ranked suggestions are still present. Removing
+	// them first would only test the timeout for an empty result.
+	if _, err := Wait(ctx, ctx, spec, "appear"); err == nil || err.Error() != reason("IDENTITY_CONFLICT").Error() {
+		t.Fatalf("expected identity conflict instead of automatic replacement: %v", err)
+	}
 	check(t, ctx, `(document.querySelectorAll('#labeled-sample [name]').forEach(n=>n.remove()),true)`)
 	labelOnly := *spec
 	labelOnly.Identity.Key = ""
@@ -46,9 +51,6 @@ func TestSuggestionsRankAndNeverReplace(t *testing.T) {
 		t.Fatalf("one-evidence sample should rank below the two-evidence group, report=%+v err=%v", labelReport, labelErr)
 	}
 
-	if _, err := Wait(ctx, ctx, spec, "appear"); err == nil {
-		t.Fatal("a suggestion must never replace a failed exact rule")
-	}
 	if got := eval[int](t, ctx, "window.suggestionClicks"); got != 0 {
 		t.Fatalf("suggestion handling emitted %d clicks", got)
 	}
