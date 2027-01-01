@@ -199,11 +199,14 @@ onBeforeUnmount(() => { if (running.value) stop() })
         <button @click="confirmation = null">取消</button>
         <button class="danger" @click="confirm">{{ confirmation.label }}</button>
       </footer>
-      <footer v-else-if="page === 'edit'">
-        <span>{{ busy ? '流程结束后可修改脚本' : '仅运行可信代码' }}</span>
-        <button v-if="running" class="danger" @click="stop">停止</button>
-        <button v-else :disabled="locked || !code.trim()" @click="test">测试</button>
-        <button class="primary" :disabled="locked || !!nameError || !code.trim()" @click="save">保存</button>
+      <footer v-else-if="page === 'edit'" class="actions">
+        <button v-if="running" class="danger" title="停止" aria-label="停止" @click="stop"><NodeIcon icon="stop" /></button>
+        <button v-else class="test" title="测试" aria-label="测试" :disabled="locked || !code.trim()" @click="test">
+          <NodeIcon icon="play" />
+        </button>
+        <button class="primary" title="保存" aria-label="保存" :disabled="locked || !!nameError || !code.trim()" @click="save">
+          <NodeIcon icon="save" />
+        </button>
       </footer>
     </template>
   </dialog>
@@ -211,6 +214,10 @@ onBeforeUnmount(() => { if (running.value) stop() })
 
 <style scoped>
 .creating { height: auto; }
+.script-library .actions { justify-content: center; }
+.script-library .actions button { min-width: 0; width: 36px; height: 36px; padding: 0; }
+.actions .test:enabled { color: var(--success); }
+.actions :is(.test, .danger) svg { fill: currentColor; }
 .copy + button { margin-left: 0; }
 .script-library:not(.creating) :deep(.param-group) { height: 100%; grid-template-rows: auto minmax(120px, 1fr); gap: 14px; }
 .source { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; min-width: 0; }
