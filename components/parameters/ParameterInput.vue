@@ -39,10 +39,13 @@ watchPostEffect(cleanup => {
   resize.observe(field.value)
   cleanup(() => resize.disconnect())
 })
-async function insert(token) {
+function newVariable() {
+  const { selectionStart, selectionEnd } = field.value
+  createVariable(name => insert(variableToken(name), selectionStart, selectionEnd))
+}
+async function insert(token, start = field.value.selectionStart, end = field.value.selectionEnd) {
   const input = field.value
-  const start = input.selectionStart
-  model.value = input.value.slice(0, start) + token + input.value.slice(input.selectionEnd)
+  model.value = input.value.slice(0, start) + token + input.value.slice(end)
   await nextTick()
   input.focus()
   input.setSelectionRange(start + token.length, start + token.length)
@@ -83,7 +86,7 @@ onBeforeUnmount(hideExample)
     </label>
     <div v-if="variables" class="insert">
       <ReferencePicker icon="variable" label="变量" :items="variables" @open="hideExample"
-                       @choose="insert(variableToken($event))" @create="createVariable(name => insert(variableToken(name)))" />
+                       @choose="insert(variableToken($event))" @create="newVariable" />
       <ReferencePicker icon="code" label="脚本" :items="scripts" @open="hideExample"
                        @choose="insert(scriptToken($event))" @create="openScripts(insert)" />
     </div>
