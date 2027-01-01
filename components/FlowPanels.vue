@@ -38,7 +38,7 @@ function onBackgroundClick(event) {
         <button class="variables" title="变量列表" aria-label="变量列表" @click="variableEditor = {}">
           <NodeIcon icon="variable" />
         </button>
-        <button class="scripts" title="脚本库" aria-label="脚本库" @click="openScripts()"><NodeIcon icon="code" /></button>
+        <button class="scripts" title="脚本列表" aria-label="脚本列表" @click="openScripts()"><NodeIcon icon="code" /></button>
       </h2>
       <div class="canvas">
         <FlowNodes v-model:insert-at="insertAt" :nodes="flow.nodes" :flow="flow" :selected="selectedNode"

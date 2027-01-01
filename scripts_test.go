@@ -16,6 +16,10 @@ func TestScriptFlow(t *testing.T) {
 		}
 	}}
 	defer a.shutdown()
+	resolve := a.scriptResolver(&task{scripts: map[string]string{"新脚本": ""}})
+	if _, err := resolve("新脚本"); err == nil || !strings.Contains(err.Error(), "请先填写代码") {
+		t.Fatalf("expected empty script warning, got %v", err)
+	}
 	if err := a.SaveScripts([]Script{{Name: "编号", Code: "import uuid\ndef main(): return str(uuid.uuid4())"}}); err != nil {
 		t.Fatal(err)
 	}

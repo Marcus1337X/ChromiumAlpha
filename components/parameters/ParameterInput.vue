@@ -39,9 +39,11 @@ watchPostEffect(cleanup => {
   resize.observe(field.value)
   cleanup(() => resize.disconnect())
 })
-function newVariable() {
+function createReference(kind) {
   const { selectionStart, selectionEnd } = field.value
-  createVariable(name => insert(variableToken(name), selectionStart, selectionEnd))
+  const apply = token => insert(token, selectionStart, selectionEnd)
+  if (kind === 'variable') createVariable(name => apply(variableToken(name)))
+  else openScripts(apply)
 }
 async function insert(token, start = field.value.selectionStart, end = field.value.selectionEnd) {
   const input = field.value
@@ -86,9 +88,9 @@ onBeforeUnmount(hideExample)
     </label>
     <div v-if="variables" class="insert">
       <ReferencePicker icon="variable" label="变量" :items="variables" @open="hideExample"
-                       @choose="insert(variableToken($event))" @create="newVariable" />
+                       @choose="insert(variableToken($event))" @create="createReference('variable')" />
       <ReferencePicker icon="code" label="脚本" :items="scripts" @open="hideExample"
-                       @choose="insert(scriptToken($event))" @create="openScripts(insert)" />
+                       @choose="insert(scriptToken($event))" @create="createReference('script')" />
     </div>
     <div class="control" :class="{ marked: segments.length }">
       <textarea v-if="type === 'textarea'" ref="field" v-bind="$attrs" :id="id" v-model="model" :rows="rows"

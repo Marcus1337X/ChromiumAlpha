@@ -27,7 +27,7 @@ func (a *App) Scripts() ([]Script, error) {
 	}
 	var list []Script
 	if err := json.Unmarshal(data, &list); err != nil {
-		return nil, fmt.Errorf("无法读取脚本库：%w", err)
+		return nil, fmt.Errorf("无法读取脚本列表：%w", err)
 	}
 	return list, nil
 }
@@ -45,9 +45,6 @@ func (a *App) SaveScripts(list []Script) error {
 		}
 		if names[s.Name] {
 			return errors.New("脚本名称已存在")
-		}
-		if strings.TrimSpace(s.Code) == "" {
-			return errors.New("请输入脚本内容")
 		}
 		names[s.Name] = true
 	}
@@ -95,6 +92,9 @@ func (a *App) scriptResolver(t *task) func(string) (string, error) {
 		code, ok := t.scripts[name]
 		if !ok {
 			return "", fmt.Errorf("找不到脚本「%s」，请重新选择", name)
+		}
+		if strings.TrimSpace(code) == "" {
+			return "", fmt.Errorf("脚本「%s」没有内容，请先填写代码", name)
 		}
 		result := scripts.Run(t.ctx, a.dir, code)
 		if t.ctx.Err() != nil {

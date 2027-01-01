@@ -79,7 +79,7 @@ func exerciseScriptLibrary(ctx context.Context) error {
 	  const wait=async (fn,label)=>{
 	    for(let i=0;i<100;i++){
 	      const error=document.querySelector('.script-library [role=alert]')
-	      if(error)throw Error(error.textContent+' '+document.querySelector('.script-library .output').innerText)
+	      if(error)throw Error(error.textContent)
 	      const item=fn();if(item)return item
 	      await new Promise(r=>setTimeout(r,60))
 	    }
@@ -87,14 +87,33 @@ func exerciseScriptLibrary(ctx context.Context) error {
 	  }
 	  const click=async label=>(await wait(()=>[...document.querySelectorAll('button:enabled')].find(b=>
 	    (b.getAttribute('aria-label')||b.textContent.trim())===label && !b.closest('[inert]') && b.getClientRects().length),label)).click()
+	  const checkEmpty=async text=>{
+	    const p=await wait(()=>document.querySelector('.library-list nav p'),text)
+	    const a=p.getBoundingClientRect(),b=p.parentElement.getBoundingClientRect()
+	    if(p.textContent!==text||Math.abs(a.left+a.right-b.left-b.right)>2||Math.abs(a.top+a.bottom-b.top-b.bottom)>2)throw Error(text+' not centered')
+	    p.closest('dialog').querySelector('header button').click()
+	    await wait(()=>!document.querySelector('.library-list'),'close empty list')
+	  }
+	  await click('变量列表')
+	  await checkEmpty('暂无变量')
+	  await click('脚本列表')
+	  await checkEmpty('暂无脚本')
 	  document.querySelector('.node-name[title="打开网页"]').click()
 	  await click('插入脚本')
 	  await click('新建脚本')
-	  await click('测试运行')
+	  const scriptName=await wait(()=>document.querySelector('.script-library input'),'script name')
+	  if(scriptName.value!=='新脚本'||document.querySelector('.script-library :is(nav,.python)'))throw Error('name-only creation')
+	  await click('保存')
+	  ;(await wait(()=>document.querySelector('.script-library nav button'),'script row')).click()
+	  const source=await wait(()=>document.querySelector('.script-library .cm-content'),'python editor')
+	  const data=new DataTransfer()
+	  data.setData('text/plain','print("你好，ChromiumAlpha")')
+	  source.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))
+	  await click('测试')
 	  await wait(()=>document.querySelector('.script-library pre')?.textContent==='你好，ChromiumAlpha','return')
-	  await click('保存并插入')
-	  await wait(()=>document.querySelector('input[inputmode=url]')?.value.includes('$[脚本01]'),'insert')
-	  await wait(()=>document.querySelector('.highlights .script')?.textContent==='$[脚本01]','script highlight')
+	  await click('保存')
+	  await wait(()=>document.querySelector('input[inputmode=url]')?.value.includes('$[新脚本]'),'insert')
+	  await wait(()=>document.querySelector('.highlights .script')?.textContent==='$[新脚本]','script highlight')
 	  document.querySelector('.connector button[aria-label="添加节点"]').click()
 	  await click('变量操作')
 	  await click('追加变量')

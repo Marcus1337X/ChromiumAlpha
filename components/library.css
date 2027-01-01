@@ -1,6 +1,6 @@
 .library-dialog {
-  width: min(850px, 92vw);
-  height: min(610px, 88vh);
+  width: min(460px, 88vw);
+  height: min(450px, 86vh);
   box-sizing: border-box;
   padding: 0;
   color: var(--text-primary);
@@ -12,7 +12,7 @@
 }
 .library-dialog[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
 .library-dialog::backdrop { background: #0000004D; }
-.library-dialog :is(header,footer,.library-name,button) { display: flex; align-items: center; gap: 8px; }
+.library-dialog :is(header,footer,button) { display: flex; align-items: center; gap: 8px; }
 .library-dialog header { padding: 8px 12px 8px 18px; background: #F3F6FA; border-bottom: 1px solid var(--control-border); font-size: var(--ui-heading); }
 .library-dialog header button { margin-left: auto; }
 .library-dialog button {
@@ -30,17 +30,33 @@
 .library-dialog button:focus-visible { outline: 2px solid var(--focus); }
 .library-dialog button:disabled { color: var(--icon-disabled); cursor: default; }
 .library-dialog button svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
-.library-dialog header button, .library-dialog nav button:not(.new) { background: transparent; border: none; padding: 8px; }
-.library-dialog header button:hover, .library-dialog nav button:not(.new):hover { background: var(--control-hover); }
-.library-dialog .library-body { display: grid; grid-template-columns: 23% minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
-.library-dialog nav { overflow: auto; padding: 14px 10px; background: var(--panel-background); border-right: 1px solid var(--divider); }
-.library-dialog nav button { width: 100%; justify-content: flex-start; margin-bottom: 4px; }
+.library-dialog header button { background: transparent; border: 0; padding: 8px; }
+.library-dialog header button:hover { background: var(--control-hover); }
+.library-dialog nav { overflow: auto; background: var(--content-background); }
+.library-dialog nav button {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 2fr) minmax(0, 3fr);
+  width: 100%;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  outline-offset: -2px;
+}
+.library-dialog nav button + button { border-top: 1px solid var(--divider); }
 .library-dialog nav button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.library-dialog nav .new { margin-bottom: 12px; justify-content: center; }
-.library-dialog nav button:not(.new)[aria-pressed=true] { color: var(--accent-pressed); background: var(--accent-background); }
-.library-dialog .workspace.parameters { display: grid; grid-template-rows: auto minmax(120px,1fr) minmax(68px,23%); place-items: stretch; gap: 14px; padding: 16px 20px; color: inherit; text-align: left; }
-.library-dialog .library-name { align-items: flex-end; }
-.library-dialog .param-field { flex: 1; }
+.library-dialog .summary, .library-dialog nav p { color: var(--text-secondary); }
+.library-dialog nav:has(> p:only-child) { display: grid; place-items: center; }
+.library-dialog nav p { margin: 0; }
+.library-dialog.library-list footer { padding: 8px 12px; }
+.library-dialog .new { width: 100%; }
+.library-dialog footer { justify-content: flex-end; }
+.library-dialog footer button { min-width: 76px; }
+.library-dialog .name { position: relative; display: grid; gap: 8px; }
+.library-dialog .name:has(> button) { grid-template-columns: minmax(0, 1fr) 36px; }
+.library-dialog .name .param-field { display: contents; }
+.library-dialog .name .param-field > :not(.control), .library-dialog .name > span { grid-column: 1 / -1; }
+.library-dialog .name > button { grid-area: 2 / 2; padding: 0; }
 .library-dialog .output { padding: 8px 12px; background: #F3F6FA; border: 1px solid var(--divider); border-radius: 7px; overflow: auto; color: var(--text-secondary); }
 .library-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0 8px; color: var(--text-primary); }
 .library-dialog footer { background: var(--panel-background); padding: 12px 18px; border-top: 1px solid var(--divider); }

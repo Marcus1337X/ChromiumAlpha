@@ -103,7 +103,7 @@ func Run(parent context.Context, dir, code string) Result {
 	case ctx.Err() != nil:
 		result.Error = "已停止脚本"
 	case err != nil:
-		result.Error = "脚本运行失败，详情请在脚本库中测试"
+		result.Error = "脚本运行失败，详情请在脚本列表中测试"
 		if result.Log == "" {
 			result.Error = fmt.Sprintf("脚本运行失败：%v", err)
 		}

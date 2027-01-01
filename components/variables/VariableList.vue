@@ -69,7 +69,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="library-dialog variable-library" :class="{ 'variable-list': !editing }"
+  <dialog ref="dialog" class="library-dialog variable-library" :class="{ 'library-list': !editing }"
           :aria-label="title" @cancel.prevent="back" @close="emit('close')">
     <header>
       <NodeIcon icon="variable" /><strong>{{ title }}</strong>
@@ -117,28 +117,5 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.variable-library { width: min(460px, 88vw); height: min(450px, 86vh); }
-.variable-list nav { padding: 0; border: 0; background: var(--content-background); }
-.variable-list nav button:not(.new) {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 2fr) minmax(0, 3fr);
-  margin: 0;
-  padding: 10px 18px;
-  border-radius: 0;
-  text-align: left;
-  outline-offset: -2px;
-}
-.variable-list nav button + button { border-top: 1px solid var(--divider); }
-.summary, p { color: var(--text-secondary); }
-p { text-align: center; margin-top: 25%; }
-.variable-list footer { padding: 8px 12px; }
-.new { width: 100%; }
-.variable-library footer { justify-content: flex-end; }
-.variable-library footer button { min-width: 76px; }
-.name { position: relative; display: grid; gap: 8px; }
-.name:has(> button) { grid-template-columns: minmax(0, 1fr) 36px; }
-.name :deep(.param-field) { display: contents; }
-.name :deep(.param-field > :not(.control)), .name > span { grid-column: 1 / -1; }
-.name > button { grid-area: 2 / 2; padding: 0; }
 .variable-library .output { margin: 8px 0 0; font: inherit; user-select: text; }
 </style>
