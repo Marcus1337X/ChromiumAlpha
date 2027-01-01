@@ -238,6 +238,9 @@ selected:
 			continue
 		}
 		obj, err := f.object(f.ctx, h.id)
+		if err != nil && err != unsupported {
+			return nil, "", err
+		}
 		if err != nil {
 			continue
 		}

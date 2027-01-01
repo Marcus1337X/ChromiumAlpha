@@ -42,7 +42,7 @@ Go 层通过 Pick 按意图修正目标，Probe 只读返回匹配数、冲突�
 | ARIA | 用 Chrome 命令行 API 提供的 getAccessibleName、getAccessibleRole 在隔离环境中按名称和角色逐段精确匹配 |
 | Text | 上游最短文本及 textQuerySelectorAll。跳过输入类控件和敏感文字 |
 | Pierce | 上游 computePierceSelector 和 queryPierceSelectorAll，保留路径分段 |
-| iframe、开放式 Shadow DOM | 按顺序保存宿主链。仅在对应文档和开放式组件内匹配 |
+| iframe、开放式 Shadow DOM | 按顺序保存宿主链。同类宿主缺乏独立标识时，尝试使用唯一父容器和宿主标签组合。容器重复或丢失时停止匹配 |
 | 封闭式 Shadow DOM、Canvas | 不定位内部对象。未知规则拒绝执行 |
 
 [框架路由](../internal/element/frames.go) 按页面上的框架宿主匹配 Chrome 返回的 FrameID。同进程框架使用各自的隔离上下文，跨进程框架按目标 ID 自动附加独立会话。拾取中框架树变化会取消本次请求，重新拾取时再附加。刷新后重新解析宿主链。拾取和视口内测试逐层检查框架遮挡。执行等待只检查 DOM 存在性，框架丢失不视为元素消失。

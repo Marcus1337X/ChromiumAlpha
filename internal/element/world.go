@@ -26,7 +26,7 @@ type world struct {
 const group = "ChromiumAlpha.Elements"
 
 var changed = errors.New("页面已切换，请回到目标页面重新拾取")
-var unsupported = errors.New("无法定位此区域，请选择框架或开放式组件内的具体元素")
+var unsupported = errors.New("未能在当前页面找到选中的元素，请等页面稳定后重新拾取")
 var unavailable = errors.New("定位组件未能加载，原目标已保留")
 
 func enter(ctx context.Context) (world, error) {
@@ -59,6 +59,9 @@ func (w world) object(ctx context.Context, id cdp.BackendNodeID) (runtime.Remote
 	desc, err := chromedp.Call(ctx, dom.DescribeNode, dom.DescribeNodeParams{BackendNodeID: id})
 	if err != nil {
 		return "", changed
+	}
+	if desc.Node.NodeName == "IFRAME" || desc.Node.NodeName == "FRAME" {
+		return "", reason("FRAME_HOST")
 	}
 	if desc.Node.FrameID != "" && desc.Node.FrameID != w.frame {
 		return "", unsupported

@@ -19,9 +19,10 @@ type Anchor struct {
 }
 type Host struct {
 	Anchor
-	Kind   string `json:"kind"`
-	Origin string `json:"origin"`
-	Path   string `json:"path"`
+	Container *Anchor `json:"container,omitempty"`
+	Kind      string  `json:"kind"`
+	Origin    string  `json:"origin"`
+	Path      string  `json:"path"`
 }
 type Spec struct {
 	Version   int `json:"version"`
@@ -67,9 +68,12 @@ func (s *Spec) validateSaved(intent string) error {
 		return errors.New("不支持此元素版本，请重新拾取")
 	}
 	if s.ContextPath == nil || len(s.ContextPath) > 16 {
-		return unsupported
+		return reason("PATH_DEPTH")
 	}
 	for _, host := range s.ContextPath {
+		if c := host.Container; c != nil && (c.Tag == "" || len(c.Tag) > 80 || c.Name == "" || len(c.Name) > 64 || c.Value == "" || len(c.Value) > 512) {
+			return reason("INVALID_RULE")
+		}
 		if (host.Kind != "frame" && host.Kind != "shadow") || host.Tag == "" || len(host.Tag) > 80 || len(host.Name) > 64 || len(host.Value) > 512 || host.Origin == "" || host.Path == "" {
 			return reason("INVALID_RULE")
 		}
@@ -156,7 +160,13 @@ var messages = map[string]string{
 	"ACTION_UNCERTAIN":      "操作可能已经生效，请核实后再继续",
 	"RECORDER_UNAVAILABLE":  unavailable.Error(),
 	"PAGE_CHANGED":          changed.Error(),
-	"CONTEXT_UNSUPPORTED":   unsupported.Error(),
+	"PAGE_BACKGROUND":       "选中了页面背景，请指向具体控件",
+	"FRAME_HOST":            "选中了框架边缘，请指向框架内的元素",
+	"EMBEDDED_CONTENT":      "无法拾取嵌入内容中的元素",
+	"CANVAS_CONTENT":        "画布内部没有可单独拾取的网页元素",
+	"CLOSED_SHADOW":         "无法拾取封闭组件的内部元素",
+	"HOST_AMBIGUOUS":        "无法区分多个相同组件，请选择有独立标识的控件",
+	"PATH_DEPTH":            "目标嵌套层级过深，请选择外层控件",
 	"NO_SUPPORTED_SELECTOR": "无法可靠识别此目标，请选择更具体的控件",
 	"INVALID_RULE":          "元素规则无效，请重新拾取",
 	"SCOPE_MISSING":         "找不到原来的表单或数据行，请检查页面内容",

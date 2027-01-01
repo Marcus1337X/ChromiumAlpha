@@ -4,18 +4,29 @@ globalThis.roots ??= (() => {
     const embedded = window !== top && location.protocol === 'about:' && ['srcdoc','blank'].includes(location.pathname)
     return {origin:self.origin, path:embedded ? 'about:' + location.pathname : location.pathname}
   }
-  const keys = ['data-order-id','data-key','data-testid','name','id','aria-label','title']
+  const keys = ['data-order-id','data-key','data-testid','data-test','data-qa','data-cy','data-row-id','data-id','name','id','aria-label','title']
   const sensitive = /password|secret|cookie|token|[a-z0-9_-]{36,}|https?:\/\/|[\w.+-]+@[\w.-]+\.\w+|\d{11,}/i
   const safe = value => value && value.length <= 128 && !sensitive.test(value)
+  function uniqueKey(node, peers) {
+    return keys.find(k => safe(node.getAttribute(k)) &&
+      peers.filter(n => n.getAttribute(k) === node.getAttribute(k)).length === 1)
+  }
   function describe(node, kind) {
     if (!/^https?:/.test(owner().origin) || sensitive.test(owner().path)) return null
     const root = node.getRootNode()
     const tag = node.localName
     const peers = [...root.querySelectorAll(CSS.escape(tag))]
-    const name = keys.find(k => safe(node.getAttribute(k)) &&
-      peers.filter(n => n.getAttribute(k) === node.getAttribute(k)).length === 1)
-    if (!name && peers.length !== 1) return null
-    return {kind,tag,name:name || '',value:name ? node.getAttribute(name) : '', ...owner()}
+    const name = uniqueKey(node, peers)
+    const step = {kind,tag,name:name || '',value:name ? node.getAttribute(name) : '', ...owner()}
+    if (name || peers.length === 1) return step
+    // Repeated web components often have a key only on the containing card.
+    for (let p = node.parentElement; p; p = p.parentElement) {
+      if (p.querySelectorAll(CSS.escape(tag)).length !== 1) break
+      if (!keys.some(k => p.hasAttribute(k))) continue
+      const key = uniqueKey(p,[...root.querySelectorAll(CSS.escape(p.localName))])
+      if (key) return {...step,container:{tag:p.localName,name:key,value:p.getAttribute(key)}}
+    }
+    return null
   }
   function chain(node) {
     const path = []
@@ -34,6 +45,12 @@ globalThis.roots ??= (() => {
     let root = document
     for (const step of path) {
       if (owner().origin !== step.origin || owner().path !== step.path) return null
+      if (step.container) {
+        const {tag,name,value} = step.container
+        const parents = [...root.querySelectorAll(CSS.escape(tag))].filter(n => n.getAttribute(name) === value)
+        if (parents.length !== 1) return null
+        root = parents[0]
+      }
       const hosts = [...root.querySelectorAll(CSS.escape(step.tag))].filter(n =>
         !step.name || n.getAttribute(step.name) === step.value)
       if (hosts.length !== 1) return null

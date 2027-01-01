@@ -44,6 +44,10 @@ globalThis.intents ??= (() => {
         n.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)) return 'NOT_READY'
     const hit = n.getRootNode().elementFromPoint(rect.x,rect.y)
     if (!hit || !n.contains(hit) || !roots.topAt(hit,rect.x,rect.y)) return 'BLOCKED'
+    if (clicking(intent) && n.shadowRoot) {
+      const inner = n.shadowRoot.elementFromPoint(rect.x,rect.y)
+      if (inner?.closest(controls)) return 'BLOCKED'
+    }
     if (scrolling(intent)) {
       for (let p=hit; p && p!==n; p=p.parentElement) if (scrollable(p,intent)) return 'BLOCKED'
     } else if (clicking(intent) || editing(intent)) {

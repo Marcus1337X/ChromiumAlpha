@@ -236,10 +236,14 @@ func TestDocument(t *testing.T) {
 	if err = w.load(ctx, bundle); err != nil {
 		t.Fatal(err)
 	}
-	for _, expr := range []string{"document.querySelector('iframe')", "document.getElementById('host')",
-		`(()=>{const h=document.createElement('div');document.body.append(h);const root=h.attachShadow({mode:'closed'});root.innerHTML='<button>private</button>';return root.firstChild})()`} {
+	for expected, expr := range map[string]string{
+		"FRAME_HOST":      "document.querySelector('iframe')",
+		"OK":              "document.getElementById('host')",
+		"PAGE_BACKGROUND": "document.body",
+		"CANVAS_CONTENT":  "document.body.appendChild(document.createElement('canvas'))",
+		"CLOSED_SHADOW":   `(()=>{const h=document.createElement('div');document.body.append(h);const root=h.attachShadow({mode:'closed'});root.innerHTML='<button>private</button>';return root.firstChild})()`} {
 		var report Report
-		if err := w.call(ctx, "", "function(){return locator.pick("+expr+",'appear')}", nil, &report); err != nil || report.Code != "CONTEXT_UNSUPPORTED" {
+		if err := w.call(ctx, "", "function(){return locator.pick("+expr+",'appear')}", nil, &report); err != nil || report.Code != expected {
 			t.Fatal(report, err)
 		}
 	}

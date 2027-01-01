@@ -7,7 +7,7 @@ globalThis.locator ??= (() => {
   const safe = s => s && s.length <= 128 && !sensitive.test(s)
   const error = (code, count = 0) => ({code, count})
   const valid = (node,intent='') => node instanceof Element && node.ownerDocument === document &&
-    !node.matches('iframe,frame,object,embed,canvas') && !node.shadowRoot &&
+    !node.matches('iframe,frame,object,embed,canvas') &&
     (!node.matches('body,html') || (node === document.scrollingElement && intents.scrolling(intent)))
   let current
 
@@ -136,13 +136,21 @@ globalThis.locator ??= (() => {
     if (document.hidden || !hit.isConnected) return error('PAGE_CHANGED')
     const node = intents.target(hit instanceof Element ? hit : hit.parentElement,intent,groups)
     if (!node) return error('NOT_READY')
-    if (!valid(node,intent)) return error('CONTEXT_UNSUPPORTED')
+    if (node.matches('iframe,frame')) return error('FRAME_HOST')
+    if (node.matches('canvas')) return error('CANVAS_CONTENT')
+    if (node.matches('object,embed')) return error('EMBEDDED_CONTENT')
+    if (!valid(node,intent)) return error('PAGE_BACKGROUND')
+    for (let root = node.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
+      if (root.mode !== 'open') return error('CLOSED_SHADOW')
+    }
+    const page = roots.owner()
+    if (!/^https?:/.test(page.origin) || sensitive.test(page.path)) return error('NO_SUPPORTED_SELECTOR')
     const contextPath = roots.chain(node)
-    if (!contextPath) return error('CONTEXT_UNSUPPORTED')
+    if (!contextPath) return error('HOST_AMBIGUOUS')
     const id = identity(node)
     if (!id.label && !id.key && !id.name) id.hint = hint(node)
     const {scope, uncertain} = anchors(node,id)
-    if (scope.length > 6) return error('CONTEXT_UNSUPPORTED')
+    if (scope.length > 6) return error('PATH_DEPTH')
     const root = boundary(scope, contextPath)
     if (!root) return error('SCOPE_MISSING')
     const matches = peers(root, id)
@@ -150,7 +158,7 @@ globalThis.locator ??= (() => {
     const candidates = recorder.generate(node)
     try { candidates.push(...recorder.supplemental(node)) }
     catch { /* Finder can exhaust its bounded search. Recorder runs independently. */ }
-    if (scope.length || !id.label && !id.key && !id.name)
+    if (scope.length || contextPath.length || !id.label && !id.key && !id.name)
       candidates.push({kind:'relative',order:8,segments:[CSS.escape(id.tag)]})
     for (const r of candidates) {
       if (!r.segments.length || r.segments.length > 16 || r.segments.some(s => !s || s.length > 1024 || sensitive.test(s))) continue
@@ -161,8 +169,7 @@ globalThis.locator ??= (() => {
       } catch { continue } // Some valid DOM attribute strings cannot be represented in XPath 1.0.
     }
     rules.sort((a,b) => score(a)-score(b) || a.order-b.order)
-    const page = roots.owner()
-    if (!rules.length || !/^https?:/.test(page.origin) || sensitive.test(page.path)) return error('NO_SUPPORTED_SELECTOR')
+    if (!rules.length) return error('NO_SUPPORTED_SELECTOR')
     const kind = id.role === 'textbox' ? '输入框' : ({button:'按钮',link:'链接'})[id.role] || '元素'
     const anonymous = !id.label && !id.key && !id.name
     const pending = (anonymous && !id.hint && !scope.length && intent !== 'appear' && intent !== 'gone') || uncertain || matches.length !== 1 || matches[0] !== node

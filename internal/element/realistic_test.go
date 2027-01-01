@@ -57,3 +57,31 @@ func TestPickerToolbarIcon(t *testing.T) {
 	}
 	check(t, ctx, "actions.length===1")
 }
+
+func TestPickerRepeatedWebComponents(t *testing.T) {
+	ctx := session(t)
+	check(t, ctx, `(()=>{
+	  document.body.innerHTML='<section data-row-id="A"><order-actions></order-actions></section><section data-row-id="B"><order-actions></order-actions></section>'
+	  window.orders=[]
+	  for (const host of document.querySelectorAll('order-actions')) {
+	    host.style.cssText='display:block;width:160px;height:60px'
+	    host.attachShadow({mode:'open'}).innerHTML='<button style="width:100%;height:100%">查看详情</button>'
+	    host.addEventListener('click',()=>orders.push(host.parentElement.dataset.rowId))
+	  }
+	  return true
+	})()`)
+	spec := pick(t, ctx, "section:last-child order-actions", "click")
+	if len(spec.ContextPath) != 1 || spec.ContextPath[0].Container == nil || spec.ContextPath[0].Container.Value != "B" {
+		t.Fatal("missing component owner", spec.ContextPath)
+	}
+	check(t, ctx, `(document.body.prepend(document.body.lastElementChild),orders.length===0)`)
+	if err := Execute(ctx, spec, ""); err != nil {
+		t.Fatal(err)
+	}
+	check(t, ctx, `orders.join(',')==='B'`)
+	check(t, ctx, `(document.body.lastElementChild.dataset.rowId='B',true)`)
+	if r, err := Probe(ctx, spec, "click"); err == nil || r.Code != "SCOPE_MISSING" {
+		t.Fatal(r, err)
+	}
+	check(t, ctx, "orders.length===1")
+}
