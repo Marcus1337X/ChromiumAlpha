@@ -130,7 +130,7 @@ func TestBrowserFlow(t *testing.T) {
 	check(page, `location.pathname === "/second" && (window.reloadMarker = true)`)
 	pickCtx, cancel := context.WithTimeout(page, 6*time.Second)
 	defer cancel()
-	target, err := element.Pick(pickCtx, "appear", func() {
+	pickedElement, err := element.Pick(pickCtx, "appear", func() {
 		if err := chromedp.Do(page, chromedp.MouseEvent(chromedp.MouseMoved, 32, 32), chromedp.MouseClickXY(32, 32)); err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestBrowserFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rule, err := json.Marshal(target)
+	rule, err := json.Marshal(pickedElement)
 	if err != nil {
 		t.Fatal(err)
 	}
