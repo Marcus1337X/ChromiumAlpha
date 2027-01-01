@@ -162,8 +162,15 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			}
 		}
 	}
+	uiErr := make(chan error, 1)
+	defer wr.EventsOnce(ctx, "duplicate-ui-error", func(data ...interface{}) { uiErr <- fmt.Errorf("duplicate UI error: %v", data) })()
 	wr.WindowExecJS(ctx, `(async()=>{
-	  const wait=async fn=>{for(let i=0;i<160;i++){const v=fn();if(v)return v;await new Promise(r=>setTimeout(r,80))}throw Error('control unavailable')}
+	  const wait=async fn=>{for(let i=0;i<160;i++){
+	    const message=document.querySelector('.target .failure')?.textContent
+	    if(message)throw Error(message)
+	    const v=fn();if(v)return v
+	    await new Promise(r=>setTimeout(r,80))
+	  }throw Error('control unavailable: '+document.querySelector('.target')?.innerText)}
 	  const button=label=>[...document.querySelectorAll('.target button:enabled')].find(b=>b.textContent.trim()===label)
 	  window.dispatchEvent(new Event('focus'))
 	  ;(await wait(()=>document.querySelector('.node-name[title="左键单击"]'))).click()
@@ -171,8 +178,13 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  ;(await wait(()=>button('测试并确认第 2 个'))).click()
 	  await wait(()=>document.querySelector('.target')?.textContent.includes('按顺序定位'))
 	  ;(await wait(()=>document.querySelector('.controls button[aria-label="运行"]:enabled'))).click()
-	})()`)
+	})().catch(e=>window.runtime.EventsEmit('duplicate-ui-error',String(e)))`)
 	for until := time.Now().Add(32 * time.Second); time.Now().Before(until); time.Sleep(100 * time.Millisecond) {
+		select {
+		case err := <-uiErr:
+			return err
+		default:
+		}
 		s := a.Current()
 		if s == nil || s.State == "running" {
 			continue
