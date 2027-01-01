@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { busy, status } from '../execution.js'
 import NodeIcon from '../nodes/NodeIcon.vue'
 import { ParameterInput } from '../parameters/index.js'
-import { definitions, inUse, nameError, nextName, variableToken } from './model.js'
+import { definitions, inUse, nameError, newPreset } from './model.js'
 import VariableName from './VariableName.vue'
 import '../library.css'
 
@@ -20,7 +20,7 @@ const rows = computed(() => {
 const selected = ref(props.insert ? '' : rows.value[0]?.name ?? '')
 const current = computed(() => rows.value.find(item => item.name === selected.value) ?? rows.value[0])
 const creating = computed(() => !live.value && !selected.value)
-const draft = ref({ name: nextName(props.flow, '变量'), value: '' })
+const draft = ref(newPreset())
 const error = computed(() => nameError(props.flow, draft.value.name.trim()))
 const referenced = computed(() => current.value && inUse(props.flow, current.value.name))
 const saveLabel = props.insert ? '保存并插入' : '保存'
@@ -31,10 +31,10 @@ function save() {
   props.flow.presets.push({ name, value: draft.value.value })
   if (props.insert) {
     dialog.value.close()
-    props.insert(variableToken(name))
+    props.insert(name)
   } else {
     selected.value = name
-    draft.value = { name: nextName(props.flow, '变量'), value: '' }
+    draft.value = newPreset()
   }
 }
 function remove() {
@@ -64,15 +64,15 @@ onMounted(() => dialog.value.showModal())
       </nav>
       <div v-if="creating" class="workspace parameters">
         <ParameterInput v-model="draft.name" label="变量名称" :error="error" example="用户名" />
-        <ParameterInput v-model="draft.value" label="初始内容" type="textarea" />
+        <ParameterInput v-model="draft.value" label="变量内容" type="textarea" />
       </div>
       <div v-else-if="current" class="workspace parameters">
         <div class="library-name">
           <VariableName :flow="flow" :name="current.name" @renamed="selected = $event" />
-          <button v-if="!live && current.preset" class="danger" title="删除预设变量" aria-label="删除预设变量"
+          <button v-if="!live && current.preset" class="danger" title="删除变量" aria-label="删除变量"
                   :disabled="referenced" @click="remove"><NodeIcon icon="trash" /></button>
         </div>
-        <ParameterInput v-if="!live && current.preset" v-model="current.preset.value" label="初始内容" type="textarea" />
+        <ParameterInput v-if="!live && current.preset" v-model="current.preset.value" label="变量内容" type="textarea" />
         <div v-else class="preview">
           <strong>当前内容</strong>
           <pre class="output">{{ current.value == null ? '待获取' : current.value === '' ? '空值' : current.value }}</pre>
@@ -80,8 +80,8 @@ onMounted(() => dialog.value.showModal())
       </div>
       <div v-else class="empty">暂无变量</div>
     </div>
-    <footer>
-      <span>{{ creating || current?.preset ? '预设变量' : current ? '动态变量' : '' }}</span>
+    <footer v-if="creating || (current && !current.preset) || (!live && referenced)">
+      <span v-if="!creating && current && !current.preset">动态变量</span>
       <span v-if="!creating && !live && current?.preset && referenced">流程正在引用此变量</span>
       <button v-if="creating" class="primary" :title="saveLabel" :aria-label="saveLabel" :disabled="!!error" @click="save">
         <NodeIcon icon="save" />
@@ -92,6 +92,7 @@ onMounted(() => dialog.value.showModal())
 
 <style scoped>
 .variable-library .workspace.parameters { grid-template-rows: auto minmax(100px, 1fr); }
+.primary { margin-left: auto; }
 .preview, .workspace :deep(.param-field:has(textarea)) { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
 .workspace :deep(textarea) { height: 100%; resize: none; }
 .output { margin: 0; font: inherit; user-select: text; }

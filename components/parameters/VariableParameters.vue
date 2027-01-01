@@ -1,8 +1,8 @@
 <script setup>
 import NodeIcon from '../nodes/NodeIcon.vue'
-import { computed, ref, useId } from 'vue'
+import { computed, inject, ref, useId } from 'vue'
 import { ParameterChoices, ParameterInput } from './index.js'
-import { addPreset, parts, variableToken } from '../variables/model.js'
+import { newPreset, parts, variableToken } from '../variables/model.js'
 import VariableName from '../variables/VariableName.vue'
 import { busy, status } from '../execution.js'
 
@@ -14,8 +14,16 @@ const appendError = computed(() => parts(props.node.text).some(part =>
   part.type === 'variable' && part.text === variableToken(props.node.variable)
 ) ? '追加内容不能引用目标变量' : '')
 const created = ref(null)
+const createVariable = inject('createVariable')
 function createTarget() {
-  props.node.variable = addPreset(props.flow)
+  const preset = newPreset()
+  if (props.variables.some(item => item.name === preset.name)) {
+    createVariable(name => { props.node.variable = name })
+    return
+  }
+  props.flow.presets ??= []
+  props.flow.presets.push(preset)
+  props.node.variable = preset.name
   created.value = props.flow.presets.at(-1)
 }
 const positions = [
@@ -45,7 +53,7 @@ const objects = [
   </div>
   <template v-if="created && created.name === node.variable">
     <VariableName :flow="flow" :name="created.name" />
-    <ParameterInput v-model="created.value" label="初始内容" type="textarea" example="hello word" />
+    <ParameterInput v-model="created.value" label="变量内容" type="textarea" example="hello word" />
   </template>
   <template v-if="node.name === '追加变量'">
     <ParameterChoices v-model="node.partial" label="追加对象" :options="objects" inline />

@@ -83,7 +83,7 @@ onBeforeUnmount(hideExample)
     </label>
     <div v-if="variables" class="insert">
       <ReferencePicker icon="variable" label="变量" :items="variables" @open="hideExample"
-                       @choose="insert(variableToken($event))" @create="createVariable(insert)" />
+                       @choose="insert(variableToken($event))" @create="createVariable(name => insert(variableToken(name)))" />
       <ReferencePicker icon="code" label="脚本" :items="scripts" @open="hideExample"
                        @choose="insert(scriptToken($event))" @create="openScripts(insert)" />
     </div>

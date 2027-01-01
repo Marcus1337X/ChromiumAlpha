@@ -47,11 +47,8 @@ export function rename(flow, previous, name, format = variableToken) {
   }
 }
 
-export function addPreset(flow) {
-  const name = nextName(flow, '变量')
-  flow.presets ??= []
-  flow.presets.push({ name, value: '' })
-  return name
+export function newPreset() {
+  return { name: '新变量', value: '' }
 }
 
 export function inUse(flow, name, format = variableToken) {
