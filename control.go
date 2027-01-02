@@ -95,22 +95,44 @@ func (a *App) branch(t *task, n steps.Node, in steps.Inputs) error {
 	if err != nil {
 		return fmt.Errorf("%s：%w", n.DisplayName(), err)
 	}
-	side := 0
-	if !ok {
-		side = 1
+	if ok {
+		return a.runLane(t, n, 0, false)
 	}
-	route := n.Branches[side]
-	finish := !ok && !n.SkipOnMiss && (len(route.Nodes) == 0 || !route.Nodes[len(route.Nodes)-1].Secondary)
-	return a.runLane(t, n, side, finish)
+	if err := a.runLane(t, n, 1, false); err != nil {
+		return err
+	}
+	// Re-evaluate the original condition once against the updated page and variables.
+	// The successful lane is shared. Never re-enter the recovery lane.
+	t.current = n.ID
+	if err := a.checkpoint(t); err != nil {
+		return err
+	}
+	if err := t.consume(); err != nil {
+		return err
+	}
+	t.path = append(t.path, blockStatus{ID: n.ID, Lane: 1, Progress: "复查原条件"})
+	a.report(t, "running", n.DisplayName()+" · 复查原条件")
+	ok, err = a.match(t, n, in)
+	t.path = t.path[:len(t.path)-1]
+	if err != nil {
+		return fmt.Errorf("%s复查：%w", n.DisplayName(), err)
+	}
+	if ok {
+		a.report(t, "running", n.DisplayName()+" · 复查成立，执行成立分支")
+		return a.runLane(t, n, 0, false)
+	}
+	if n.SkipOnMiss {
+		a.report(t, "running", n.DisplayName()+" · 复查不成立，跳过步骤")
+		return nil
+	}
+	a.report(t, "running", n.DisplayName()+" · 复查不成立，结束流程")
+	return errEnd
 }
 
 func (a *App) runLane(t *task, n steps.Node, lane int, finish bool) error {
 	selected := n.Branches[lane]
 	t.path = append(t.path, blockStatus{ID: n.ID, Lane: lane, Progress: selected.Label})
-	message := selected.Label + "，跳过" + n.Branches[1-lane].Label + "分支"
-	if n.Secondary && lane == 1 && n.SkipOnMiss {
-		message = "不成立，跳过步骤"
-	}
+	message := "执行" + selected.Label + "分支"
 	a.report(t, "running", n.DisplayName()+" · "+message)
 	err := a.sequence(t, selected.Nodes)
 	t.path = t.path[:len(t.path)-1]

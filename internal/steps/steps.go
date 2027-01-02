@@ -10,8 +10,8 @@ import (
 )
 
 type Node struct {
-	SkipOnMiss bool     `json:"skipOnMiss"`
-	Secondary  bool     `json:"secondary"`
+	SkipOnMiss bool `json:"skipOnMiss"`
+
 	Failure    string   `json:"failure"`
 	Retries    string   `json:"retries"`
 	RetryDelay string   `json:"retryDelay"`
@@ -103,19 +103,16 @@ func (n Node) webAddress() string {
 }
 
 func Validate(nodes []Node) error {
-	return validateSequence(nodes, 0, false, false, map[int]bool{})
+	return validateSequence(nodes, 0, false, map[int]bool{})
 }
 
-func validateSequence(nodes []Node, depth int, loop, recovery bool, ids map[int]bool) error {
+func validateSequence(nodes []Node, depth int, loop bool, ids map[int]bool) error {
 	if depth > 8 {
 		return fmt.Errorf("判断和循环最多嵌套 8 层")
 	}
 	for i, node := range nodes {
-		if node.SkipOnMiss && !node.Secondary {
+		if node.SkipOnMiss && !isCheck(node.Name) {
 			return fmt.Errorf("只有自救判断可以设置跳过步骤")
-		}
-		if node.Secondary && (!recovery || !isCheck(node.Name) || i != len(nodes)-1) {
-			return fmt.Errorf("自救判断只能放在不成立分支的末尾")
 		}
 		if node.ID != 0 {
 			if node.ID < 0 || ids[node.ID] {
@@ -126,15 +123,11 @@ func validateSequence(nodes []Node, depth int, loop, recovery bool, ids map[int]
 		if err := node.validateFailure(); err != nil {
 			return fmt.Errorf("「%s」：%w", node.DisplayName(), err)
 		}
-		for side, lane := range node.Branches {
-			nextRecovery := isCheck(node.Name) && !node.Secondary && side == 1
-			if node.Secondary && side == 1 && len(lane.Nodes) != 0 {
-				return fmt.Errorf("自救判断不成立时只能结束流程或跳过步骤，请移除其下的节点")
-			}
+		for _, lane := range node.Branches {
 			if lane.Next != 0 && (node.IsLoop() || lane.Next != -1) {
 				return fmt.Errorf("「%s」%s分支的去向无效，请重新选择", node.DisplayName(), lane.Label)
 			}
-			if err := validateSequence(lane.Nodes, depth+1, loop || node.IsLoop(), nextRecovery, ids); err != nil {
+			if err := validateSequence(lane.Nodes, depth+1, loop || node.IsLoop(), ids); err != nil {
 				return fmt.Errorf("「%s」%s：%w", node.DisplayName(), lane.Label, err)
 			}
 		}

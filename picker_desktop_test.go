@@ -344,11 +344,11 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  ;(await wait(()=>button('测试并确认第 2 个'))).click()
 	  await wait(()=>document.querySelector('.target')?.textContent.includes('按顺序定位'))
 	  const add=async (lane,category,name)=>{
-	    const label=lane==='补救'?'添加补救步骤':lane+'添加节点'
+	    const label=lane+'添加节点'
 	    const matches=()=>document.querySelectorAll('.node-name[title="'+name+'"]')
 	    const count=matches().length
 	    ;(await wait(()=>document.querySelector('.connector button[aria-label="'+label+'"]'))).click()
-	    if(lane==='补救'){
+	    if(lane==='不成立'){
 	      const entries=await wait(()=>document.querySelector('.overlay:not([inert]) .categories'))
 	      if(!entries.textContent.includes('条件判断')||!entries.textContent.includes('循环控制'))throw Error('missing recovery operations')
 	    }
@@ -366,18 +366,14 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  await fill('循环次数','2')
 	  ;(await add('循环体','条件判断','网址判断')).click()
 	  await fill('比较内容','/unmatched')
-	  ;(await wait(()=>document.querySelector('.card[data-level="2"]'))).click()
-	  await wait(()=>[...document.querySelectorAll('aside:not([inert]) label')].some(el=>el.textContent.trim()==='判断类型'))
-	  await fill('比较内容','/miss-again')
+	  if(document.querySelectorAll('.node-name[title="网址判断"]').length!==1) throw Error('duplicate condition')
 	  const exit=await wait(()=>document.querySelector('.fork .fork .toggle-exit'))
 	  if(exit.textContent.trim()!=='结束流程' || document.querySelector('.fork .fork .fork'))throw Error('unexpected recovery default')
-	  const main=document.querySelector('.card[data-level="1"]'), child=document.querySelector('.card[data-level="2"]')
-	  if(main.offsetWidth<=child.offsetWidth || main.offsetHeight<=child.offsetHeight)throw Error('decision sizes')
 	  for(const label of ['跳过步骤','结束流程','跳过步骤']){
 	    exit.click()
 	    await wait(()=>exit.textContent.trim()===label)
 	  }
-	  await add('补救','等待操作','页面加载')
+	  await add('不成立','等待操作','页面加载')
 	  await add('循环体','环境控制','暂停环境')
 	  const choose=async(label,value)=>{
 	    const field=await wait(()=>[...document.querySelectorAll('aside:not([inert]) .param-field label')].find(el=>el.textContent.trim()===label)?.control)
@@ -432,7 +428,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			return fmt.Errorf("duplicate flow: %v", s.Logs)
 		}
 		logs := strings.Join(s.Logs, "\n")
-		if strings.Count(logs, "不成立，跳过步骤") != 2 || !strings.Contains(logs, "没有下一页") || !strings.Contains(logs, "页面加载 · 成功分支结束流程") || strings.Contains(logs, "执行 刷新网页") {
+		if strings.Count(logs, "复查不成立，跳过步骤") != 2 || !strings.Contains(logs, "没有下一页") || !strings.Contains(logs, "页面加载 · 成功分支结束流程") || strings.Contains(logs, "执行 刷新网页") {
 			return fmt.Errorf("recovery path: %v", s.Logs)
 		}
 		raw, err := a.Load()

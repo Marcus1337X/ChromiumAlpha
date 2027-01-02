@@ -1,7 +1,6 @@
 <script setup>
 import { computed, reactive } from 'vue'
 import NodeIcon from './NodeIcon.vue'
-import { decisionExit } from './tree.js'
 import { nodeLabel } from './operations.js'
 import { busy, status } from '../execution.js'
 
@@ -39,25 +38,20 @@ function addAfter(index) {
 
 <template>
   <div class="sequence" :class="{ branch }">
-    <div v-if="visibleNodes[0]?.secondary" class="connector">
-      <button type="button" title="添加补救步骤" aria-label="添加补救步骤" @click="addAfter(0)">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-      </button>
-    </div>
     <template v-for="(node, index) in visibleNodes" :key="node.id">
-      <button type="button" class="card" :data-level="node.type === 'check' ? node.secondary ? 2 : 1 : undefined" :aria-current="node === selected"
+      <button type="button" class="card" :aria-current="node === selected"
               :class="{ executing: busy && status.Node === node.id }"
               @click="emit('select', node)"
               @contextmenu.prevent="emit('menu', { event: $event, list: nodes, index })">
         <NodeIcon :icon="node.icon" :tone="node.tone" />
         <span class="node-name" :title="nodeLabel(node)">{{ nodeLabel(node) }}</span>
         <span v-if="node.branches" class="condition" :class="{ recovery: node.failure === '异常分支' }">
-          {{ activePath.get(node.id)?.Progress || (node.secondary ? '自救判断' : node.operator || node.failure) }}
+          {{ activePath.get(node.id)?.Progress || node.operator || node.failure }}
         </span>
       </button>
       <div v-if="node.branches" :class="node.type === 'loop' ? 'loop' : 'fork'">
         <div v-for="(lane, side) in node.branches" :key="lane.label" class="lane"
-             :class="{ active: activePath.get(node.id)?.Lane === side, ended: !!decisionExit(node, lane) || lane.nodes.some(endsFlow) }">
+             :class="{ active: activePath.get(node.id)?.Lane === side, ended: (node.type === 'check' ? side === 1 && !node.skipOnMiss : !!lane.next) || lane.nodes.some(endsFlow) }">
           <button class="lane-label"
                   :class="node.failure === '异常分支' && (side ? 'failure' : 'success')"
                   :aria-expanded="!collapsed.has(lane)" @click="toggle(lane)">
@@ -65,26 +59,36 @@ function addAfter(index) {
             {{ lane.label }}<span v-if="collapsed.has(lane)"> ({{ lane.nodes.length }})</span>
             <svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
           </button>
-          <div v-if="node.secondary && side === 1 && !lane.nodes.length" class="folded" />
-          <FlowSequence v-else-if="!collapsed.has(lane)" :nodes="lane.nodes" :branch="lane.label" :selected="selected"
+          <FlowSequence v-if="!collapsed.has(lane)" :nodes="lane.nodes" :branch="lane.label" :selected="selected"
                         :depth="depth + 1" :in-loop="inLoop || node.type === 'loop'"
                         @select="emit('select', $event)" @insert="emit('insert', $event)"
                         @menu="emit('menu', $event)" />
           <div v-else class="folded" />
           <span v-if="node.type === 'check' && side === 0 && !lane.nodes.some(endsFlow)" class="resume">汇入主流程</span>
-          <button v-if="node.secondary && side === 1" type="button" class="destination toggle-exit"
-                  :class="{ skip: node.skipOnMiss }" :disabled="busy"
-                  :title="node.skipOnMiss ? '切换为结束流程' : '切换为跳过步骤'"
-                  @click="node.skipOnMiss = !node.skipOnMiss">
-            <NodeIcon :icon="node.skipOnMiss ? 'forward' : 'stop'" />
-            {{ node.skipOnMiss ? '跳过步骤' : '结束流程' }}
-          </button>
-          <button v-else-if="decisionExit(node, lane) && !lane.nodes.some(endsFlow)" class="destination" @click="emit('select', node)">
-            {{ decisionExit(node, lane) === -1 ? '结束流程' : '请重新选择去向' }}
+          <div v-if="node.type === 'check' && side === 1 && !lane.nodes.some(endsFlow) && !collapsed.has(lane)" class="recheck">
+            <span class="recheck-title"><NodeIcon icon="refresh" />复查原条件</span>
+            <div class="fork">
+              <div class="lane ended">
+                <strong>成立</strong>
+                <span class="resume">返回成立分支</span>
+              </div>
+              <div class="lane" :class="{ ended: !node.skipOnMiss }">
+                <strong>不成立</strong>
+                <button type="button" class="destination toggle-exit" :class="{ skip: node.skipOnMiss }" :disabled="busy"
+                        :title="node.skipOnMiss ? '切换为结束流程' : '切换为跳过步骤'"
+                        @click="node.skipOnMiss = !node.skipOnMiss">
+                  <NodeIcon :icon="node.skipOnMiss ? 'forward' : 'stop'" />
+                  {{ node.skipOnMiss ? '跳过步骤' : '结束流程' }}
+                </button>
+              </div>
+            </div>
+          </div>
+          <button v-else-if="node.type !== 'check' && lane.next && !lane.nodes.some(endsFlow)" class="destination" @click="emit('select', node)">
+            {{ lane.next === -1 ? '结束流程' : '请重新选择去向' }}
           </button>
         </div>
       </div>
-      <div v-if="index !== endIndex && !node.secondary" class="connector">
+      <div v-if="index !== endIndex" class="connector">
         <button type="button" :title="index === nodes.length - 1 ? '添加节点' : '插入节点'"
                 :aria-label="(branch || '') + (index === nodes.length - 1 ? '添加节点' : '插入节点')"
                 @click="addAfter(index + 1)">
@@ -136,15 +140,11 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   box-shadow: 0 2px 4px var(--shadow-light);
 }
 
-.card[data-level="2"] { width: 248px; height: 50px; gap: 10px; font-size: 14px; }
-
-.card[data-level="2"] > svg { padding: 5px; }
-
-.card[data-level="1"] + .fork > .lane > .lane-label { font-size: 15px; }
-.card[data-level="2"] + .fork > .lane > .lane-label { font-size: 14px; }
-
-
-
+.recheck { font-size: 13px; text-align: center; }
+.recheck-title { display: inline-flex; align-items: center; gap: 5px; color: var(--text-secondary); }
+.recheck-title svg { width: 14px; height: 14px; }
+.recheck > .fork > .lane { min-width: 110px; gap: 8px; }
+.recheck .resume { font-size: 12px; }
 
 .card[aria-current="true"] { border-color: var(--accent); }
 .card > svg { flex: none; }

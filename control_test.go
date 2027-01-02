@@ -122,12 +122,9 @@ func TestFinalRecovery(t *testing.T) {
 	check := func(expected string) steps.Node {
 		return steps.Node{Name: steps.IfVariable, Variable: "状态", Operator: "等于", Text: expected, Branches: []steps.Branch{{Label: "成立"}, {Label: "不成立"}}}
 	}
-	final := check("补救成功")
-	final.Secondary = true
-	final.Branches[0].Nodes = []steps.Node{add("成")}
 	first := check("正常")
 	first.Branches[0].Nodes = []steps.Node{add("通")}
-	first.Branches[1].Nodes = []steps.Node{add("救"), final}
+	first.Branches[1].Nodes = []steps.Node{add("救"), {Name: steps.ReplaceVariable, Variable: "状态", Find: "可恢复", Text: "正常"}}
 	nodes := []steps.Node{first, add("后")}
 	run := func(state, want string) {
 		t.Helper()
@@ -141,15 +138,9 @@ func TestFinalRecovery(t *testing.T) {
 		}
 	}
 	run("正常", ">通后")
-	run("补救成功", ">救成后")
+	run("可恢复", ">救通后")
 	run("失败", ">救")
-	first.Branches[1].Nodes[1].SkipOnMiss = true
+	nodes[0].SkipOnMiss = true
 	run("失败", ">救后")
-	run("补救成功", ">救成后")
-	final.Branches[1].Nodes = []steps.Node{add("禁止")}
-	if steps.Validate(nodes) == nil {
-		t.Fatal("accepted steps after final miss")
-	}
-	first.Branches[1].Nodes = []steps.Node{add("救")}
-	run("补救成功", ">救")
+	run("可恢复", ">救通后")
 }

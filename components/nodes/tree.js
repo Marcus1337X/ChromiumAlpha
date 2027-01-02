@@ -1,5 +1,3 @@
-import { checks } from './operations.js'
-
 export function* walk(nodes, loops = [], depth = 0) {
   for (const node of nodes) {
     yield { node, loops, depth }
@@ -27,24 +25,4 @@ export function nextNodeId(nodes) {
 
 export function decisionLanes() {
   return [{ label: '成立', nodes: [] }, { label: '不成立', nodes: [] }]
-}
-
-export function addSecondary(node, id) {
-  const check = checks.find(item => item.name === node.name)
-  node.branches[1].nodes.push({
-    ...check, id, secondary: true, type: 'check', tone: 'amber',
-    wait: '0', text: '', branches: decisionLanes(),
-  })
-}
-
-export function unusedDecision(node) {
-  return !node.element && !node.text && !node.variable && !node.label &&
-    !node.branches.some(lane => lane.nodes.length || lane.next)
-}
-
-export function decisionExit(node, lane) {
-  if (node.type !== 'check') return lane.next
-  if (lane === node.branches[0]) return 0
-  if (node.secondary) return node.skipOnMiss ? 0 : -1
-  return lane.nodes.at(-1)?.secondary ? 0 : -1
 }

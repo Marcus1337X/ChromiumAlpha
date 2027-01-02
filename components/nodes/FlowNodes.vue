@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import FlowSequence from './FlowSequence.vue'
 import OperationPicker from './OperationPicker.vue'
-import { addSecondary, decisionLanes, nextNodeId, unusedDecision, walk } from './tree.js'
+import { decisionLanes, nextNodeId, walk } from './tree.js'
 import { nextName } from '../variables/model.js'
 
 const props = defineProps({ selected: Object, nodes: Array, flow: Object })
@@ -11,21 +11,22 @@ const insertAt = defineModel('insertAt', Object)
 const menu = ref(null)
 let target
 
-for (const { node, depth } of walk(props.nodes)) {
+for (const { node } of walk(props.nodes)) {
   if (node.type !== 'check') continue
   const lane = node.branches[1]
   lane.label = '不成立'
-  if (!node.secondary && depth < 7 && unusedDecision(node)) addSecondary(node, nextNodeId(props.nodes))
+  const old = lane.nodes.at(-1)
+  if (old?.secondary && old.branches.every(branch => !branch.nodes.length)) {
+    node.skipOnMiss = !!old.skipOnMiss
+    lane.nodes.pop()
+  }
 }
 
 function addNode(operation) {
-  const { list, index, depth = 0 } = insertAt.value
+  const { list, index } = insertAt.value
   const id = nextNodeId(props.nodes)
   const node = { id, ...operation }
-  if (node.type === 'check') {
-    node.branches = decisionLanes()
-    if (depth < 7) addSecondary(node, id + 1)
-  }
+  if (node.type === 'check') node.branches = decisionLanes()
   if (node.type === 'loop') node.branches = [{ label: '循环体', nodes: [] }]
   if (node.output) node.variable = nextName(props.flow, node.output)
   list.splice(index, 0, node)
@@ -34,7 +35,6 @@ function addNode(operation) {
 }
 
 function showMenu({ event, list, index }) {
-  if (list[index].secondary) return
   target = { list, index }
   const popup = menu.value
   popup.showPopover()
