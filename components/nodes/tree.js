@@ -32,7 +32,7 @@ export function decisionLanes() {
 export function addSecondary(node, id) {
   const check = checks.find(item => item.name === node.name)
   node.branches[1].nodes.push({
-    ...check, id, secondary: true, type: 'check', tone: 'amber',
+    ...check, id, secondary: true, final: !!node.secondary, type: 'check', tone: 'amber',
     wait: '0', text: '', branches: decisionLanes(),
   })
 }
@@ -45,5 +45,5 @@ export function unusedDecision(node) {
 export function decisionExit(node, lane) {
   if (node.type !== 'check') return lane.next
   if (lane === node.branches[0]) return 0
-  return node.secondary || !lane.nodes.at(-1)?.secondary ? -1 : 0
+  return node.final || !lane.nodes.at(-1)?.secondary ? -1 : 0
 }

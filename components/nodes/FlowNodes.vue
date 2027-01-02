@@ -11,22 +11,21 @@ const insertAt = defineModel('insertAt', Object)
 const menu = ref(null)
 let target
 
-for (const { node } of walk(props.nodes)) {
+for (const { node, depth } of walk(props.nodes)) {
   if (node.type !== 'check') continue
   const lane = node.branches[1]
   lane.label = '不成立'
-  // Remove only the previous editor's unconfigured, automatically inserted slot.
-  if (node.secondary === false) {
-    if (lane.nodes.at(-1)?.secondary && unusedDecision(lane.nodes.at(-1))) lane.nodes.pop()
-    delete node.secondary
-  }
+  if (!node.secondary && depth < 7 && unusedDecision(node)) addSecondary(node, nextNodeId(props.nodes))
 }
 
 function addNode(operation) {
-  const { list, index } = insertAt.value
+  const { list, index, depth = 0 } = insertAt.value
   const id = nextNodeId(props.nodes)
   const node = { id, ...operation }
-  if (node.type === 'check') node.branches = decisionLanes()
+  if (node.type === 'check') {
+    node.branches = decisionLanes()
+    if (depth < 7) addSecondary(node, id + 1)
+  }
   if (node.type === 'loop') node.branches = [{ label: '循环体', nodes: [] }]
   if (node.output) node.variable = nextName(props.flow, node.output)
   list.splice(index, 0, node)
@@ -35,6 +34,7 @@ function addNode(operation) {
 }
 
 function showMenu({ event, list, index }) {
+  if (list[index].secondary && !list[index].final) return
   target = { list, index }
   const popup = menu.value
   popup.showPopover()
@@ -74,7 +74,7 @@ function deleteNode() {
                   @insert="insertAt = $event" @menu="showMenu" />
   </div>
   <Transition name="surface" @before-leave="el => { el.inert = true; el.ariaHidden = 'true' }">
-    <OperationPicker v-if="insertAt" :in-loop="insertAt.inLoop" :depth="insertAt.depth" :recovery="insertAt.recovery" @choose="addNode" />
+    <OperationPicker v-if="insertAt" :in-loop="insertAt.inLoop" :depth="insertAt.depth" @choose="addNode" />
   </Transition>
 </template>
 

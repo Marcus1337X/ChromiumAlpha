@@ -48,7 +48,7 @@ function changeCheck(name) {
     <ParameterSelect v-model="node.operator" label="判断方式" :options="operators[kind]" />
     <ParameterInput v-if="compares" v-model="node.text" label="比较内容" :variables="variables" type="textarea" :rows="2" required example="欢迎" />
     <SecondsInput v-model="node.wait" label="等待时间" />
-    <ParameterChoices v-if="node.type === 'check' && !node.secondary && canRecover" v-model="recovery"
+    <ParameterChoices v-if="node.secondary && !node.final && canRecover" v-model="recovery"
                       label="不成立分支去向" inline
                       :options="[{ label: '结束流程', value: false }, { label: '继续自救', value: true }]" />
   </template>

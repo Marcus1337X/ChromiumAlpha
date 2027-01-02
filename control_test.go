@@ -143,7 +143,14 @@ func TestFinalRecovery(t *testing.T) {
 	run("正常", ">通后")
 	run("补救成功", ">救成后")
 	run("失败", ">救")
-	final.Branches[1].Nodes = []steps.Node{add("禁止")}
+	last := check("最后成功")
+	last.Secondary = true
+	last.Branches[0].Nodes = []steps.Node{add("成")}
+	final.Branches[1].Nodes = []steps.Node{add("再救"), last}
+	run("补救成功", ">救成后")
+	run("最后成功", ">救再救成后")
+	run("失败", ">救再救")
+	last.Branches[1].Nodes = []steps.Node{add("禁止")}
 	if steps.Validate(nodes) == nil {
 		t.Fatal("accepted steps after final miss")
 	}

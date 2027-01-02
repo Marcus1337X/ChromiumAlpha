@@ -100,8 +100,8 @@ func (a *App) branch(t *task, n steps.Node, in steps.Inputs) error {
 		side = 1
 	}
 	route := n.Branches[side]
-	// Only a successful final check may return from the recovery path.
-	finish := !ok && (n.Secondary || len(route.Nodes) == 0 || !route.Nodes[len(route.Nodes)-1].Secondary)
+	// Each miss either ends here or passes control to the next check.
+	finish := !ok && (len(route.Nodes) == 0 || !route.Nodes[len(route.Nodes)-1].Secondary)
 	return a.runLane(t, n, side, finish)
 }
 

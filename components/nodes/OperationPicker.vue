@@ -6,12 +6,11 @@ import { categories } from './operations.js'
 import { useCategoryHover } from './useCategoryHover.js'
 
 defineEmits(['choose'])
-const props = defineProps({ inLoop: Boolean, recovery: Boolean, depth: { type: Number, default: 0 } })
+const props = defineProps({ inLoop: Boolean, depth: { type: Number, default: 0 } })
 const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
 const available = computed(() => categories.map(category => ({
   ...category,
   actions: category.actions.filter(item => {
-    if (props.recovery && item.type === 'check') return false
     if (item.type === 'exit') return props.inLoop
     return props.depth < 8 || !['loop', 'check'].includes(item.type)
   }),

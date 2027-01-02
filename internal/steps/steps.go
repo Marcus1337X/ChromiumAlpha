@@ -102,16 +102,16 @@ func (n Node) webAddress() string {
 }
 
 func Validate(nodes []Node) error {
-	return validateSequence(nodes, 0, false, false, map[int]bool{})
+	return validateSequence(nodes, 0, false, 0, map[int]bool{})
 }
 
-func validateSequence(nodes []Node, depth int, loop, recovery bool, ids map[int]bool) error {
+func validateSequence(nodes []Node, depth int, loop bool, recovery int, ids map[int]bool) error {
 	if depth > 8 {
 		return fmt.Errorf("判断和循环最多嵌套 8 层")
 	}
 	for i, node := range nodes {
-		if node.Secondary && (!recovery || !isCheck(node.Name) || i != len(nodes)-1) {
-			return fmt.Errorf("最后一次判断只能放在不成立分支的末尾")
+		if node.Secondary && (recovery == 0 || !isCheck(node.Name) || i != len(nodes)-1) {
+			return fmt.Errorf("自救判断只能放在不成立分支的末尾")
 		}
 		if node.ID != 0 {
 			if node.ID < 0 || ids[node.ID] {
@@ -123,13 +123,20 @@ func validateSequence(nodes []Node, depth int, loop, recovery bool, ids map[int]
 			return fmt.Errorf("「%s」：%w", node.DisplayName(), err)
 		}
 		for side, lane := range node.Branches {
-			if node.Secondary && side == 1 && len(lane.Nodes) != 0 {
+			nextRecovery := 0
+			if isCheck(node.Name) && side == 1 {
+				nextRecovery = 1
+				if node.Secondary {
+					nextRecovery = recovery + 1
+				}
+			}
+			if nextRecovery > 2 && len(lane.Nodes) != 0 {
 				return fmt.Errorf("最后一次判断不成立时必须结束流程，请移除其下的步骤")
 			}
 			if lane.Next != 0 && (node.IsLoop() || lane.Next != -1) {
 				return fmt.Errorf("「%s」%s分支的去向无效，请重新选择", node.DisplayName(), lane.Label)
 			}
-			if err := validateSequence(lane.Nodes, depth+1, loop || node.IsLoop(), isCheck(node.Name) && !node.Secondary && side == 1, ids); err != nil {
+			if err := validateSequence(lane.Nodes, depth+1, loop || node.IsLoop(), nextRecovery, ids); err != nil {
 				return fmt.Errorf("「%s」%s：%w", node.DisplayName(), lane.Label, err)
 			}
 		}

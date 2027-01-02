@@ -1,14 +1,13 @@
 <script setup>
 import { computed, reactive } from 'vue'
 import NodeIcon from './NodeIcon.vue'
-import { decisionExit, unusedDecision } from './tree.js'
+import { decisionExit } from './tree.js'
 import { nodeLabel } from './operations.js'
 import { busy, status } from '../execution.js'
 
 const props = defineProps({
   nodes: { type: Array, required: true },
   branch: String,
-  recovery: Boolean,
   depth: { type: Number, default: 0 },
   inLoop: Boolean,
   selected: Object,
@@ -34,7 +33,7 @@ function toggle(lane) {
 }
 
 function addAfter(index) {
-  emit('insert', { list: props.nodes, index, inLoop: props.inLoop, depth: props.depth, recovery: props.recovery })
+  emit('insert', { list: props.nodes, index, inLoop: props.inLoop, depth: props.depth })
 }
 </script>
 
@@ -46,14 +45,14 @@ function addAfter(index) {
       </button>
     </div>
     <template v-for="(node, index) in visibleNodes" :key="node.id">
-      <button type="button" class="card" :aria-current="node === selected"
+      <button type="button" class="card" :data-level="node.type === 'check' ? node.final ? 3 : node.secondary ? 2 : 1 : undefined" :aria-current="node === selected"
               :class="{ executing: busy && status.Node === node.id }"
               @click="emit('select', node)"
               @contextmenu.prevent="emit('menu', { event: $event, list: nodes, index })">
         <NodeIcon :icon="node.icon" :tone="node.tone" />
         <span class="node-name" :title="nodeLabel(node)">{{ nodeLabel(node) }}</span>
         <span v-if="node.branches" class="condition" :class="{ recovery: node.failure === '异常分支' }">
-          {{ activePath.get(node.id)?.Progress || (node.secondary ? (unusedDecision(node) ? '最后一次 · 待设置' : '最后一次') : node.operator || node.failure) }}
+          {{ activePath.get(node.id)?.Progress || (node.secondary ? (node.final ? '第二次自救' : '第一次自救') : node.operator || node.failure) }}
         </span>
       </button>
       <div v-if="node.branches" :class="node.type === 'loop' ? 'loop' : 'fork'">
@@ -66,9 +65,9 @@ function addAfter(index) {
             {{ lane.label }}<span v-if="collapsed.has(lane)"> ({{ lane.nodes.length }})</span>
             <svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
           </button>
-          <div v-if="node.secondary && side === 1 && !lane.nodes.length" class="folded" />
+          <div v-if="node.final && side === 1 && !lane.nodes.length" class="folded" />
           <FlowSequence v-else-if="!collapsed.has(lane)" :nodes="lane.nodes" :branch="lane.label" :selected="selected"
-                        :recovery="node.type === 'check' && side === 1" :depth="depth + 1" :in-loop="inLoop || node.type === 'loop'"
+                        :depth="depth + 1" :in-loop="inLoop || node.type === 'loop'"
                         @select="emit('select', $event)" @insert="emit('insert', $event)"
                         @menu="emit('menu', $event)" />
           <div v-else class="folded" />
@@ -129,6 +128,16 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   border-radius: 8px;
   box-shadow: 0 2px 4px var(--shadow-light);
 }
+
+.card[data-level="2"] { width: 248px; height: 50px; gap: 10px; font-size: 14px; }
+.card[data-level="3"] { width: 216px; height: 44px; gap: 8px; font-size: 13px; }
+.card[data-level="2"] > svg { padding: 5px; }
+.card[data-level="3"] > svg { width: 16px; height: 16px; padding: 4px; }
+.card[data-level="1"] + .fork > .lane > .lane-label { font-size: 15px; }
+.card[data-level="2"] + .fork > .lane > .lane-label { font-size: 14px; }
+.card[data-level="3"] + .fork > .lane > .lane-label { font-size: 13px; }
+.card[data-level="3"] + .fork > .lane { min-width: 108px; }
+.card[data-level="3"] + .fork > .lane > .branch:not(:has(> .card)) { min-width: 108px; }
 
 .card[aria-current="true"] { border-color: var(--accent); }
 .card > svg { flex: none; }
