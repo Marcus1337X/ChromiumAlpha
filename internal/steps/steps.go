@@ -102,11 +102,11 @@ func (n Node) webAddress() string {
 }
 
 func Validate(nodes []Node) error {
-	return validateSequence(nodes, nil, false, map[int]bool{})
+	return validateSequence(nodes, 0, false, map[int]bool{})
 }
 
-func validateSequence(nodes []Node, parents [][]Node, loop bool, ids map[int]bool) error {
-	if len(parents) > 8 {
+func validateSequence(nodes []Node, depth int, loop bool, ids map[int]bool) error {
+	if depth > 8 {
 		return fmt.Errorf("判断和循环最多嵌套 8 层")
 	}
 	for i, node := range nodes {
@@ -119,15 +119,12 @@ func validateSequence(nodes []Node, parents [][]Node, loop bool, ids map[int]boo
 		if err := node.validateFailure(); err != nil {
 			return fmt.Errorf("「%s」：%w", node.DisplayName(), err)
 		}
-		if len(node.Branches) > 0 {
-			paths := append(parents, nodes[i+1:])
-			for _, lane := range node.Branches {
-				if lane.Next != 0 && (node.IsLoop() || !validDestination(lane.Next, paths)) {
-					return fmt.Errorf("「%s」%s分支的去向无效，请重新选择", node.DisplayName(), lane.Label)
-				}
-				if err := validateSequence(lane.Nodes, paths, loop || node.IsLoop(), ids); err != nil {
-					return fmt.Errorf("「%s」%s：%w", node.DisplayName(), lane.Label, err)
-				}
+		for _, lane := range node.Branches {
+			if lane.Next != 0 && (node.IsLoop() || lane.Next != -1) {
+				return fmt.Errorf("「%s」%s分支的去向无效，请重新选择", node.DisplayName(), lane.Label)
+			}
+			if err := validateSequence(lane.Nodes, depth+1, loop || node.IsLoop(), ids); err != nil {
+				return fmt.Errorf("「%s」%s：%w", node.DisplayName(), lane.Label, err)
 			}
 		}
 		switch node.Name {

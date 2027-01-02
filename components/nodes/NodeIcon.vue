@@ -3,6 +3,7 @@ const paths = {
   loop: 'M6 4h8a4 4 0 0 1 4 4v3M14 16H6a4 4 0 0 1-4-4V9m7-8L6 4l3 3m2 6 3 3-3 3',
   edit: 'M3 13 13 3a2.83 2.83 0 0 1 4 4L7 17l-5 1ZM11 5l4 4',
   plus: 'M10 3v14M3 10h14',
+  alertCircle: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M10 6v5m0 3v.1',
   done: 'M3 10l5 5L17 5',
   copy: 'M6 6h11v11H6ZM3 13V3h10',
   save: 'M3 3h11l3 3v11H3ZM6 3v5h7V3M6 17v-6h8v6',

@@ -78,9 +78,13 @@ func TestRecoveryRoutes(t *testing.T) {
 	}
 	guarded := add(1, "{{缺失}}")
 	guarded.Failure = "异常分支"
-	guarded.Branches = []steps.Branch{{Label: "成功", Nodes: []steps.Node{add(2, "S")}}, {Label: "失败", Nodes: []steps.Node{add(3, "F")}, Next: 6}}
+	guarded.Branches = []steps.Branch{{Label: "成功", Nodes: []steps.Node{add(2, "S")}}, {Label: "失败", Nodes: []steps.Node{add(3, "F")}, Next: -1}}
 	loop := steps.Node{ID: 4, Name: steps.Repeat, Count: "2", Mode: "fixed", Seconds: "0", Branches: []steps.Branch{{Nodes: []steps.Node{guarded}}}}
-	if got, err := run(loop, add(5, "skip"), add(6, "done")); err != nil || got != ">Fdone" {
+	if got, err := run(loop, add(5, "skip"), add(6, "done")); err != nil || got != ">F" {
+		t.Fatal(got, err)
+	}
+	guarded.Branches[1].Next = 0
+	if got, err := run(loop, add(6, "done")); err != nil || got != ">FFdone" {
 		t.Fatal(got, err)
 	}
 	guarded.Text = "A"
@@ -91,11 +95,9 @@ func TestRecoveryRoutes(t *testing.T) {
 	if got, err := run(guarded, add(6, "done")); err == nil || got != ">A" {
 		t.Fatal("child error re-entered handler", got, err)
 	}
-	for _, id := range []int{1, 2, 7} {
-		guarded.Branches[1].Next = id
-		if steps.Validate([]steps.Node{guarded}) == nil {
-			t.Fatalf("invalid destination %d", id)
-		}
+	guarded.Branches[1].Next = 6
+	if steps.Validate([]steps.Node{guarded, add(6, "done")}) == nil {
+		t.Fatal("accepted retired jump destination")
 	}
 	if steps.Validate([]steps.Node{{Name: steps.Open, URL: "example.com", Failure: "重试操作", Retries: "2", RetryDelay: "0"}}) == nil {
 		t.Fatal("accepted unsafe retry")

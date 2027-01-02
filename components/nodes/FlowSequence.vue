@@ -7,7 +7,6 @@ import { busy, status } from '../execution.js'
 const props = defineProps({
   nodes: { type: Array, required: true },
   branch: String,
-  labels: Map,
   depth: { type: Number, default: 0 },
   inLoop: Boolean,
   selected: Object,
@@ -46,22 +45,27 @@ function addAfter(index) {
               @contextmenu.prevent="emit('menu', { event: $event, list: nodes, index })">
         <NodeIcon :icon="node.icon" :tone="node.tone" />
         <span class="node-name" :title="nodeLabel(node)">{{ nodeLabel(node) }}</span>
-        <span v-if="node.branches" class="condition">{{ activePath.get(node.id)?.Progress || node.operator || node.failure }}</span>
+        <span v-if="node.branches" class="condition" :class="{ recovery: node.failure === '异常分支' }">
+          {{ activePath.get(node.id)?.Progress || node.operator || node.failure }}
+        </span>
       </button>
       <div v-if="node.branches" :class="node.type === 'loop' ? 'loop' : 'fork'">
         <div v-for="(lane, side) in node.branches" :key="lane.label" class="lane"
              :class="{ active: activePath.get(node.id)?.Lane === side, ended: !!lane.next || lane.nodes.some(endsFlow) }">
-          <button class="lane-label" :aria-expanded="!collapsed.has(lane)" @click="toggle(lane)">
+          <button class="lane-label"
+                  :class="node.failure === '异常分支' && (side ? 'failure' : 'success')"
+                  :aria-expanded="!collapsed.has(lane)" @click="toggle(lane)">
+            <NodeIcon v-if="node.failure === '异常分支'" class="outcome" :icon="side ? 'alertCircle' : 'done'" />
             {{ lane.label }}<span v-if="collapsed.has(lane)"> ({{ lane.nodes.length }})</span>
-            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
+            <svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
           </button>
-          <FlowSequence v-if="!collapsed.has(lane)" :labels="labels" :nodes="lane.nodes" :branch="lane.label" :selected="selected"
+          <FlowSequence v-if="!collapsed.has(lane)" :nodes="lane.nodes" :branch="lane.label" :selected="selected"
                         :depth="depth + 1" :in-loop="inLoop || node.type === 'loop'"
                         @select="emit('select', $event)" @insert="emit('insert', $event)"
                         @menu="emit('menu', $event)" />
           <div v-else class="folded" />
           <button v-if="lane.next && !lane.nodes.some(endsFlow)" class="destination" @click="emit('select', node)">
-            {{ lane.next === -1 ? '结束流程' : '汇入 ' + (labels.get(lane.next) || '目标已失效') }}
+            {{ lane.next === -1 ? '结束流程' : '请重新选择去向' }}
           </button>
         </div>
       </div>
@@ -189,6 +193,13 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .fork > .lane:last-child::after { border-bottom-right-radius: 12px; }
 .fork:has(> .ended) { display: grid; grid-template-columns: 1fr 1fr; }
 .fork > .ended::after { display: none; }
+.condition.recovery {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--warning-background);
+  color: var(--warning);
+  white-space: nowrap;
+}
 .destination {
   display: block;
   max-width: 260px;
@@ -197,7 +208,7 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   text-overflow: ellipsis;
   padding: 3px 10px;
   font-size: var(--ui-body);
-  color: var(--accent-pressed);
+  color: var(--danger);
   border-radius: 6px;
 }
 .lane-label {
@@ -210,8 +221,14 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   border-radius: 6px;
 }
 .lane-label svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-.lane-label[aria-expanded=false] svg { transform: rotate(-90deg); }
+.lane-label[aria-expanded=false] .chevron { transform: rotate(-90deg); }
 .lane-label:hover, .active > .lane-label { background: var(--accent-background); color: var(--accent-pressed); }
+.lane-label.success { color: var(--success); background: var(--success-background); }
+.lane-label.failure { color: var(--danger); background: var(--danger-background); }
+.lane-label:is(.success, .failure) { border-radius: 12px; padding-inline: 10px; }
+.lane-label .outcome { width: 15px; height: 15px; stroke-width: 2; }
+.lane-label:is(.success, .failure):hover { box-shadow: inset 0 0 0 1px currentColor; }
+.active > .lane-label:is(.success, .failure) { box-shadow: 0 0 0 2px var(--accent); }
 .folded { flex: 1 0 24px; width: 100%; background: var(--line) center / 1.5px 100% no-repeat; }
 .loop > .lane::after {
   content: "循环结束";

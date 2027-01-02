@@ -27,8 +27,7 @@ func (a *App) execute(t *task) error {
 }
 
 func (a *App) sequence(t *task, nodes []steps.Node) error {
-	for i := 0; i < len(nodes); i++ {
-		node := nodes[i]
+	for _, node := range nodes {
 		t.current = node.ID
 		if err := a.checkpoint(t); err != nil {
 			return err
@@ -48,19 +47,8 @@ func (a *App) sequence(t *task, nodes []steps.Node) error {
 			err = a.branch(t, node, inputs)
 		case steps.Repeat, steps.While, steps.Each:
 			err = a.loop(t, node, inputs)
-
 		default:
 			err = a.operation(t, node, inputs)
-		}
-		if target, ok := err.(joinStep); ok {
-			for i+1 < len(nodes) && nodes[i+1].ID != int(target) {
-				i++
-			}
-			if i+1 == len(nodes) {
-				return target
-			}
-			a.report(t, "running", "汇入「"+nodes[i+1].DisplayName()+"」")
-			continue
 		}
 		if err != nil {
 			return err

@@ -6,23 +6,6 @@ import (
 	"time"
 )
 
-func validDestination(id int, paths [][]Node) bool {
-	if id == -1 {
-		return true
-	}
-	for _, path := range paths {
-		for _, n := range path {
-			if n.ID == id {
-				return true
-			}
-			if n.Name == Stop || n.Name == Break || n.Name == Continue {
-				break
-			}
-		}
-	}
-	return false
-}
-
 func (n Node) RetrySettings() (int, time.Duration, error) {
 	count, err := strconv.Atoi(n.Retries)
 	if err != nil || count < 1 || count > 5 {

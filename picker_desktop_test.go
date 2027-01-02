@@ -372,6 +372,14 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  await choose('失败处理','异常分支')
 	  await choose('成功分支去向','-1')
 	  await add('','网页操作','刷新网页')
+	  const good=await wait(()=>document.querySelector('.lane-label.success'))
+	  const bad=await wait(()=>document.querySelector('.lane-label.failure'))
+	  if(!good.querySelector('.outcome path') || !bad.querySelector('.outcome path') ||
+	      getComputedStyle(good).backgroundColor===getComputedStyle(bad).backgroundColor ||
+	      document.querySelector('.lane-label:not(.success,.failure) .outcome')) throw Error('branch markers')
+	  document.querySelector('.node-name[title="页面前进"]').click()
+	  const routes=await wait(()=>document.querySelector('aside:not([inert]) .param-pair select'))
+	  if([...routes.options].map(o=>o.text).join('/')!=='继续执行/结束流程') throw Error('unexpected branch destinations')
 	  ;(await wait(()=>document.querySelector('.controls button[aria-label="运行"]:enabled'))).click()
 	})().catch(e=>window.runtime.EventsEmit('duplicate-ui-error',String(e)))`)
 	round := 0
