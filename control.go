@@ -118,6 +118,10 @@ func (a *App) branch(t *task, n steps.Node, in steps.Inputs) error {
 		return fmt.Errorf("%s复查：%w", n.DisplayName(), err)
 	}
 	if ok {
+		if n.ResumeOnMatch {
+			a.report(t, "running", n.DisplayName()+" · 复查成立，直接汇入主流程")
+			return nil
+		}
 		a.report(t, "running", n.DisplayName()+" · 复查成立，执行成立分支")
 		return a.runLane(t, n, 0, false)
 	}

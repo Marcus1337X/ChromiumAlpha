@@ -51,7 +51,7 @@ function addAfter(index) {
       </button>
       <div v-if="node.branches" :class="node.type === 'loop' ? 'loop' : 'fork'">
         <div v-for="(lane, side) in node.branches" :key="lane.label" class="lane"
-             :class="{ active: activePath.get(node.id)?.Lane === side, ended: (node.type === 'check' ? side === 1 && !node.skipOnMiss : !!lane.next) || lane.nodes.some(endsFlow) }">
+             :class="{ active: activePath.get(node.id)?.Lane === side, ended: (node.type === 'check' ? side === 1 && !node.skipOnMiss && !node.resumeOnMatch : !!lane.next) || lane.nodes.some(endsFlow) }">
           <button class="lane-label"
                   :class="node.failure === '异常分支' && (side ? 'failure' : 'success')"
                   :aria-expanded="!collapsed.has(lane)" @click="toggle(lane)">
@@ -68,9 +68,14 @@ function addAfter(index) {
           <div v-if="node.type === 'check' && side === 1 && !lane.nodes.some(endsFlow) && !collapsed.has(lane)" class="recheck">
             <span class="recheck-title"><NodeIcon icon="refresh" />复查原条件</span>
             <div class="fork">
-              <div class="lane ended">
+              <div class="lane" :class="{ ended: !node.resumeOnMatch }">
                 <strong>成立</strong>
-                <span class="resume">返回成立分支</span>
+                <button type="button" class="destination toggle-exit match" :class="{ skip: node.resumeOnMatch }" :disabled="busy"
+                        :title="node.resumeOnMatch ? '切换为返回成立分支' : '切换为直接汇入主流程'"
+                        @click="node.resumeOnMatch = !node.resumeOnMatch">
+                  <NodeIcon :icon="node.resumeOnMatch ? 'forward' : 'branch'" />
+                  {{ node.resumeOnMatch ? '直接汇入主流程' : '返回成立分支' }}
+                </button>
               </div>
               <div class="lane" :class="{ ended: !node.skipOnMiss }">
                 <strong>不成立</strong>
@@ -144,7 +149,7 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .recheck-title { display: inline-flex; align-items: center; gap: 5px; color: var(--text-secondary); }
 .recheck-title svg { width: 14px; height: 14px; }
 .recheck > .fork > .lane { min-width: 110px; gap: 8px; }
-.recheck .resume { font-size: 12px; }
+.recheck .destination { font-size: 12px; }
 
 .card[aria-current="true"] { border-color: var(--accent); }
 .card > svg { flex: none; }
@@ -248,6 +253,8 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
 .destination.toggle-exit { display: inline-flex; gap: 5px; align-items: center; }
 .toggle-exit svg { width: 14px; height: 14px; }
+.toggle-exit.match { color: var(--success); }
+.toggle-exit.match:not(.skip):enabled:hover { background: var(--success-background); }
 .toggle-exit.skip { color: var(--accent-pressed); }
 .toggle-exit:enabled:hover { border-color: currentColor; background: var(--danger-background); }
 .toggle-exit.skip:enabled:hover { background: var(--accent-background); }

@@ -140,6 +140,11 @@ func TestFinalRecovery(t *testing.T) {
 	run("正常", ">通后")
 	run("可恢复", ">救通后")
 	run("失败", ">救")
+	nodes[0].ResumeOnMatch = true
+	run("正常", ">通后")
+	run("可恢复", ">救后")
+	run("失败", ">救")
+	nodes[0].ResumeOnMatch = false
 	nodes[0].SkipOnMiss = true
 	run("失败", ">救后")
 	run("可恢复", ">救通后")

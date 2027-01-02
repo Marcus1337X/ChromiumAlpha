@@ -10,7 +10,8 @@ import (
 )
 
 type Node struct {
-	SkipOnMiss bool `json:"skipOnMiss"`
+	ResumeOnMatch bool `json:"resumeOnMatch"`
+	SkipOnMiss    bool `json:"skipOnMiss"`
 
 	Failure    string   `json:"failure"`
 	Retries    string   `json:"retries"`
@@ -111,8 +112,8 @@ func validateSequence(nodes []Node, depth int, loop bool, ids map[int]bool) erro
 		return fmt.Errorf("判断和循环最多嵌套 8 层")
 	}
 	for i, node := range nodes {
-		if node.SkipOnMiss && !isCheck(node.Name) {
-			return fmt.Errorf("只有自救判断可以设置跳过步骤")
+		if (node.SkipOnMiss || node.ResumeOnMatch) && !isCheck(node.Name) {
+			return fmt.Errorf("只有条件判断可以设置复查去向")
 		}
 		if node.ID != 0 {
 			if node.ID < 0 || ids[node.ID] {

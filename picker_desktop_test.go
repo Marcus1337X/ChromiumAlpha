@@ -367,7 +367,13 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  ;(await add('循环体','条件判断','网址判断')).click()
 	  await fill('比较内容','/unmatched')
 	  if(document.querySelectorAll('.node-name[title="网址判断"]').length!==1) throw Error('duplicate condition')
-	  const exit=await wait(()=>document.querySelector('.fork .fork .toggle-exit'))
+	  const match=await wait(()=>document.querySelector('.recheck .toggle-exit.match'))
+	  if(match.textContent.trim()!=='返回成立分支')throw Error('unexpected recheck success default')
+	  for(const label of ['直接汇入主流程','返回成立分支','直接汇入主流程']){
+	    match.click()
+	    await wait(()=>match.textContent.trim()===label)
+	  }
+	  const exit=await wait(()=>document.querySelector('.recheck .toggle-exit:not(.match)'))
 	  if(exit.textContent.trim()!=='结束流程' || document.querySelector('.fork .fork .fork'))throw Error('unexpected recovery default')
 	  for(const label of ['跳过步骤','结束流程','跳过步骤']){
 	    exit.click()
@@ -432,7 +438,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			return fmt.Errorf("recovery path: %v", s.Logs)
 		}
 		raw, err := a.Load()
-		if err != nil || !strings.Contains(raw, `"skipOnMiss":true`) || !strings.Contains(raw, `"next":-1`) || !strings.Contains(raw, `"confidence":"weak"`) || !strings.Contains(raw, `"index":2`) || !strings.Contains(raw, `"name":"网址判断"`) {
+		if err != nil || !strings.Contains(raw, `"resumeOnMatch":true`) || !strings.Contains(raw, `"skipOnMiss":true`) || !strings.Contains(raw, `"next":-1`) || !strings.Contains(raw, `"confidence":"weak"`) || !strings.Contains(raw, `"index":2`) || !strings.Contains(raw, `"name":"网址判断"`) {
 			return fmt.Errorf("confirmed selection was not persisted: %v", err)
 		}
 		for i, tab := range []context.Context{page, a.manager.Active()} {
@@ -442,7 +448,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			}
 		}
 		fmt.Println("PASS recovery UI: missing forward history, recovered via page load, ended without refresh or browser close")
-		fmt.Println("PASS control UI: canvas switched end/skip, recovery ran and skipped to the immediate next step, paused and resumed in both rounds")
+		fmt.Println("PASS control UI: canvas switched both recheck exits, recovery ran and skipped to the immediate next step, paused and resumed in both rounds")
 		fmt.Println("PASS duplicate UI: picked second, confirmed and saved, no picker activation, only second clicked once in flow")
 		return nil
 	}
