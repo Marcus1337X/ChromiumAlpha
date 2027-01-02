@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import FlowSequence from './FlowSequence.vue'
 import OperationPicker from './OperationPicker.vue'
-import { decisionLanes, nextNodeId, unusedDecision, walk } from './tree.js'
+import { addSecondary, decisionLanes, nextNodeId, unusedDecision, walk } from './tree.js'
 import { nextName } from '../variables/model.js'
 
 const props = defineProps({ selected: Object, nodes: Array, flow: Object })
