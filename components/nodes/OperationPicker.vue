@@ -1,18 +1,27 @@
 <script setup>
+import { computed } from 'vue'
 import NodeIcon from './NodeIcon.vue'
 import OperationItem from './OperationItem.vue'
 import { categories } from './operations.js'
 import { useCategoryHover } from './useCategoryHover.js'
 
 defineEmits(['choose'])
+const props = defineProps({ inLoop: Boolean, depth: { type: Number, default: 0 } })
 const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
+const available = computed(() => categories.map(category => ({
+  ...category,
+  actions: category.actions.filter(item => {
+    if (item.type === 'exit') return props.inLoop
+    return props.depth < 8 || !['loop', 'check'].includes(item.type)
+  }),
+})).filter(category => category.actions.length))
 </script>
 
 <template>
   <div class="overlay">
     <div class="picker" role="dialog" aria-label="选择操作">
       <div class="categories" role="group" aria-label="操作分类">
-        <button v-for="category in categories" :key="category.name" type="button"
+        <button v-for="category in available" :key="category.name" type="button"
                 :aria-expanded="current === category"
                 @mouseenter="hover(category, $event)" @mousemove="hover(category, $event)"
                 @mouseleave="leave" @focus="activate(category)" @click="activate(category)">
@@ -52,7 +61,7 @@ const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
   box-sizing: border-box;
   width: 320px;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: 280px;
+  grid-template-rows: min(320px, 76vh);
   position: relative;
   background: var(--content-background);
   border: 1px solid var(--card-border);
@@ -67,7 +76,7 @@ const { current, actions, activate, hover, cancel, leave } = useCategoryHover()
   padding: 8px;
 }
 
-.categories { background: var(--panel-background); border-radius: 11px 0 0 11px; }
+.categories { background: var(--panel-background); border-radius: 11px 0 0 11px; overflow-y: auto; }
 .actions { display: grid; border-left: 1px solid var(--divider); }
 .action-list { grid-area: 1 / 1; }
 .fade-enter-active, .fade-leave-active { transition: opacity 120ms; }

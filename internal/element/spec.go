@@ -146,6 +146,7 @@ func (s *Spec) validateSaved(intent string) error {
 }
 
 type Report struct {
+	Checked     *bool    `json:"checked,omitempty"`
 	Value       string   `json:"value,omitempty"`
 	Conflicts   []string `json:"conflicts,omitempty"`
 	Width       float64  `json:"width"`

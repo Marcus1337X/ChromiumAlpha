@@ -3,6 +3,15 @@ export function nodeLabel(node) {
   return node.label?.trim() || node.name
 }
 
+const interval = { mode: 'fixed', seconds: '0', minimum: '0', maximum: '1', type: 'loop', tone: 'blue' }
+export const checks = [
+  { name: '元素判断', icon: 'eye', operator: '存在', description: '判断网页元素的状态' },
+  { name: '文本判断', icon: 'readText', subject: '网页文本', operator: '包含', description: '判断网页或指定元素的文本' },
+  { name: '网址判断', icon: 'link', operator: '包含', description: '判断当前网页的网址' },
+  { name: '标题判断', icon: 'title', operator: '包含', description: '判断当前网页的标题' },
+  { name: '变量判断', icon: 'variable', variable: '', operator: '等于', description: '判断变量是否存在或比较变量内容' },
+]
+
 export const categories = [
   {
     name: '环境控制', icon: 'browser',
@@ -61,6 +70,20 @@ export const categories = [
       { name: '替换变量', icon: 'replace', tone: 'blue', find: '', text: '', variable: '', description: '替换变量中所有匹配的指定内容' },
       { name: '清空变量', icon: 'erase', tone: 'amber', variable: '', description: '清除指定变量内容' },
       { name: '删除变量', icon: 'trash', tone: 'red', variable: '', description: '彻底删除指定变量' },
+    ],
+  },
+  {
+    name: '条件判断', icon: 'branch',
+    actions: checks.map(check => ({ type: 'check', tone: 'amber', wait: '0', text: '', ...check })),
+  },
+  {
+    name: '循环控制', icon: 'loop',
+    actions: [
+      { ...interval, name: '次数循环', icon: 'loop', count: '3', description: '按指定次数重复执行循环内的步骤' },
+      { ...interval, name: '条件循环', icon: 'reload', count: '10', check: '元素判断', operator: '存在', wait: '0', text: '', description: '每轮开始前判断条件，达到最大次数后结束' },
+      { ...interval, name: '列表循环', icon: 'table', text: '', separator: '换行', delimiter: '', description: '逐项读取列表，跳过空白项' },
+      { name: '跳出循环', icon: 'end', tone: 'amber', type: 'exit', description: '结束最近一层循环，执行循环后的步骤' },
+      { name: '跳过本次', icon: 'forward', tone: 'blue', type: 'exit', description: '跳过剩余步骤，进入下一轮' },
     ],
   },
 ]

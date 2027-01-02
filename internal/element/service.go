@@ -150,16 +150,7 @@ func (w world) resolve(ctx context.Context, s *Spec, phase string) (Report, erro
 }
 
 func ReadText(ctx context.Context, s *Spec) (string, error) {
-	if err := s.Validate("read"); err != nil {
-		return "", err
-	}
-	var route route
-	defer route.close()
-	f, local, err := route.follow(ctx, s)
-	if err != nil {
-		return "", err
-	}
-	r, err := f.resolve(f.ctx, local, "read")
+	r, err := Inspect(ctx, s, true)
 	if err != nil {
 		return "", err
 	}
@@ -167,6 +158,37 @@ func ReadText(ctx context.Context, s *Spec) (string, error) {
 		return "", reason(r.Code)
 	}
 	return r.Value, nil
+}
+
+// Inspect never highlights, scrolls or dispatches input. A missing match is
+// distinct from an invalid scope, an ambiguous identity or a failed session.
+func Inspect(ctx context.Context, s *Spec, text bool) (Report, error) {
+	if err := s.Validate("read"); err != nil {
+		return Report{}, err
+	}
+	var route route
+	defer route.close()
+	f, local, err := route.follow(ctx, s)
+	if err != nil {
+		return Report{}, err
+	}
+	phase := "inspect"
+	if text {
+		phase = "read"
+	}
+	r, err := f.resolve(f.ctx, local, phase)
+	if err != nil {
+		return r, err
+	}
+	if r.Code != "OK" && r.Code != "NOT_FOUND" {
+		return r, reason(r.Code)
+	}
+	if r.Readiness == "OK" && r.Viewport && !text {
+		if _, ok := f.project(r); !ok {
+			r.Readiness = "BLOCKED"
+		}
+	}
+	return r, nil
 }
 
 func Probe(ctx context.Context, s *Spec, intent string) (Report, error) {

@@ -13,7 +13,13 @@ const editing = ref(!!props.insert)
 const live = computed(() => busy.value && status.value.Flow === props.flow.id)
 const rows = computed(() => {
   const values = status.value.Variables ?? {}
-  return definitions(props.flow)
+  const items = definitions(props.flow)
+  if (live.value) {
+    for (const name of ['循环次数', '循环总数', '当前内容']) {
+      if (Object.hasOwn(values, name) && !items.some(item => item.name === name)) items.push({ name })
+    }
+  }
+  return items
     .filter(item => !live.value || Object.hasOwn(values, item.name))
     .map(item => ({ ...item, value: live.value ? values[item.name] : item.preset?.value }))
 })

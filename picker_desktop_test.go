@@ -343,8 +343,26 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  ;(await wait(()=>button('拾取元素'))).click()
 	  ;(await wait(()=>button('测试并确认第 2 个'))).click()
 	  await wait(()=>document.querySelector('.target')?.textContent.includes('按顺序定位'))
+	  const add=async (lane,category,name)=>{
+	    ;(await wait(()=>document.querySelector('.connector button[aria-label="'+lane+'添加节点"]'))).click()
+	    for(const label of [category,name]){
+	      ;(await wait(()=>[...document.querySelectorAll('.picker button')].find(b=>!b.closest('[inert]') && b.textContent.trim()===label))).click()
+	    }
+	    return wait(()=>document.querySelector('.node-name[title="'+name+'"]'))
+	  }
+	  const fill=async (label,value)=>{
+	    const input=await wait(()=>[...document.querySelectorAll('aside:not([inert]) .param-field label')].find(el=>el.textContent.trim().startsWith(label))?.control)
+	    input.value=value
+	    input.dispatchEvent(new Event('input',{bubbles:true}))
+	  }
+	  ;(await add('','循环控制','次数循环')).click()
+	  await fill('循环次数','2')
+	  ;(await add('循环体','条件判断','网址判断')).click()
+	  await fill('比较内容','/duplicates')
+	  await add('成立','环境控制','暂停环境')
 	  ;(await wait(()=>document.querySelector('.controls button[aria-label="运行"]:enabled'))).click()
 	})().catch(e=>window.runtime.EventsEmit('duplicate-ui-error',String(e)))`)
+	round := 0
 	for until := time.Now().Add(32 * time.Second); time.Now().Before(until); time.Sleep(100 * time.Millisecond) {
 		select {
 		case err := <-uiErr:
@@ -355,11 +373,27 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 		if s == nil || s.State == "running" {
 			continue
 		}
-		if s.State != "completed" {
+		if s.State == "paused" {
+			if len(s.Path) != 2 || s.Path[1].Progress != "成立" || s.Variables["循环次数"] == nil {
+				return fmt.Errorf("unexpected paused path: %v", s.Path)
+			}
+			if *s.Variables["循环次数"] == fmt.Sprint(round) {
+				continue
+			}
+			round++
+			if round > 2 || s.Path[0].Progress != fmt.Sprintf("%d/2", round) {
+				return fmt.Errorf("unexpected iteration: %v", s.Path)
+			}
+			if err := a.Control(s.Flow, "resume"); err != nil {
+				return err
+			}
+			continue
+		}
+		if s.State != "completed" || round != 2 {
 			return fmt.Errorf("duplicate flow: %v", s.Logs)
 		}
 		raw, err := a.Load()
-		if err != nil || !strings.Contains(raw, `"confidence":"weak"`) || !strings.Contains(raw, `"index":2`) {
+		if err != nil || !strings.Contains(raw, `"confidence":"weak"`) || !strings.Contains(raw, `"index":2`) || !strings.Contains(raw, `"name":"网址判断"`) {
 			return fmt.Errorf("confirmed selection was not persisted: %v", err)
 		}
 		for i, tab := range []context.Context{page, a.manager.Active()} {
@@ -368,6 +402,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 				return fmt.Errorf("tab %d unexpected clicks %s: %v", i, hits, err)
 			}
 		}
+		fmt.Println("PASS control UI: saved nested URL condition, paused and resumed in both rounds")
 		fmt.Println("PASS duplicate UI: picked second, confirmed and saved, no picker activation, only second clicked once in flow")
 		return nil
 	}

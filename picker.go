@@ -135,6 +135,9 @@ func (a *App) ElementTask(token, data string, probe bool, pageID string) (reply 
 		return "", errors.New("无法读取节点")
 	}
 	intent := steps.Intents[node.Name]
+	if node.Name == steps.IfElement || node.Name == steps.IfText || node.Name == steps.While {
+		intent = "read"
+	}
 	if node.Name == steps.Drag && node.Endpoint {
 		intent = "dragEnd"
 	}

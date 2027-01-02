@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import FlowSequence from './FlowSequence.vue'
 import OperationPicker from './OperationPicker.vue'
+import { walk } from './tree.js'
 import { nextName } from '../variables/model.js'
 
 const props = defineProps({ selected: Object, nodes: Array, flow: Object })
@@ -12,7 +13,11 @@ let target
 
 function addNode(operation) {
   const { list, index } = insertAt.value
-  const node = { id: Date.now(), ...operation }
+  let id = Date.now()
+  for (const { node } of walk(props.nodes)) id = Math.max(id, node.id + 1)
+  const node = { id, ...operation }
+  if (node.type === 'check') node.branches = [{ label: '成立', nodes: [] }, { label: '否则', nodes: [] }]
+  if (node.type === 'loop') node.branches = [{ label: '循环体', nodes: [] }]
   if (node.output) node.variable = nextName(props.flow, node.output)
   list.splice(index, 0, node)
   insertAt.value = null
@@ -33,6 +38,8 @@ function containsSelection(node) {
 
 function deleteNode() {
   menu.value.hidePopover()
+  const node = target.list[target.index]
+  if (node.branches?.some(lane => lane.nodes.length) && !window.confirm('删除该节点及其内部所有步骤？')) return
   const [removed] = target.list.splice(target.index, 1)
   insertAt.value = null
   if (containsSelection(removed)) emit('select', null)
@@ -57,7 +64,7 @@ function deleteNode() {
                   @insert="insertAt = $event" @menu="showMenu" />
   </div>
   <Transition name="surface" @before-leave="el => { el.inert = true; el.ariaHidden = 'true' }">
-    <OperationPicker v-if="insertAt" @choose="addNode" />
+    <OperationPicker v-if="insertAt" :in-loop="insertAt.inLoop" :depth="insertAt.depth" @choose="addNode" />
   </Transition>
 </template>
 

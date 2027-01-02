@@ -41,7 +41,11 @@ type task struct {
 	commands  chan string
 	flow      string
 	headless  bool
-	pending   []steps.Node
+	nodes     []steps.Node
+	current   int
+	path      []blockStatus
+	executed  int
+	paused    time.Duration
 	logs      []string
 	progress  string
 	variables steps.Variables
@@ -138,7 +142,7 @@ func (a *App) Start(flow, data string, headless bool, presets []steps.Preset) er
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	t := &task{ctx: ctx, cancel: cancel, done: make(chan struct{}), commands: make(chan string, 1), flow: flow, headless: headless, pending: nodes}
+	t := &task{ctx: ctx, cancel: cancel, done: make(chan struct{}), commands: make(chan string, 1), flow: flow, headless: headless, nodes: nodes}
 	t.variables = variables
 	if steps.UsesScripts(nodes) {
 		list, err := a.Scripts()
@@ -193,6 +197,7 @@ func (a *App) shutdown() {
 }
 
 type status struct {
+	Path      []blockStatus `json:",omitempty"`
 	Flow      string
 	State     string
 	Headless  bool
@@ -207,10 +212,14 @@ func (a *App) Current() *status {
 }
 
 func (a *App) report(t *task, state, message string) {
+	if len(t.logs) >= 500 {
+		t.logs = t.logs[1:]
+	}
 	t.logs = append(t.logs, time.Now().Format("15:04:05")+"  "+message)
 	s := status{Flow: t.flow, State: state, Headless: t.headless, Logs: t.logs}
-	if len(t.pending) > 0 {
-		s.Node = t.pending[0].ID
+	if state != "completed" && state != "stopped" {
+		s.Node = t.current
+		s.Path = append([]blockStatus(nil), t.path...)
 	}
 	data, err := json.Marshal(s)
 	if err == nil {

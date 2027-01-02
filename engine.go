@@ -19,21 +19,22 @@ func (a *App) connect(headless bool) (context.Context, error) {
 }
 
 func (a *App) execute(t *task) error {
-	for len(t.pending) > 0 {
-		if err := t.ctx.Err(); err != nil {
+	err := a.sequence(t, t.nodes)
+	if err == errEnd {
+		return nil
+	}
+	return err
+}
+
+func (a *App) sequence(t *task, nodes []steps.Node) error {
+	for _, node := range nodes {
+		t.current = node.ID
+		if err := a.checkpoint(t); err != nil {
 			return err
 		}
-		select {
-		case cmd := <-t.commands:
-			if cmd == "pause" {
-				if err := a.pause(t); err != nil {
-					return err
-				}
-				continue
-			}
-		default:
+		if err := t.consume(); err != nil {
+			return err
 		}
-		node := t.pending[0]
 		a.report(t, "running", "执行 "+node.DisplayName())
 		var err error
 		inputs := steps.Inputs{Variables: t.variables, Script: a.scriptResolver(t)}
@@ -63,7 +64,23 @@ func (a *App) execute(t *task) error {
 		case steps.Pause:
 			err = a.pause(t)
 		case steps.Stop:
-			return a.manager.Close()
+			if err = a.manager.Close(); err == nil {
+				return errEnd
+			}
+		case steps.Break:
+			return errBreak
+		case steps.Continue:
+			return errContinue
+		case steps.IfElement, steps.IfText, steps.IfURL, steps.IfTitle, steps.IfVariable:
+			if err = a.branch(t, node, inputs); err != nil {
+				return err
+			}
+			continue
+		case steps.Repeat, steps.While, steps.Each:
+			if err = a.loop(t, node, inputs); err != nil {
+				return err
+			}
+			continue
 		case steps.Reset:
 			err = a.manager.Reset(filepath.Join(a.dir, "profile"))
 		case steps.Open, steps.Reload, steps.Back, steps.Forward:
@@ -125,7 +142,7 @@ func (a *App) execute(t *task) error {
 		if err != nil {
 			return fmt.Errorf("%s：%w", node.DisplayName(), err)
 		}
-		t.pending = t.pending[1:]
+
 		if page := a.manager.Active(); page != nil && t.headless && t.ctx.Err() == nil {
 			a.capture(t, page)
 		}
@@ -159,6 +176,8 @@ func (a *App) delay(t *task, remaining time.Duration) error {
 }
 
 func (a *App) pause(t *task) error {
+	start := time.Now()
+	defer func() { t.paused += time.Since(start) }()
 	page := a.manager.Active()
 	var lost <-chan struct{}
 	if page != nil {

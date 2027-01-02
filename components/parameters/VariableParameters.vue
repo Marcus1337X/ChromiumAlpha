@@ -10,7 +10,7 @@ const id = useId()
 const missing = computed(() => props.node.variable && !props.variables.some(item => item.name === props.node.variable))
 const sources = computed(() => props.variables.filter(item => item.name !== props.node.variable))
 const appendError = computed(() => parts(props.node.text).some(part =>
-  part.type === 'variable' && part.text === variableToken(props.node.variable)
+  part.type === 'variable' && (part.text === variableToken(props.node.variable) || part.text === '{{' + props.node.variable + '}}')
 ) ? '追加内容不能引用目标变量' : '')
 const createVariable = inject('createVariable')
 function createTarget() {
@@ -33,7 +33,8 @@ const objects = [
       <select :id="id" v-model="node.variable" :disabled="!variables.length" :aria-invalid="!!missing" required>
         <option v-if="!node.variable" disabled value="">{{ variables.length ? '选择变量' : '暂无变量' }}</option>
         <option v-if="missing" disabled :value="node.variable">{{ node.variable }}</option>
-        <option v-for="item in variables" :key="item.name" :value="item.name">{{ item.name }}</option>
+        <option v-for="item in variables" :key="item.name" :value="item.name"
+                :disabled="item.builtin && !node.branches">{{ item.name }}</option>
       </select>
       <button type="button" title="新建变量" aria-label="新建变量" :disabled="busy && status.Flow === flow.id" @click="createTarget">
         <NodeIcon icon="plus" />

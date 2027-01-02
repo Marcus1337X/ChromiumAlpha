@@ -15,6 +15,22 @@ func TestReadLiveText(t *testing.T) {
 	}
 }
 
+func TestInspectStateWithoutInput(t *testing.T) {
+	ctx := session(t)
+	check(t, ctx, `(document.body.innerHTML='<input type="checkbox" id="agree" checked>',true)`)
+	spec := pick(t, ctx, "#agree", "read")
+	check(t, ctx, `(document.querySelector('input').disabled=true,true)`)
+	r, err := Inspect(ctx, spec, false)
+	if err != nil || r.Checked == nil || !*r.Checked || r.Readiness == "OK" || !r.Visible {
+		t.Fatalf("disabled checkbox: %+v %v", r, err)
+	}
+	check(t, ctx, `document.querySelector('input').checked && document.activeElement!==document.querySelector('input')`)
+	check(t, ctx, `(document.body.innerHTML='',true)`)
+	if r, err = Inspect(ctx, spec, false); err != nil || r.Code != "NOT_FOUND" {
+		t.Fatalf("removed checkbox: %+v %v", r, err)
+	}
+}
+
 func TestPickerOrderListRerender(t *testing.T) {
 	ctx := session(t)
 	check(t, ctx, `(()=>{

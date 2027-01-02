@@ -6,9 +6,11 @@ import DelayParameters from './DelayParameters.vue'
 import VariableName from '../variables/VariableName.vue'
 import { definitions } from '../variables/model.js'
 import VariableParameters from './VariableParameters.vue'
+import ControlParameters from './ControlParameters.vue'
+import { loopNames } from '../nodes/tree.js'
 
 const props = defineProps({ node: Object, flow: Object })
-const variables = computed(() => definitions(props.flow))
+const variables = computed(() => [...definitions(props.flow), ...loopNames(props.flow, props.node)])
 const directions = [{ label: '向上', icon: 'up', value: 'up' }, { label: '向下', icon: 'down', value: 'down' }]
 const isKey = computed(() => ['单个按键', '组合按键'].includes(props.node.name))
 const label = computed({
@@ -22,7 +24,8 @@ const label = computed({
     <template #inputs>
       <ParameterInput v-model="label" label="节点名称" :example="node.name"
                       @blur="label = nodeLabel(node)" @keydown.enter="!$event.isComposing && $event.target.blur()" />
-      <VariableName v-if="node.output" :name="node.variable" :flow="flow" />
+      <ControlParameters v-if="node.branches" :node="node" :flow="flow" :variables="variables" />
+      <VariableName v-else-if="node.output" :name="node.variable" :flow="flow" />
       <ParameterInput v-else-if="node.name === '打开网页'" v-model="node.url" label="网页地址" :variables="variables"
                       inputmode="url" spellcheck="false" example="example.com&#10;www.example.com&#10;https://example.com" />
       <DelayParameters v-else-if="node.name === '时间等待'" :node="node" />

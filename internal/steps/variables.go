@@ -20,19 +20,33 @@ type Inputs struct {
 }
 
 func UsesScripts(nodes []Node) bool {
-	for _, n := range nodes {
-		if strings.Contains(n.Text, "$[") || strings.Contains(n.URL, "$[") {
-			return true
+	found := false
+	Walk(nodes, func(n Node) {
+		if strings.Contains(n.Text, "$[") || strings.Contains(n.URL, "$[") || strings.Contains(n.Count, "$[") {
+			found = true
 		}
-	}
-	return false
+	})
+	return found
 }
 
-var reference = regexp.MustCompile(`\$\{[^{}\r\n]+\}|\$\[[^\[\]\r\n]+\]`)
+var reference = regexp.MustCompile(`\$\{[^{}\r\n]+\}|\{\{[^{}\r\n]+\}\}|\$\[[^\[\]\r\n]+\]`)
+
+func variableName(token string) string {
+	if token[0] == '{' {
+		return token[2 : len(token)-2]
+	}
+	return token[2 : len(token)-1]
+}
 
 func NewVariables(presets []Preset, nodes []Node) (Variables, error) {
 	vars := Variables{}
+	var all []Node
+	loop := false
+	Walk(nodes, func(n Node) { all = append(all, n); loop = loop || n.IsLoop() })
 	add := func(name string, value *string) error {
+		if loop && IsLoopName(name) {
+			return fmt.Errorf("「%s」是循环内置变量，请修改变量名称", name)
+		}
 		if name == "" || strings.TrimSpace(name) != name || strings.ContainsAny(name, "{}\r\n") {
 			return fmt.Errorf("请填写有效的变量名称")
 		}
@@ -50,7 +64,7 @@ func NewVariables(presets []Preset, nodes []Node) (Variables, error) {
 			return nil, err
 		}
 	}
-	for _, n := range nodes {
+	for _, n := range all {
 		switch n.Name {
 		case ReadText, ReadURL, ReadTitle:
 			if err := add(n.Variable, nil); err != nil {
@@ -58,10 +72,7 @@ func NewVariables(presets []Preset, nodes []Node) (Variables, error) {
 			}
 		}
 	}
-	for i, n := range nodes {
-		if n.Name == Stop {
-			break
-		}
+	for i, n := range all {
 		switch n.Name {
 		case AppendVariable, ReplaceVariable, ClearVariable, DeleteVariable:
 			if _, ok := vars[n.Variable]; !ok {
@@ -79,7 +90,7 @@ func (in Inputs) Expand(template string) (string, error) {
 		if err != nil {
 			return ""
 		}
-		name := token[2 : len(token)-1]
+		name := variableName(token)
 		if token[1] == '[' {
 			var output string
 			output, err = in.Script(name)

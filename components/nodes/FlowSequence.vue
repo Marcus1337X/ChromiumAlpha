@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, reactive } from 'vue'
 import NodeIcon from './NodeIcon.vue'
 import { nodeLabel } from './operations.js'
 import { busy, status } from '../execution.js'
@@ -7,13 +7,15 @@ import { busy, status } from '../execution.js'
 const props = defineProps({
   nodes: { type: Array, required: true },
   branch: String,
-  continuation: Object,
+  depth: { type: Number, default: 0 },
+  inLoop: Boolean,
   selected: Object,
 })
 const emit = defineEmits(['select', 'insert', 'menu'])
 
 function endsFlow(node) {
-  return node.type === 'end' || node.branches?.every(lane => lane.nodes.some(endsFlow))
+  return node.type === 'end' || node.type === 'exit' ||
+    (node.type === 'check' && node.branches.every(lane => lane.nodes.some(endsFlow)))
 }
 
 // Keep unreachable nodes in the model so removing an end restores the path.
@@ -22,8 +24,15 @@ const visibleNodes = computed(() => endIndex.value < 0
   ? props.nodes
   : props.nodes.slice(0, endIndex.value + 1))
 
+const collapsed = reactive(new Set())
+const activePath = computed(() => new Map((busy.value ? status.value.Path ?? [] : []).map(item => [item.ID, item])))
+function toggle(lane) {
+  if (collapsed.has(lane)) collapsed.delete(lane)
+  else collapsed.add(lane)
+}
+
 function addAfter(index) {
-  emit('insert', { list: props.nodes, index })
+  emit('insert', { list: props.nodes, index, inLoop: props.inLoop, depth: props.depth })
 }
 </script>
 
@@ -36,18 +45,20 @@ function addAfter(index) {
               @contextmenu.prevent="emit('menu', { event: $event, list: nodes, index })">
         <NodeIcon :icon="node.icon" :tone="node.tone" />
         <span class="node-name" :title="nodeLabel(node)">{{ nodeLabel(node) }}</span>
-        <span v-if="node.condition" class="condition">{{ node.condition }}</span>
+        <span v-if="node.branches" class="condition">{{ activePath.get(node.id)?.Progress || node.operator }}</span>
       </button>
-      <div v-if="node.branches" class="fork" :class="{
-        'left-ended': node.branches[0].nodes.some(endsFlow),
-        'right-ended': node.branches[1].nodes.some(endsFlow),
-      }">
-        <div v-for="lane in node.branches" :key="lane.label" class="lane">
-          <span>{{ lane.label }}</span>
-          <FlowSequence :nodes="lane.nodes" :branch="lane.label" :selected="selected"
-                        :continuation="nodes[index + 1] ?? continuation"
+      <div v-if="node.branches" :class="node.type === 'loop' ? 'loop' : 'fork'">
+        <div v-for="(lane, side) in node.branches" :key="lane.label" class="lane"
+             :class="{ active: activePath.get(node.id)?.Lane === side, ended: lane.nodes.some(endsFlow) }">
+          <button class="lane-label" :aria-expanded="!collapsed.has(lane)" @click="toggle(lane)">
+            {{ lane.label }}<span v-if="collapsed.has(lane)"> ({{ lane.nodes.length }})</span>
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
+          </button>
+          <FlowSequence v-if="!collapsed.has(lane)" :nodes="lane.nodes" :branch="lane.label" :selected="selected"
+                        :depth="depth + 1" :in-loop="inLoop || node.type === 'loop'"
                         @select="emit('select', $event)" @insert="emit('insert', $event)"
                         @menu="emit('menu', $event)" />
+          <div v-else class="folded" />
         </div>
       </div>
       <div v-if="index !== endIndex" class="connector">
@@ -59,9 +70,7 @@ function addAfter(index) {
       </div>
     </template>
     <div v-if="!nodes.length" class="connector">
-      <button type="button" title="添加节点" :aria-label="branch + '添加节点'"
-              :title="continuation ? '空分支直接汇合，继续执行「' + continuation.name + '」' : '空分支直接汇合，流程结束'"
-              @click="addAfter(0)">
+      <button type="button" :title="branch + '添加节点'" :aria-label="branch + '添加节点'" @click="addAfter(0)">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
       </button>
     </div>
@@ -142,73 +151,61 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   stroke-linecap: round;
 }
 
-.fork {
-  --gap: 24px;
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--gap);
+.fork, .loop {
+  display: flex;
+  justify-content: center;
   width: max-content;
   margin-inline: auto;
-  padding: 36px 0 16px;
+  padding-top: 20px;
   background: var(--line) center top / 1.5px 20px no-repeat;
 }
-
-/* The two bends span the distance between the lane centers. */
-.fork::before, .fork::after {
+.lane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 140px;
+}
+.fork > .lane { padding: 16px 10px; }
+.fork > .lane::before, .fork > .lane::after {
   content: "";
   position: absolute;
-  justify-self: center;
-  width: calc(50% + var(--gap) / 2);
+  width: 50%;
   height: 16px;
   box-sizing: border-box;
   border: 1.5px solid var(--control-border);
 }
-
-.fork::before {
-  top: 20px;
-  border-bottom: none;
-  border-radius: 12px 12px 0 0;
-}
-
-.fork::after {
-  bottom: 0;
-  border-top: none;
-  border-radius: 0 0 12px 12px;
-}
-
-.fork.left-ended::after, .fork.right-ended::after {
-  width: calc(25% + var(--gap) / 4);
-}
-
-.fork.left-ended::after {
-  left: 50%;
-  border-left: none;
-  border-bottom-left-radius: 0;
-}
-
-.fork.right-ended::after {
-  right: 50%;
-  border-right: none;
-  border-bottom-right-radius: 0;
-}
-
-.fork.left-ended.right-ended { padding-bottom: 0; }
-.fork.left-ended.right-ended::after { display: none; }
-
-.lane {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.lane > span {
-  font-size: 13px;
+.fork > .lane:first-child::before, .fork > .lane:first-child::after { right: 0; border-right: 0; }
+.fork > .lane:last-child::before, .fork > .lane:last-child::after { left: 0; border-left: 0; }
+.fork > .lane::before { top: 0; border-bottom: 0; }
+.fork > .lane::after { bottom: 0; border-top: 0; }
+.fork > .lane:first-child::before { border-top-left-radius: 12px; }
+.fork > .lane:last-child::before { border-top-right-radius: 12px; }
+.fork > .lane:first-child::after { border-bottom-left-radius: 12px; }
+.fork > .lane:last-child::after { border-bottom-right-radius: 12px; }
+.fork:has(> .ended) { display: grid; grid-template-columns: 1fr 1fr; }
+.fork > .ended::after { display: none; }
+.lane-label {
+  gap: 4px;
+  padding: 2px 8px;
+  border: none;
+  background: transparent;
   font-weight: 600;
-  line-height: 22px;
-  color: var(--text-secondary);
+  line-height: 20px;
+  border-radius: 6px;
 }
-
+.lane-label svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.lane-label[aria-expanded=false] svg { transform: rotate(-90deg); }
+.lane-label:hover, .active > .lane-label { background: var(--accent-background); color: var(--accent-pressed); }
+.folded { flex: 1 0 24px; width: 100%; background: var(--line) center / 1.5px 100% no-repeat; }
+.loop > .lane::after {
+  content: "循环结束";
+  font-size: var(--ui-body);
+  color: var(--text-secondary);
+  line-height: 24px;
+}
+.loop > .lane.ended::after { margin-top: 10px; }
+.branch:empty, .branch:not(:has(> .card)) { min-width: 140px; }
 .branch {
   display: flex;
   flex-direction: column;

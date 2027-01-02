@@ -325,6 +325,16 @@ globalThis.locator ??= (() => {
     if (phase === 'verify' && current !== node) return error('REPLACED')
     if (phase === 'capture' && current !== node && (current?.isConnected || spec.confidence === 'weak')) return error('REPLACED')
     current = node
+    if (phase === 'inspect') {
+      const report = describe(node, 'click', rule)
+      if (node.matches('input[type=checkbox],input[type=radio]')) report.checked = node.checked
+      else if (node.matches('option')) report.checked = node.selected
+      else {
+        const state = node.getAttribute('aria-checked') ?? node.getAttribute('aria-selected')
+        if (state === 'true' || state === 'false') report.checked = state === 'true'
+      }
+      return report
+    }
     if (phase === 'read') {
       const value = node.matches('input,textarea,select') ? node.value : node.innerText ?? node.textContent
       return {code:'OK',count:1,rule,value}

@@ -10,6 +10,14 @@ import (
 )
 
 type Node struct {
+	Branches    []Branch      `json:"branches"`
+	Operator    string        `json:"operator"`
+	Check       string        `json:"check"`
+	Subject     string        `json:"subject"`
+	Wait        string        `json:"wait"`
+	Count       string        `json:"count"`
+	Separator   string        `json:"separator"`
+	Delimiter   string        `json:"delimiter"`
 	Variable    string        `json:"variable"`
 	ID          int           `json:"id"`
 	Name        string        `json:"name"`
@@ -91,11 +99,34 @@ func (n Node) webAddress() string {
 }
 
 func Validate(nodes []Node) error {
+	return validateSequence(nodes, 0, false)
+}
+
+func validateSequence(nodes []Node, depth int, loop bool) error {
+	if depth > 8 {
+		return fmt.Errorf("判断和循环最多嵌套 8 层")
+	}
 	for i, node := range nodes {
+		if len(node.Branches) > 0 && !node.IsLoop() && !isCheck(node.Name) {
+			return fmt.Errorf("「%s」不支持分支", node.DisplayName())
+		}
 		switch node.Name {
+		case IfElement, IfText, IfURL, IfTitle, IfVariable, Repeat, While, Each:
+			if err := node.validateBlock(); err != nil {
+				return fmt.Errorf("第 %d 步「%s」：%w", i+1, node.DisplayName(), err)
+			}
+			for _, lane := range node.Branches {
+				if err := validateSequence(lane.Nodes, depth+1, loop || node.IsLoop()); err != nil {
+					return fmt.Errorf("「%s」%s：%w", node.DisplayName(), lane.Label, err)
+				}
+			}
+		case Break, Continue:
+			if !loop {
+				return fmt.Errorf("「%s」只能在循环内使用", node.DisplayName())
+			}
 		case Launch, Pause, Stop, Reset, Reload, Back, Forward, Loaded, ReadURL, ReadTitle, ClearVariable, DeleteVariable:
 		case AppendVariable:
-			if slices.Contains(reference.FindAllString(node.Text, -1), "${"+node.Variable+"}") {
+			if slices.ContainsFunc(reference.FindAllString(node.Text, -1), func(raw string) bool { return raw[1] != '[' && variableName(raw) == node.Variable }) {
 				return fmt.Errorf("第 %d 步「%s」：追加内容不能引用目标变量", i+1, node.DisplayName())
 			}
 			if node.Partial && node.Find == "" {
@@ -152,7 +183,7 @@ func Validate(nodes []Node) error {
 		default:
 			return fmt.Errorf("不支持的操作「%s」，请删除该节点", node.Name)
 		}
-		if node.Name == Stop {
+		if node.Name == Stop || node.Name == Break || node.Name == Continue {
 			break
 		}
 	}
