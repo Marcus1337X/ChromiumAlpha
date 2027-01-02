@@ -1,42 +1,26 @@
 <script setup>
-import { onBeforeUnmount, ref, useId } from 'vue'
+import { useId } from 'vue'
 import NodeIcon from './NodeIcon.vue'
 
 defineProps({ action: Object })
 defineEmits(['choose'])
 
 const id = useId()
-const visible = ref(false)
-let timer
-
-function enter() {
-  clearTimeout(timer)
-  if (!visible.value) timer = setTimeout(() => { visible.value = true }, 2000)
-}
-
-function leave() {
-  clearTimeout(timer)
-  if (visible.value) timer = setTimeout(() => { visible.value = false }, 200)
-}
-
-onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-  <div class="item" @mouseenter="enter" @mouseleave="leave">
-    <button type="button" :aria-describedby="visible ? id : undefined" @click="$emit('choose')">
+  <div class="item">
+    <button type="button" :aria-describedby="id" @click="$emit('choose')">
       <NodeIcon :icon="action.icon" />
       {{ action.name }}
     </button>
-    <Transition name="surface">
-      <div v-if="visible" :id="id" role="tooltip">
-        <strong>
-          <NodeIcon :icon="action.icon" :tone="action.tone" />
-          {{ action.name }}
-        </strong>
-        <p>{{ action.description }}</p>
-      </div>
-    </Transition>
+    <div :id="id" role="tooltip">
+      <strong>
+        <NodeIcon :icon="action.icon" :tone="action.tone" />
+        {{ action.name }}
+      </strong>
+      <p>{{ action.description }}</p>
+    </div>
   </div>
 </template>
 
@@ -65,6 +49,7 @@ button svg { width: 16px; height: 16px; color: var(--icon-secondary); }
 .item button:active { background: var(--control-pressed); }
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
+.item:not(:hover) [role="tooltip"] { display: none; }
 [role="tooltip"] {
   position: absolute;
   inset: 0 auto auto calc(100% + 9px);
