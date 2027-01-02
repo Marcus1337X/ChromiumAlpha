@@ -41,8 +41,6 @@ onBeforeUnmount(() => clearTimeout(timer))
 </template>
 
 <style scoped>
-.item { position: relative; }
-
 button, strong {
   display: flex;
   align-items: center;
@@ -69,24 +67,20 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 [role="tooltip"] {
   position: absolute;
-  inset: 0 auto auto calc(100% + 17px);
+  inset: 0 auto auto calc(100% + 9px);
   box-sizing: border-box;
-  width: 220px;
-  padding: 12px 14px;
+  width: 44%;
+  padding: 12px;
   border: 1px solid var(--card-border);
   border-radius: 8px;
   background: var(--content-background);
   box-shadow: 0 2px 4px var(--shadow-light), 0 6px 18px var(--shadow-medium);
   font-size: var(--ui-body);
-  line-height: 20px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
 }
 
-strong { font-size: var(--ui-heading); }
+strong { font-size: var(--ui-heading); gap: 6px; }
 strong svg { width: 16px; height: 16px; padding: 4px; }
-p { margin: 8px 0 4px; }
-
-@container (max-width: 792px) {
-  .item { position: static; }
-  [role="tooltip"] { inset: calc(100% + 9px) 0 auto auto; }
-}
+p { margin: 8px 0 0; color: var(--text-secondary); }
 </style>

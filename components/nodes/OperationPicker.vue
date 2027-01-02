@@ -51,6 +51,8 @@ const available = computed(() => categories.map(category => ({
   inset: 0;
   display: grid;
   place-items: center;
+  /* Reserve the description column before hover so the menu never moves under the pointer. */
+  padding-inline-end: clamp(0px, 640px - 100cqw, min(152px, 100cqw - 264px));
   z-index: 2;
   pointer-events: none;
 }
@@ -59,7 +61,7 @@ const available = computed(() => categories.map(category => ({
   pointer-events: auto;
   display: grid;
   box-sizing: border-box;
-  width: 320px;
+  width: clamp(264px, 100cqw - 176px, 320px);
   grid-template-columns: 1fr 1fr;
   grid-template-rows: min(320px, 76vh);
   position: relative;
