@@ -100,18 +100,18 @@ func (a *App) branch(t *task, n steps.Node, in steps.Inputs) error {
 		side = 1
 	}
 	route := n.Branches[side]
-	if !ok && n.Secondary && n.SkipOnMiss {
-		a.report(t, "running", n.DisplayName()+" · 不成立，跳过步骤")
-		return nil
-	}
-	finish := !ok && (len(route.Nodes) == 0 || !route.Nodes[len(route.Nodes)-1].Secondary)
+	finish := !ok && !n.SkipOnMiss && (len(route.Nodes) == 0 || !route.Nodes[len(route.Nodes)-1].Secondary)
 	return a.runLane(t, n, side, finish)
 }
 
 func (a *App) runLane(t *task, n steps.Node, lane int, finish bool) error {
 	selected := n.Branches[lane]
 	t.path = append(t.path, blockStatus{ID: n.ID, Lane: lane, Progress: selected.Label})
-	a.report(t, "running", n.DisplayName()+" · "+selected.Label+"，跳过"+n.Branches[1-lane].Label+"分支")
+	message := selected.Label + "，跳过" + n.Branches[1-lane].Label + "分支"
+	if n.Secondary && lane == 1 && n.SkipOnMiss {
+		message = "不成立，跳过步骤"
+	}
+	a.report(t, "running", n.DisplayName()+" · "+message)
 	err := a.sequence(t, selected.Nodes)
 	t.path = t.path[:len(t.path)-1]
 	if err != nil {

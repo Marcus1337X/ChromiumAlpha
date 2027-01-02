@@ -111,6 +111,9 @@ func validateSequence(nodes []Node, depth int, loop, recovery bool, ids map[int]
 		return fmt.Errorf("判断和循环最多嵌套 8 层")
 	}
 	for i, node := range nodes {
+		if node.SkipOnMiss && !node.Secondary {
+			return fmt.Errorf("只有自救判断可以设置跳过步骤")
+		}
 		if node.Secondary && (!recovery || !isCheck(node.Name) || i != len(nodes)-1) {
 			return fmt.Errorf("自救判断只能放在不成立分支的末尾")
 		}
