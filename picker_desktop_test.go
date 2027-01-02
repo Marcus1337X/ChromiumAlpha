@@ -336,19 +336,26 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	    if(message)throw Error(message)
 	    const v=fn();if(v)return v
 	    await new Promise(r=>setTimeout(r,80))
-	  }throw Error('control unavailable: '+document.querySelector('.target')?.innerText)}
+	  }throw Error('control unavailable: '+String(fn)+' '+document.querySelector('aside')?.innerText)}
 	  const button=label=>[...document.querySelectorAll('.target button:enabled')].find(b=>(b.getAttribute('aria-label')||b.textContent.trim())===label)
 	  window.dispatchEvent(new Event('focus'))
 	  ;(await wait(()=>document.querySelector('.node-name[title="左键单击"]'))).click()
 	  ;(await wait(()=>button('拾取元素'))).click()
 	  ;(await wait(()=>button('测试并确认第 2 个'))).click()
 	  await wait(()=>document.querySelector('.target')?.textContent.includes('按顺序定位'))
-	  const add=async (lane,category,name,scope='')=>{
-	    ;(await wait(()=>document.querySelector(scope+'.connector button[aria-label="'+lane+'添加节点"]'))).click()
+	  const add=async (lane,category,name)=>{
+	    const label=lane==='补救'?'添加补救步骤':lane+'添加节点'
+	    const matches=()=>document.querySelectorAll('.node-name[title="'+name+'"]')
+	    const count=matches().length
+	    ;(await wait(()=>document.querySelector('.connector button[aria-label="'+label+'"]'))).click()
+	    if(lane==='补救'){
+	      const entries=await wait(()=>document.querySelector('.overlay:not([inert]) .categories'))
+	      if(!entries.textContent.includes('条件判断')||!entries.textContent.includes('循环控制'))throw Error('missing recovery operations')
+	    }
 	    for(const label of [category,name]){
 	      ;(await wait(()=>[...document.querySelectorAll('.picker button')].find(b=>!b.closest('[inert]') && b.textContent.trim()===label))).click()
 	    }
-	    return wait(()=>document.querySelector('.node-name[title="'+name+'"]'))
+	    return wait(()=>matches()[count])
 	  }
 	  const fill=async (label,value)=>{
 	    const input=await wait(()=>[...document.querySelectorAll('aside:not([inert]) .param-field label')].find(el=>el.textContent.trim().startsWith(label))?.control)
@@ -360,28 +367,18 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  ;(await add('循环体','条件判断','网址判断')).click()
 	  await fill('比较内容','/unmatched')
 	  ;(await wait(()=>document.querySelector('.card[data-level="2"]'))).click()
-	  const end=await wait(()=>document.querySelector('input[aria-label="结束流程"]'))
-	  if(!end.checked || document.querySelector('.card[data-level="3"]'))throw Error('recovery should be off by default')
+	  await wait(()=>[...document.querySelectorAll('aside:not([inert]) label')].some(el=>el.textContent.trim()==='判断类型'))
 	  await fill('比较内容','/miss-again')
-	  document.querySelector('input[aria-label="继续自救"]').click()
-	  const third=await wait(()=>document.querySelector('.card[data-level="3"]'))
-	  const cards=[1,2,3].map(n=>document.querySelector('.card[data-level="'+n+'"]'))
-	  if(cards.slice(1).some((card,i)=>card.offsetWidth>=cards[i].offsetWidth||card.offsetHeight>=cards[i].offsetHeight)) throw Error('decision sizes')
-	  third.click()
-	  await wait(()=>!document.querySelector('input[aria-label="继续自救"]'))
-	  await fill('比较内容','/duplicates')
-	  if(document.querySelector('.fork .fork .fork .destination')?.textContent.trim()!=='结束流程')throw Error('missing final fallback')
-	  if(document.querySelector('.fork .fork .fork button[aria-label="不成立添加节点"]'))throw Error('unbounded recovery')
-	  for (const scope of ['.fork ', '.fork .fork ']) {
-	    ;(await wait(()=>document.querySelector(scope+'button[aria-label="添加补救步骤"]'))).click()
-	    const category=async label=>wait(()=>[...document.querySelectorAll('.picker:not([inert]) .categories button')].find(b=>b.textContent.trim()===label))
-	    await category('条件判断')
-	    await category('循环控制')
-	    ;(await category('等待操作')).click()
-	    ;(await wait(()=>[...document.querySelectorAll('.picker:not([inert]) .actions button')].find(b=>b.textContent.trim()==='页面加载'))).click()
-	    await wait(()=>!document.querySelector('.picker:not([inert])'))
+	  const exit=await wait(()=>document.querySelector('.fork .fork .toggle-exit'))
+	  if(exit.textContent.trim()!=='结束流程' || document.querySelector('.fork .fork .fork'))throw Error('unexpected recovery default')
+	  const main=document.querySelector('.card[data-level="1"]'), child=document.querySelector('.card[data-level="2"]')
+	  if(main.offsetWidth<=child.offsetWidth || main.offsetHeight<=child.offsetHeight)throw Error('decision sizes')
+	  for(const label of ['跳过步骤','结束流程','跳过步骤']){
+	    exit.click()
+	    await wait(()=>exit.textContent.trim()===label)
 	  }
-	  await add('成立','环境控制','暂停环境','.fork .fork .fork ')
+	  await add('补救','等待操作','页面加载')
+	  await add('循环体','环境控制','暂停环境')
 	  const choose=async(label,value)=>{
 	    const field=await wait(()=>[...document.querySelectorAll('aside:not([inert]) .param-field label')].find(el=>el.textContent.trim()===label)?.control)
 	    field.value=value
@@ -390,8 +387,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  }
 	  ;(await add('','网页操作','页面前进')).click()
 	  await choose('失败处理','异常分支')
-	  await add('失败','等待操作','页面加载')
-	  ;(await wait(()=>[...document.querySelectorAll('.node-name[title="页面加载"]')][2])).click()
+	  ;(await add('失败','等待操作','页面加载')).click()
 	  await choose('失败处理','异常分支')
 	  await choose('成功分支去向','-1')
 	  await add('','网页操作','刷新网页')
@@ -417,7 +413,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			continue
 		}
 		if s.State == "paused" {
-			if len(s.Path) != 4 || s.Path[1].Progress != "不成立" || s.Path[2].Progress != "不成立" || s.Path[3].Progress != "成立" || s.Variables["循环次数"] == nil {
+			if len(s.Path) != 1 || s.Variables["循环次数"] == nil {
 				return fmt.Errorf("unexpected paused path: %v", s.Path)
 			}
 			if *s.Variables["循环次数"] == fmt.Sprint(round) {
@@ -436,11 +432,11 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			return fmt.Errorf("duplicate flow: %v", s.Logs)
 		}
 		logs := strings.Join(s.Logs, "\n")
-		if !strings.Contains(logs, "没有下一页") || !strings.Contains(logs, "页面加载 · 成功分支结束流程") || strings.Contains(logs, "执行 刷新网页") {
+		if strings.Count(logs, "不成立，跳过步骤") != 2 || !strings.Contains(logs, "没有下一页") || !strings.Contains(logs, "页面加载 · 成功分支结束流程") || strings.Contains(logs, "执行 刷新网页") {
 			return fmt.Errorf("recovery path: %v", s.Logs)
 		}
 		raw, err := a.Load()
-		if err != nil || !strings.Contains(raw, `"next":-1`) || !strings.Contains(raw, `"confidence":"weak"`) || !strings.Contains(raw, `"index":2`) || !strings.Contains(raw, `"name":"网址判断"`) {
+		if err != nil || !strings.Contains(raw, `"skipOnMiss":true`) || !strings.Contains(raw, `"next":-1`) || !strings.Contains(raw, `"confidence":"weak"`) || !strings.Contains(raw, `"index":2`) || !strings.Contains(raw, `"name":"网址判断"`) {
 			return fmt.Errorf("confirmed selection was not persisted: %v", err)
 		}
 		for i, tab := range []context.Context{page, a.manager.Active()} {
@@ -450,7 +446,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			}
 		}
 		fmt.Println("PASS recovery UI: missing forward history, recovered via page load, ended without refresh or browser close")
-		fmt.Println("PASS control UI: third check matched after two misses, descending card sizes, paused and resumed in both rounds")
+		fmt.Println("PASS control UI: canvas switched end/skip, recovery ran and skipped to the immediate next step, paused and resumed in both rounds")
 		fmt.Println("PASS duplicate UI: picked second, confirmed and saved, no picker activation, only second clicked once in flow")
 		return nil
 	}

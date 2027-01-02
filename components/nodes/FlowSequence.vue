@@ -45,14 +45,14 @@ function addAfter(index) {
       </button>
     </div>
     <template v-for="(node, index) in visibleNodes" :key="node.id">
-      <button type="button" class="card" :data-level="node.type === 'check' ? node.final ? 3 : node.secondary ? 2 : 1 : undefined" :aria-current="node === selected"
+      <button type="button" class="card" :data-level="node.type === 'check' ? node.secondary ? 2 : 1 : undefined" :aria-current="node === selected"
               :class="{ executing: busy && status.Node === node.id }"
               @click="emit('select', node)"
               @contextmenu.prevent="emit('menu', { event: $event, list: nodes, index })">
         <NodeIcon :icon="node.icon" :tone="node.tone" />
         <span class="node-name" :title="nodeLabel(node)">{{ nodeLabel(node) }}</span>
         <span v-if="node.branches" class="condition" :class="{ recovery: node.failure === '异常分支' }">
-          {{ activePath.get(node.id)?.Progress || (node.secondary ? (node.final ? '第二次自救' : '第一次自救') : node.operator || node.failure) }}
+          {{ activePath.get(node.id)?.Progress || (node.secondary ? '自救判断' : node.operator || node.failure) }}
         </span>
       </button>
       <div v-if="node.branches" :class="node.type === 'loop' ? 'loop' : 'fork'">
@@ -65,14 +65,21 @@ function addAfter(index) {
             {{ lane.label }}<span v-if="collapsed.has(lane)"> ({{ lane.nodes.length }})</span>
             <svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
           </button>
-          <div v-if="node.final && side === 1 && !lane.nodes.length" class="folded" />
+          <div v-if="node.secondary && side === 1 && !lane.nodes.length" class="folded" />
           <FlowSequence v-else-if="!collapsed.has(lane)" :nodes="lane.nodes" :branch="lane.label" :selected="selected"
                         :depth="depth + 1" :in-loop="inLoop || node.type === 'loop'"
                         @select="emit('select', $event)" @insert="emit('insert', $event)"
                         @menu="emit('menu', $event)" />
           <div v-else class="folded" />
           <span v-if="node.type === 'check' && side === 0 && !lane.nodes.some(endsFlow)" class="resume">汇入主流程</span>
-          <button v-if="decisionExit(node, lane) && !lane.nodes.some(endsFlow)" class="destination" @click="emit('select', node)">
+          <button v-if="node.secondary && side === 1" type="button" class="destination toggle-exit"
+                  :class="{ skip: node.skipOnMiss }" :disabled="busy"
+                  :title="node.skipOnMiss ? '切换为结束流程' : '切换为跳过步骤'"
+                  @click="node.skipOnMiss = !node.skipOnMiss">
+            <NodeIcon :icon="node.skipOnMiss ? 'forward' : 'stop'" />
+            {{ node.skipOnMiss ? '跳过步骤' : '结束流程' }}
+          </button>
+          <button v-else-if="decisionExit(node, lane) && !lane.nodes.some(endsFlow)" class="destination" @click="emit('select', node)">
             {{ decisionExit(node, lane) === -1 ? '结束流程' : '请重新选择去向' }}
           </button>
         </div>
@@ -130,14 +137,14 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
 
 .card[data-level="2"] { width: 248px; height: 50px; gap: 10px; font-size: 14px; }
-.card[data-level="3"] { width: 216px; height: 44px; gap: 8px; font-size: 13px; }
+
 .card[data-level="2"] > svg { padding: 5px; }
-.card[data-level="3"] > svg { width: 16px; height: 16px; padding: 4px; }
+
 .card[data-level="1"] + .fork > .lane > .lane-label { font-size: 15px; }
 .card[data-level="2"] + .fork > .lane > .lane-label { font-size: 14px; }
-.card[data-level="3"] + .fork > .lane > .lane-label { font-size: 13px; }
-.card[data-level="3"] + .fork > .lane { min-width: 108px; }
-.card[data-level="3"] + .fork > .lane > .branch:not(:has(> .card)) { min-width: 108px; }
+
+
+
 
 .card[aria-current="true"] { border-color: var(--accent); }
 .card > svg { flex: none; }
@@ -239,6 +246,12 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   color: var(--danger);
   border-radius: 6px;
 }
+.destination.toggle-exit { display: inline-flex; gap: 5px; align-items: center; }
+.toggle-exit svg { width: 14px; height: 14px; }
+.toggle-exit.skip { color: var(--accent-pressed); }
+.toggle-exit:enabled:hover { border-color: currentColor; background: var(--danger-background); }
+.toggle-exit.skip:enabled:hover { background: var(--accent-background); }
+.toggle-exit:disabled { cursor: default; }
 .lane-label {
   gap: 4px;
   padding: 2px 8px;

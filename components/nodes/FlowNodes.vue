@@ -34,7 +34,7 @@ function addNode(operation) {
 }
 
 function showMenu({ event, list, index }) {
-  if (list[index].secondary && !list[index].final) return
+  if (list[index].secondary) return
   target = { list, index }
   const popup = menu.value
   popup.showPopover()

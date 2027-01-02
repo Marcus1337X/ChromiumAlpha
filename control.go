@@ -100,7 +100,10 @@ func (a *App) branch(t *task, n steps.Node, in steps.Inputs) error {
 		side = 1
 	}
 	route := n.Branches[side]
-	// Each miss either ends here or passes control to the next check.
+	if !ok && n.Secondary && n.SkipOnMiss {
+		a.report(t, "running", n.DisplayName()+" · 不成立，跳过步骤")
+		return nil
+	}
 	finish := !ok && (len(route.Nodes) == 0 || !route.Nodes[len(route.Nodes)-1].Secondary)
 	return a.runLane(t, n, side, finish)
 }

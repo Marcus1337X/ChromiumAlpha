@@ -1,22 +1,12 @@
 <script setup>
 import { computed } from 'vue'
-import { ElementTarget, ParameterChoices, ParameterInput, ParameterSelect, SecondsInput } from './index.js'
+import { ElementTarget, ParameterInput, ParameterSelect, SecondsInput } from './index.js'
 import DelayParameters from './DelayParameters.vue'
 import VariableParameters from './VariableParameters.vue'
-import { addSecondary, nextNodeId, unusedDecision, walk } from '../nodes/tree.js'
 import { checks } from '../nodes/operations.js'
 
 const props = defineProps({ node: Object, flow: Object, variables: Array })
 const kind = computed(() => props.node.check || props.node.name)
-const canRecover = computed(() => [...walk(props.flow.nodes)].find(item => item.node === props.node)?.depth < 7)
-const recovery = computed({
-  get: () => !!props.node.branches[1].nodes.at(-1)?.secondary,
-  set(enabled) {
-    const steps = props.node.branches[1].nodes
-    if (enabled) addSecondary(props.node, nextNodeId(props.flow.nodes))
-    else if (unusedDecision(steps.at(-1)) || window.confirm('结束流程将移除最后一次判断及其内部步骤，无法撤销。确定更改？')) steps.pop()
-  },
-})
 const strings = ['等于', '不等于', '包含', '不包含']
 const text = [...strings, '为空', '不为空']
 const operators = {
@@ -48,9 +38,6 @@ function changeCheck(name) {
     <ParameterSelect v-model="node.operator" label="判断方式" :options="operators[kind]" />
     <ParameterInput v-if="compares" v-model="node.text" label="比较内容" :variables="variables" type="textarea" :rows="2" required example="欢迎" />
     <SecondsInput v-model="node.wait" label="等待时间" />
-    <ParameterChoices v-if="node.secondary && !node.final && canRecover" v-model="recovery"
-                      label="不成立分支去向" inline
-                      :options="[{ label: '结束流程', value: false }, { label: '继续自救', value: true }]" />
   </template>
   <DelayParameters v-if="node.type === 'loop'" :node="node" interval />
 </template>
