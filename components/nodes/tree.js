@@ -24,5 +24,5 @@ export function nextNodeId(nodes) {
 }
 
 export function decisionLanes() {
-  return [{ label: '成立', nodes: [] }, { label: '不成立', nodes: [] }]
+  return [{ label: '成功', nodes: [] }, { label: '失败', nodes: [] }]
 }

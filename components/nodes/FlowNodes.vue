@@ -14,7 +14,8 @@ let target
 for (const { node } of walk(props.nodes)) {
   if (node.type !== 'check') continue
   const lane = node.branches[1]
-  lane.label = '不成立'
+  node.branches[0].label = '成功'
+  lane.label = '失败'
   const old = lane.nodes.at(-1)
   if (old?.secondary && old.branches.every(branch => !branch.nodes.length)) {
     node.skipOnMiss = !!old.skipOnMiss

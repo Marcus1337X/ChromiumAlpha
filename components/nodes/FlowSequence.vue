@@ -46,16 +46,16 @@ function addAfter(index) {
         <NodeIcon :icon="node.icon" :tone="node.tone" />
         <span class="node-name" :title="nodeLabel(node)">{{ nodeLabel(node) }}</span>
         <span v-if="node.branches" class="condition" :class="{ recovery: node.failure === '异常分支' }">
-          {{ activePath.get(node.id)?.Progress || node.operator || node.failure }}
+          {{ activePath.get(node.id)?.Progress || (node.failure === '异常分支' ? '分支处理' : node.operator) }}
         </span>
       </button>
       <div v-if="node.branches" :class="node.type === 'loop' ? 'loop' : 'fork'">
         <div v-for="(lane, side) in node.branches" :key="lane.label" class="lane"
              :class="{ active: activePath.get(node.id)?.Lane === side, ended: (node.type === 'check' ? side === 1 && !node.skipOnMiss && !node.resumeOnMatch : !!lane.next) || lane.nodes.some(endsFlow) }">
           <button class="lane-label"
-                  :class="node.failure === '异常分支' && (side ? 'failure' : 'success')"
+                  :class="node.type !== 'loop' && (side ? 'failure' : 'success')"
                   :aria-expanded="!collapsed.has(lane)" @click="toggle(lane)">
-            <NodeIcon v-if="node.failure === '异常分支'" class="outcome" :icon="side ? 'alertCircle' : 'done'" />
+            <NodeIcon v-if="node.type !== 'loop'" class="outcome" :icon="side ? 'alertCircle' : 'done'" />
             {{ lane.label }}<span v-if="collapsed.has(lane)"> ({{ lane.nodes.length }})</span>
             <svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
           </button>
@@ -69,16 +69,16 @@ function addAfter(index) {
             <span class="recheck-title"><NodeIcon icon="refresh" />复查原条件</span>
             <div class="fork">
               <div class="lane" :class="{ ended: !node.resumeOnMatch }">
-                <strong>成立</strong>
+                <strong class="success">成功</strong>
                 <button type="button" class="destination toggle-exit match" :class="{ skip: node.resumeOnMatch }" :disabled="busy"
-                        :title="node.resumeOnMatch ? '切换为返回成立分支' : '切换为直接汇入主流程'"
+                        :title="node.resumeOnMatch ? '切换为返回成功分支' : '切换为直接汇入主流程'"
                         @click="node.resumeOnMatch = !node.resumeOnMatch">
                   <NodeIcon :icon="node.resumeOnMatch ? 'forward' : 'branch'" />
-                  {{ node.resumeOnMatch ? '直接汇入主流程' : '返回成立分支' }}
+                  {{ node.resumeOnMatch ? '直接汇入主流程' : '返回成功分支' }}
                 </button>
               </div>
               <div class="lane" :class="{ ended: !node.skipOnMiss }">
-                <strong>不成立</strong>
+                <strong class="failure">失败</strong>
                 <button type="button" class="destination toggle-exit" :class="{ skip: node.skipOnMiss }" :disabled="busy"
                         :title="node.skipOnMiss ? '切换为结束流程' : '切换为跳过步骤'"
                         @click="node.skipOnMiss = !node.skipOnMiss">
@@ -149,6 +149,8 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .recheck-title { display: inline-flex; align-items: center; gap: 5px; color: var(--text-secondary); }
 .recheck-title svg { width: 14px; height: 14px; }
 .recheck > .fork > .lane { min-width: 110px; gap: 8px; }
+.recheck .success { color: var(--success); }
+.recheck .failure { color: var(--danger); }
 .recheck .destination { font-size: 12px; }
 
 .card[aria-current="true"] { border-color: var(--accent); }

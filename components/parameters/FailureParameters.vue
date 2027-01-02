@@ -1,7 +1,7 @@
 <script setup>
 import { computed, useId } from 'vue'
 import { ParameterInput, SecondsInput } from './index.js'
-import { walk } from '../nodes/tree.js'
+import { decisionLanes, walk } from '../nodes/tree.js'
 
 const props = defineProps({ node: Object, flow: Object })
 const id = useId()
@@ -19,7 +19,7 @@ function change(event) {
   delete node.branches
   delete node.retries
   delete node.retryDelay
-  if (failure === '异常分支') node.branches = ['成功', '失败'].map(label => ({ label, nodes: [] }))
+  if (failure === '异常分支') node.branches = decisionLanes()
   if (failure === '重试操作') Object.assign(node, { retries: '1', retryDelay: '1' })
 }
 </script>
@@ -31,7 +31,7 @@ function change(event) {
       <option>停止执行</option>
       <option>继续执行</option>
       <option v-if="retryable.includes(node.name)">重试操作</option>
-      <option v-if="canBranch">异常分支</option>
+      <option v-if="canBranch" value="异常分支">分支处理</option>
     </select>
   </div>
   <div v-if="node.failure === '重试操作'" class="param-pair">

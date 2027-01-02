@@ -8,7 +8,7 @@ import (
 
 func TestNestedControl(t *testing.T) {
 	guard := func(item, action string) steps.Node {
-		return steps.Node{Name: steps.IfVariable, Variable: "循环次数", Operator: "不等于", Text: item, Branches: []steps.Branch{{Label: "成立"}, {Label: "不成立", Nodes: []steps.Node{{Name: action}}}}}
+		return steps.Node{Name: steps.IfVariable, Variable: "循环次数", Operator: "不等于", Text: item, Branches: []steps.Branch{{Label: "成功"}, {Label: "失败", Nodes: []steps.Node{{Name: action}}}}}
 	}
 	add := func(text string) steps.Node {
 		return steps.Node{Name: steps.AppendVariable, Mode: "append", Variable: "收集", Text: text}
@@ -120,7 +120,7 @@ func TestFinalRecovery(t *testing.T) {
 		return steps.Node{Name: steps.AppendVariable, Mode: "append", Variable: "结果", Text: text}
 	}
 	check := func(expected string) steps.Node {
-		return steps.Node{Name: steps.IfVariable, Variable: "状态", Operator: "等于", Text: expected, Branches: []steps.Branch{{Label: "成立"}, {Label: "不成立"}}}
+		return steps.Node{Name: steps.IfVariable, Variable: "状态", Operator: "等于", Text: expected, Branches: []steps.Branch{{Label: "成功"}, {Label: "失败"}}}
 	}
 	first := check("正常")
 	first.Branches[0].Nodes = []steps.Node{add("通")}

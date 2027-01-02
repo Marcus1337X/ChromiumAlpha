@@ -347,8 +347,8 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	    const label=lane+'添加节点'
 	    const matches=()=>document.querySelectorAll('.node-name[title="'+name+'"]')
 	    const count=matches().length
-	    ;(await wait(()=>document.querySelector('.connector button[aria-label="'+label+'"]'))).click()
-	    if(lane==='不成立'){
+	    ;(await wait(()=>[...document.querySelectorAll('.connector button[aria-label="'+label+'"]')].at(-1))).click()
+	    if(lane==='失败'){
 	      const entries=await wait(()=>document.querySelector('.overlay:not([inert]) .categories'))
 	      if(!entries.textContent.includes('条件判断')||!entries.textContent.includes('循环控制'))throw Error('missing recovery operations')
 	    }
@@ -368,8 +368,8 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  await fill('比较内容','/unmatched')
 	  if(document.querySelectorAll('.node-name[title="网址判断"]').length!==1) throw Error('duplicate condition')
 	  const match=await wait(()=>document.querySelector('.recheck .toggle-exit.match'))
-	  if(match.textContent.trim()!=='返回成立分支')throw Error('unexpected recheck success default')
-	  for(const label of ['直接汇入主流程','返回成立分支','直接汇入主流程']){
+	  if(match.textContent.trim()!=='返回成功分支')throw Error('unexpected recheck success default')
+	  for(const label of ['直接汇入主流程','返回成功分支','直接汇入主流程']){
 	    match.click()
 	    await wait(()=>match.textContent.trim()===label)
 	  }
@@ -379,10 +379,11 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	    exit.click()
 	    await wait(()=>exit.textContent.trim()===label)
 	  }
-	  await add('不成立','等待操作','页面加载')
+	  await add('失败','等待操作','页面加载')
 	  await add('循环体','环境控制','暂停环境')
 	  const choose=async(label,value)=>{
 	    const field=await wait(()=>[...document.querySelectorAll('aside:not([inert]) .param-field label')].find(el=>el.textContent.trim()===label)?.control)
+	    if(label==='失败处理' && field.querySelector('option[value="异常分支"]')?.text!=='分支处理')throw Error('missing branch option')
 	    field.value=value
 	    if(field.value!==value) throw Error('missing option '+value)
 	    field.dispatchEvent(new Event('change',{bubbles:true}))
@@ -395,7 +396,9 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  await add('','网页操作','刷新网页')
 	  const good=await wait(()=>document.querySelector('.lane-label.success'))
 	  const bad=await wait(()=>document.querySelector('.lane-label.failure'))
-	  if(!good.querySelector('.outcome path') || !bad.querySelector('.outcome path') ||
+	  if(document.querySelectorAll('.lane-label.success').length!==3 || document.querySelectorAll('.lane-label.failure').length!==3 ||
+	      [...document.querySelectorAll('.recheck strong')].map(el=>el.textContent).join('/')!=='成功/失败' ||
+	      !good.querySelector('.outcome path') || !bad.querySelector('.outcome path') ||
 	      getComputedStyle(good).backgroundColor===getComputedStyle(bad).backgroundColor ||
 	      document.querySelector('.lane-label:not(.success,.failure) .outcome')) throw Error('branch markers')
 	  document.querySelector('.node-name[title="页面前进"]').click()
@@ -434,7 +437,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			return fmt.Errorf("duplicate flow: %v", s.Logs)
 		}
 		logs := strings.Join(s.Logs, "\n")
-		if strings.Count(logs, "复查不成立，跳过步骤") != 2 || !strings.Contains(logs, "没有下一页") || !strings.Contains(logs, "页面加载 · 成功分支结束流程") || strings.Contains(logs, "执行 刷新网页") {
+		if strings.Count(logs, "复查失败，跳过步骤") != 2 || !strings.Contains(logs, "没有下一页") || !strings.Contains(logs, "页面加载 · 成功分支结束流程") || strings.Contains(logs, "执行 刷新网页") {
 			return fmt.Errorf("recovery path: %v", s.Logs)
 		}
 		raw, err := a.Load()

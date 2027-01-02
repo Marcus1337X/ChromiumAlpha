@@ -119,17 +119,17 @@ func (a *App) branch(t *task, n steps.Node, in steps.Inputs) error {
 	}
 	if ok {
 		if n.ResumeOnMatch {
-			a.report(t, "running", n.DisplayName()+" · 复查成立，直接汇入主流程")
+			a.report(t, "running", n.DisplayName()+" · 复查成功，直接汇入主流程")
 			return nil
 		}
-		a.report(t, "running", n.DisplayName()+" · 复查成立，执行成立分支")
+		a.report(t, "running", n.DisplayName()+" · 复查成功，执行成功分支")
 		return a.runLane(t, n, 0, false)
 	}
 	if n.SkipOnMiss {
-		a.report(t, "running", n.DisplayName()+" · 复查不成立，跳过步骤")
+		a.report(t, "running", n.DisplayName()+" · 复查失败，跳过步骤")
 		return nil
 	}
-	a.report(t, "running", n.DisplayName()+" · 复查不成立，结束流程")
+	a.report(t, "running", n.DisplayName()+" · 复查失败，结束流程")
 	return errEnd
 }
 
