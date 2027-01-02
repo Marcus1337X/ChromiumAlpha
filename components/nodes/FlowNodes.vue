@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import FlowSequence from './FlowSequence.vue'
 import OperationPicker from './OperationPicker.vue'
-import { addSecondary, decisionLanes, nextNodeId, unusedDecision } from './tree.js'
+import { decisionLanes, nextNodeId, unusedDecision, walk } from './tree.js'
 import { nextName } from '../variables/model.js'
 
 const props = defineProps({ selected: Object, nodes: Array, flow: Object })
@@ -11,22 +11,22 @@ const insertAt = defineModel('insertAt', Object)
 const menu = ref(null)
 let target
 
-// Include blank drafts already open in the editor without changing configured paths.
-for (const node of props.nodes) {
-  if (node.type === 'check' && node.secondary === undefined && unusedDecision(node)) {
-    addSecondary(node, nextNodeId(props.nodes))
+for (const { node } of walk(props.nodes)) {
+  if (node.type !== 'check') continue
+  const lane = node.branches[1]
+  lane.label = '不成立'
+  // Remove only the previous editor's unconfigured, automatically inserted slot.
+  if (node.secondary === false) {
+    if (lane.nodes.at(-1)?.secondary && unusedDecision(lane.nodes.at(-1))) lane.nodes.pop()
+    delete node.secondary
   }
 }
 
 function addNode(operation) {
-  const { list, index, depth = 0, recovery } = insertAt.value
+  const { list, index } = insertAt.value
   const id = nextNodeId(props.nodes)
   const node = { id, ...operation }
-  if (node.type === 'check') {
-    node.branches = decisionLanes()
-    node.secondary = !!recovery
-    if (!recovery && depth < 7) addSecondary(node, id + 1)
-  }
+  if (node.type === 'check') node.branches = decisionLanes()
   if (node.type === 'loop') node.branches = [{ label: '循环体', nodes: [] }]
   if (node.output) node.variable = nextName(props.flow, node.output)
   list.splice(index, 0, node)
@@ -74,7 +74,7 @@ function deleteNode() {
                   @insert="insertAt = $event" @menu="showMenu" />
   </div>
   <Transition name="surface" @before-leave="el => { el.inert = true; el.ariaHidden = 'true' }">
-    <OperationPicker v-if="insertAt" :in-loop="insertAt.inLoop" :depth="insertAt.depth" @choose="addNode" />
+    <OperationPicker v-if="insertAt" :in-loop="insertAt.inLoop" :depth="insertAt.depth" :recovery="insertAt.recovery" @choose="addNode" />
   </Transition>
 </template>
 

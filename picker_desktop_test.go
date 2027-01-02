@@ -359,10 +359,14 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  await fill('循环次数','2')
 	  ;(await add('循环体','条件判断','网址判断')).click()
 	  await fill('比较内容','/unmatched')
+	  const end=await wait(()=>document.querySelector('input[aria-label="结束流程"]'))
+	  if(!end.checked || document.querySelector('.fork .fork'))throw Error('recovery should be off by default')
+	  document.querySelector('input[aria-label="继续自救"]').click()
 	  ;(await wait(()=>document.querySelector('.fork .fork') && document.querySelectorAll('.node-name[title="网址判断"]')[1])).click()
 	  await wait(()=>[...document.querySelectorAll('aside:not([inert]) label')].some(el=>el.textContent.trim()==='判断类型'))
 	  await fill('比较内容','/duplicates')
 	  if(document.querySelector('.fork .fork .destination')?.textContent.trim()!=='结束流程')throw Error('missing final fallback')
+	  if(document.querySelector('.fork .fork button[aria-label="不成立添加节点"]'))throw Error('unbounded recovery')
 	  await add('成立','环境控制','暂停环境','.fork .fork ')
 	  const choose=async(label,value)=>{
 	    const field=await wait(()=>[...document.querySelectorAll('aside:not([inert]) .param-field label')].find(el=>el.textContent.trim()===label)?.control)
@@ -398,7 +402,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			continue
 		}
 		if s.State == "paused" {
-			if len(s.Path) != 3 || s.Path[1].Progress != "否则" || s.Path[2].Progress != "成立" || s.Variables["循环次数"] == nil {
+			if len(s.Path) != 3 || s.Path[1].Progress != "不成立" || s.Path[2].Progress != "成立" || s.Variables["循环次数"] == nil {
 				return fmt.Errorf("unexpected paused path: %v", s.Path)
 			}
 			if *s.Variables["循环次数"] == fmt.Sprint(round) {
@@ -431,7 +435,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			}
 		}
 		fmt.Println("PASS recovery UI: missing forward history, recovered via page load, ended without refresh or browser close")
-		fmt.Println("PASS control UI: default fallback matched after first URL check failed, paused and resumed in both rounds")
+		fmt.Println("PASS control UI: opt-in fallback matched after first URL check failed, paused and resumed in both rounds")
 		fmt.Println("PASS duplicate UI: picked second, confirmed and saved, no picker activation, only second clicked once in flow")
 		return nil
 	}

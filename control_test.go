@@ -8,7 +8,7 @@ import (
 
 func TestNestedControl(t *testing.T) {
 	guard := func(item, action string) steps.Node {
-		return steps.Node{Name: steps.IfVariable, Variable: "循环次数", Operator: "等于", Text: item, Branches: []steps.Branch{{Label: "成立", Nodes: []steps.Node{{Name: action}}}, {Label: "否则"}}}
+		return steps.Node{Name: steps.IfVariable, Variable: "循环次数", Operator: "不等于", Text: item, Branches: []steps.Branch{{Label: "成立"}, {Label: "不成立", Nodes: []steps.Node{{Name: action}}}}}
 	}
 	add := func(text string) steps.Node {
 		return steps.Node{Name: steps.AppendVariable, Mode: "append", Variable: "收集", Text: text}
@@ -112,4 +112,41 @@ func TestBoundedRetry(t *testing.T) {
 	if err := a.execute(job); err == nil || job.executed != 3 || job.variables["标题"] != nil {
 		t.Fatal(err, job.executed, job.variables)
 	}
+}
+
+func TestFinalRecovery(t *testing.T) {
+	a := &App{dir: t.TempDir(), emit: func(string, any) {}}
+	add := func(text string) steps.Node {
+		return steps.Node{Name: steps.AppendVariable, Mode: "append", Variable: "结果", Text: text}
+	}
+	check := func(expected string) steps.Node {
+		return steps.Node{Name: steps.IfVariable, Variable: "状态", Operator: "等于", Text: expected, Branches: []steps.Branch{{Label: "成立"}, {Label: "不成立"}}}
+	}
+	final := check("补救成功")
+	final.Secondary = true
+	final.Branches[0].Nodes = []steps.Node{add("成")}
+	first := check("正常")
+	first.Branches[0].Nodes = []steps.Node{add("通")}
+	first.Branches[1].Nodes = []steps.Node{add("救"), final}
+	nodes := []steps.Node{first, add("后")}
+	run := func(state, want string) {
+		t.Helper()
+		if err := steps.Validate(nodes); err != nil {
+			t.Fatal(err)
+		}
+		value := ">"
+		job := &task{ctx: context.Background(), nodes: nodes, variables: steps.Variables{"结果": &value, "状态": &state}}
+		if err := a.execute(job); err != nil || *job.variables["结果"] != want {
+			t.Fatal(state, *job.variables["结果"], err)
+		}
+	}
+	run("正常", ">通后")
+	run("补救成功", ">救成后")
+	run("失败", ">救")
+	final.Branches[1].Nodes = []steps.Node{add("禁止")}
+	if steps.Validate(nodes) == nil {
+		t.Fatal("accepted steps after final miss")
+	}
+	first.Branches[1].Nodes = []steps.Node{add("救")}
+	run("补救成功", ">救")
 }

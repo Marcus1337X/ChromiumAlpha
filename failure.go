@@ -35,7 +35,7 @@ func (a *App) operation(t *task, n steps.Node, in steps.Inputs) error {
 		}
 		if err == nil {
 			if n.Failure == "异常分支" {
-				return a.runLane(t, n, 0)
+				return a.runLane(t, n, 0, n.Branches[0].Next == -1)
 			}
 			return nil
 		}
@@ -51,7 +51,7 @@ func (a *App) operation(t *task, n steps.Node, in steps.Inputs) error {
 		case "继续执行":
 			return nil
 		case "异常分支":
-			return a.runLane(t, n, 1)
+			return a.runLane(t, n, 1, n.Branches[1].Next == -1)
 		}
 		if err := a.delay(t, interval); err != nil {
 			return err

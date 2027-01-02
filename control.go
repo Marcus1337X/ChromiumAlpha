@@ -95,14 +95,17 @@ func (a *App) branch(t *task, n steps.Node, in steps.Inputs) error {
 	if err != nil {
 		return fmt.Errorf("%s：%w", n.DisplayName(), err)
 	}
-	lane := 0
+	side := 0
 	if !ok {
-		lane = 1
+		side = 1
 	}
-	return a.runLane(t, n, lane)
+	route := n.Branches[side]
+	// Only a successful final check may return from the recovery path.
+	finish := !ok && (n.Secondary || len(route.Nodes) == 0 || !route.Nodes[len(route.Nodes)-1].Secondary)
+	return a.runLane(t, n, side, finish)
 }
 
-func (a *App) runLane(t *task, n steps.Node, lane int) error {
+func (a *App) runLane(t *task, n steps.Node, lane int, finish bool) error {
 	selected := n.Branches[lane]
 	t.path = append(t.path, blockStatus{ID: n.ID, Lane: lane, Progress: selected.Label})
 	a.report(t, "running", n.DisplayName()+" · "+selected.Label+"，跳过"+n.Branches[1-lane].Label+"分支")
@@ -111,7 +114,7 @@ func (a *App) runLane(t *task, n steps.Node, lane int) error {
 	if err != nil {
 		return err
 	}
-	if selected.Next == -1 {
+	if finish {
 		a.report(t, "running", n.DisplayName()+" · "+selected.Label+"分支结束流程")
 		return errEnd
 	}

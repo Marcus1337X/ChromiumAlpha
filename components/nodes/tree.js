@@ -26,12 +26,11 @@ export function nextNodeId(nodes) {
 }
 
 export function decisionLanes() {
-  return [{ label: '成立', nodes: [] }, { label: '否则', nodes: [] }]
+  return [{ label: '成立', nodes: [] }, { label: '不成立', nodes: [] }]
 }
 
 export function addSecondary(node, id) {
   const check = checks.find(item => item.name === node.name)
-  node.secondary = false
   node.branches[1].nodes.push({
     ...check, id, secondary: true, type: 'check', tone: 'amber',
     wait: '0', text: '', branches: decisionLanes(),
@@ -44,21 +43,7 @@ export function unusedDecision(node) {
 }
 
 export function decisionExit(node, lane) {
-  if (node.secondary === undefined) return lane.next
-  return lane === node.branches[1] && !lane.nodes.some(step => step.secondary) ? -1 : 0
-}
-
-// Resolve the final fallback after removing unused editor slots.
-function executionSteps(nodes) {
-  return nodes.filter(node => !node.secondary || !unusedDecision(node)).map(node => {
-    if (!node.branches) return node
-    const branches = node.branches.map(lane => ({ ...lane, nodes: executionSteps(lane.nodes) }))
-    const result = { ...node, branches }
-    for (const lane of branches) lane.next = decisionExit(result, lane)
-    return result
-  })
-}
-
-export function executionJSON(nodes) {
-  return JSON.stringify(executionSteps(nodes))
+  if (node.type !== 'check') return lane.next
+  if (lane === node.branches[0]) return 0
+  return node.secondary || !lane.nodes.at(-1)?.secondary ? -1 : 0
 }

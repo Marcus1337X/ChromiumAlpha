@@ -34,7 +34,7 @@ function toggle(lane) {
 }
 
 function addAfter(index) {
-  emit('insert', { list: props.nodes, index, inLoop: props.inLoop, depth: props.depth, recovery: props.recovery && !props.nodes.some(n => n.secondary) })
+  emit('insert', { list: props.nodes, index, inLoop: props.inLoop, depth: props.depth, recovery: props.recovery })
 }
 </script>
 
@@ -53,7 +53,7 @@ function addAfter(index) {
         <NodeIcon :icon="node.icon" :tone="node.tone" />
         <span class="node-name" :title="nodeLabel(node)">{{ nodeLabel(node) }}</span>
         <span v-if="node.branches" class="condition" :class="{ recovery: node.failure === '异常分支' }">
-          {{ activePath.get(node.id)?.Progress || (node.secondary && unusedDecision(node) ? '待设置' : node.operator || node.failure) }}
+          {{ activePath.get(node.id)?.Progress || (node.secondary ? (unusedDecision(node) ? '最后一次 · 待设置' : '最后一次') : node.operator || node.failure) }}
         </span>
       </button>
       <div v-if="node.branches" :class="node.type === 'loop' ? 'loop' : 'fork'">
@@ -66,12 +66,13 @@ function addAfter(index) {
             {{ lane.label }}<span v-if="collapsed.has(lane)"> ({{ lane.nodes.length }})</span>
             <svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
           </button>
-          <FlowSequence v-if="!collapsed.has(lane)" :nodes="lane.nodes" :branch="lane.label" :selected="selected"
-                        :recovery="node.secondary !== undefined && side === 1" :depth="depth + 1" :in-loop="inLoop || node.type === 'loop'"
+          <div v-if="node.secondary && side === 1 && !lane.nodes.length" class="folded" />
+          <FlowSequence v-else-if="!collapsed.has(lane)" :nodes="lane.nodes" :branch="lane.label" :selected="selected"
+                        :recovery="node.type === 'check' && side === 1" :depth="depth + 1" :in-loop="inLoop || node.type === 'loop'"
                         @select="emit('select', $event)" @insert="emit('insert', $event)"
                         @menu="emit('menu', $event)" />
           <div v-else class="folded" />
-          <span v-if="node.secondary !== undefined && side === 0 && !lane.nodes.some(endsFlow)" class="resume">继续执行</span>
+          <span v-if="node.type === 'check' && side === 0 && !lane.nodes.some(endsFlow)" class="resume">汇入主流程</span>
           <button v-if="decisionExit(node, lane) && !lane.nodes.some(endsFlow)" class="destination" @click="emit('select', node)">
             {{ decisionExit(node, lane) === -1 ? '结束流程' : '请重新选择去向' }}
           </button>
