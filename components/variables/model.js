@@ -16,7 +16,7 @@ export function nextName(flow, prefix) {
 }
 
 export function nameError(flow, name, previous) {
-  if (['循环次数', '循环总数', '当前内容'].includes(name)) return '请勿使用循环内置变量名'
+  if (['循环次数', '循环总数'].includes(name)) return '请勿使用循环内置变量名'
   if (!name) return '请输入变量名称'
   if (/[{}\r\n]/.test(name)) return '变量名称不能包含花括号或换行'
   if (name !== previous && definitions(flow).some(item => item.name === name)) return '变量名称已存在'

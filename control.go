@@ -119,29 +119,17 @@ func (a *App) runLane(t *task, n steps.Node, lane int) error {
 }
 
 func (a *App) loop(t *task, n steps.Node, in steps.Inputs) error {
-	var items []string
-	var total int
-	var err error
-	if n.Name == steps.Each {
-		var value string
-		value, err = in.Expand(n.Text)
-		if err == nil {
-			items, err = n.Items(value)
-		}
-		total = len(items)
-	} else {
-		var count string
-		count, err = in.Expand(n.Count)
-		if err == nil {
-			total, err = steps.ParseCount(count)
-		}
+	count, err := in.Expand(n.Count)
+	if err != nil {
+		return fmt.Errorf("%s：%w", n.DisplayName(), err)
 	}
+	total, err := steps.ParseCount(count)
 	if err != nil {
 		return fmt.Errorf("%s：%w", n.DisplayName(), err)
 	}
 	// Restore the enclosing iteration even when leaving through a nested break.
 	vars := t.variables
-	index, limit, item := vars["循环次数"], vars["循环总数"], vars["当前内容"]
+	index, limit := vars["循环次数"], vars["循环总数"]
 	restore := func(name string, value *string) {
 		if value == nil {
 			delete(vars, name)
@@ -152,13 +140,8 @@ func (a *App) loop(t *task, n steps.Node, in steps.Inputs) error {
 	defer func() {
 		restore("循环次数", index)
 		restore("循环总数", limit)
-		restore("当前内容", item)
 	}()
 	resetOutputs(t, n)
-	if total == 0 {
-		a.report(t, "running", n.DisplayName()+" · 空列表，跳过循环")
-		return nil
-	}
 	t.path = append(t.path, blockStatus{ID: n.ID})
 	defer func() { t.path = t.path[:len(t.path)-1] }()
 	totalText := strconv.Itoa(total)
@@ -186,9 +169,6 @@ func (a *App) loop(t *task, n steps.Node, in steps.Inputs) error {
 		}
 		number := strconv.Itoa(i + 1)
 		vars["循环次数"] = &number
-		if n.Name == steps.Each {
-			vars["当前内容"] = &items[i]
-		}
 		progress := number + "/" + totalText
 		if n.Name == steps.While {
 			progress = "第 " + number + " 轮"

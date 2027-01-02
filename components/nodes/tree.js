@@ -12,7 +12,6 @@ export function loopNames(flow, target) {
     if (node !== target || !loops.length) continue
     const names = ['循环次数']
     if (loops.at(-1) !== '条件循环') names.push('循环总数')
-    if (loops.includes('列表循环')) names.push('当前内容')
     return names.map(name => ({ name, builtin: true }))
   }
   return []

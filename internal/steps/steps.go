@@ -10,17 +10,16 @@ import (
 )
 
 type Node struct {
-	Failure     string        `json:"failure"`
-	Retries     string        `json:"retries"`
-	RetryDelay  string        `json:"retryDelay"`
-	Branches    []Branch      `json:"branches"`
-	Operator    string        `json:"operator"`
-	Check       string        `json:"check"`
-	Subject     string        `json:"subject"`
-	Wait        string        `json:"wait"`
-	Count       string        `json:"count"`
-	Separator   string        `json:"separator"`
-	Delimiter   string        `json:"delimiter"`
+	Failure    string   `json:"failure"`
+	Retries    string   `json:"retries"`
+	RetryDelay string   `json:"retryDelay"`
+	Branches   []Branch `json:"branches"`
+	Operator   string   `json:"operator"`
+	Check      string   `json:"check"`
+	Subject    string   `json:"subject"`
+	Wait       string   `json:"wait"`
+	Count      string   `json:"count"`
+
 	Variable    string        `json:"variable"`
 	ID          int           `json:"id"`
 	Name        string        `json:"name"`
@@ -128,7 +127,7 @@ func validateSequence(nodes []Node, depth int, loop bool, ids map[int]bool) erro
 			}
 		}
 		switch node.Name {
-		case IfElement, IfText, IfURL, IfTitle, IfVariable, Repeat, While, Each:
+		case IfElement, IfText, IfURL, IfTitle, IfVariable, Repeat, While:
 			if err := node.validateBlock(); err != nil {
 				return fmt.Errorf("第 %d 步「%s」：%w", i+1, node.DisplayName(), err)
 			}

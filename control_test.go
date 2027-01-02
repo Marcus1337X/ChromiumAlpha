@@ -8,14 +8,14 @@ import (
 
 func TestNestedControl(t *testing.T) {
 	guard := func(item, action string) steps.Node {
-		return steps.Node{Name: steps.IfVariable, Variable: "当前内容", Operator: "等于", Text: item, Branches: []steps.Branch{{Label: "成立", Nodes: []steps.Node{{Name: action}}}, {Label: "否则"}}}
+		return steps.Node{Name: steps.IfVariable, Variable: "循环次数", Operator: "等于", Text: item, Branches: []steps.Branch{{Label: "成立", Nodes: []steps.Node{{Name: action}}}, {Label: "否则"}}}
 	}
 	add := func(text string) steps.Node {
 		return steps.Node{Name: steps.AppendVariable, Mode: "append", Variable: "收集", Text: text}
 	}
-	inner := steps.Node{Name: steps.Repeat, Count: "{{次数}}", Mode: "fixed", Seconds: "0", Branches: []steps.Branch{{Nodes: []steps.Node{add("{{当前内容}}${循环次数}")}}}}
-	outer := steps.Node{Name: steps.Each, Text: "a\n\nskip\nb\nstop\nc", Separator: "换行", Mode: "fixed", Seconds: "0", Branches: []steps.Branch{{Nodes: []steps.Node{
-		guard("skip", steps.Continue), guard("stop", steps.Break), inner, add("{{循环次数}}"),
+	inner := steps.Node{Name: steps.Repeat, Count: "{{次数}}", Mode: "fixed", Seconds: "0", Branches: []steps.Branch{{Nodes: []steps.Node{add("{{循环总数}}${循环次数}")}}}}
+	outer := steps.Node{Name: steps.Repeat, Count: "5", Mode: "fixed", Seconds: "0", Branches: []steps.Branch{{Nodes: []steps.Node{
+		guard("2", steps.Continue), guard("4", steps.Break), inner, add("{{循环次数}}"),
 	}}}}
 	until := steps.Node{Name: steps.While, Count: "3", Check: steps.IfVariable, Variable: "次数", Operator: "大于", Text: "1", Mode: "fixed", Seconds: "0", Branches: []steps.Branch{{Nodes: []steps.Node{add("!"), {Name: steps.ReplaceVariable, Variable: "次数", Find: "2", Text: "1"}}}}}
 	nodes := []steps.Node{outer, until}
@@ -31,7 +31,7 @@ func TestNestedControl(t *testing.T) {
 	if err = a.execute(job); err != nil {
 		t.Fatal(err)
 	}
-	if got := *vars["收集"]; got != ">a1a21b1b23!" || len(vars) != 2 {
+	if got := *vars["收集"]; got != ">2122121223!" || len(vars) != 2 {
 		t.Fatalf("unexpected scope: %q %+v", got, vars)
 	}
 	if err = steps.Validate([]steps.Node{{Name: steps.Break}}); err == nil {

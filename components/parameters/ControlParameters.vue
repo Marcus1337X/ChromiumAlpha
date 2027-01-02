@@ -24,12 +24,7 @@ function changeCheck(name) {
 </script>
 
 <template>
-  <template v-if="node.name === '列表循环'">
-    <ParameterInput v-model="node.text" label="列表内容" type="textarea" :variables="variables" required example="苹果&#10;香蕉" />
-    <ParameterSelect v-model="node.separator" label="分隔方式" :options="['换行', '逗号', '自定义']" />
-    <ParameterInput v-if="node.separator === '自定义'" v-model="node.delimiter" label="分隔符" required example="|" />
-  </template>
-  <ParameterInput v-else-if="node.type === 'loop'" v-model="node.count" :variables="variables"
+  <ParameterInput v-if="node.type === 'loop'" v-model="node.count" :variables="variables"
                   :label="node.check ? '最大次数' : '循环次数'" required example="1 至 1000 的整数" />
   <template v-if="node.type === 'check' || node.check">
     <ParameterSelect v-if="node.check" :model-value="node.check" label="判断类型"

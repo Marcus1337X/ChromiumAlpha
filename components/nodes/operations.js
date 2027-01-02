@@ -81,7 +81,6 @@ export const categories = [
     actions: [
       { ...interval, name: '次数循环', icon: 'loop', count: '3', description: '按指定次数重复执行循环内的步骤' },
       { ...interval, name: '条件循环', icon: 'reload', count: '10', check: '元素判断', operator: '存在', wait: '0', text: '', description: '每轮开始前判断条件，达到最大次数后结束' },
-      { ...interval, name: '列表循环', icon: 'table', text: '', separator: '换行', delimiter: '', description: '逐项读取列表，跳过空白项' },
       { name: '跳出循环', icon: 'end', tone: 'amber', type: 'exit', description: '结束最近一层循环，执行循环后的步骤' },
       { name: '跳过本次', icon: 'forward', tone: 'blue', type: 'exit', description: '跳过剩余步骤，进入下一轮' },
     ],

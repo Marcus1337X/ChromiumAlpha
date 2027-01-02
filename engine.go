@@ -45,7 +45,7 @@ func (a *App) sequence(t *task, nodes []steps.Node) error {
 			return errContinue
 		case steps.IfElement, steps.IfText, steps.IfURL, steps.IfTitle, steps.IfVariable:
 			err = a.branch(t, node, inputs)
-		case steps.Repeat, steps.While, steps.Each:
+		case steps.Repeat, steps.While:
 			err = a.loop(t, node, inputs)
 		default:
 			err = a.operation(t, node, inputs)

@@ -10,14 +10,14 @@ import (
 )
 
 const (
-	IfElement     = "元素判断"
-	IfText        = "文本判断"
-	IfURL         = "网址判断"
-	IfTitle       = "标题判断"
-	IfVariable    = "变量判断"
-	Repeat        = "次数循环"
-	While         = "条件循环"
-	Each          = "列表循环"
+	IfElement  = "元素判断"
+	IfText     = "文本判断"
+	IfURL      = "网址判断"
+	IfTitle    = "标题判断"
+	IfVariable = "变量判断"
+	Repeat     = "次数循环"
+	While      = "条件循环"
+
 	Break         = "跳出循环"
 	Continue      = "跳过本次"
 	MaxIterations = 1000
@@ -30,10 +30,10 @@ type Branch struct {
 }
 
 func IsLoopName(name string) bool {
-	return name == "循环次数" || name == "循环总数" || name == "当前内容"
+	return name == "循环次数" || name == "循环总数"
 }
 
-func (n Node) IsLoop() bool { return n.Name == Repeat || n.Name == While || n.Name == Each }
+func (n Node) IsLoop() bool { return n.Name == Repeat || n.Name == While }
 func isCheck(kind string) bool {
 	switch kind {
 	case IfElement, IfText, IfURL, IfTitle, IfVariable:
@@ -74,21 +74,6 @@ func (n Node) validateBlock() error {
 	if n.IsLoop() {
 		if _, _, err := n.bounds(); err != nil {
 			return err
-		}
-		if n.Name == Each {
-			if n.Text == "" {
-				return errors.New("请输入列表内容")
-			}
-			switch n.Separator {
-			case "换行", "逗号":
-			case "自定义":
-				if n.Delimiter == "" {
-					return errors.New("请输入分隔符")
-				}
-			default:
-				return errors.New("请选择分隔方式")
-			}
-			return nil
 		}
 		if !reference.MatchString(n.Count) {
 			if _, err := ParseCount(n.Count); err != nil {
@@ -153,28 +138,6 @@ func ParseCount(value string) (int, error) {
 	}
 	return count, nil
 }
-func (n Node) Items(value string) ([]string, error) {
-	sep := n.Delimiter
-	switch n.Separator {
-	case "换行":
-		value = strings.ReplaceAll(strings.ReplaceAll(value, "\r\n", "\n"), "\r", "\n")
-		sep = "\n"
-	case "逗号":
-		sep = ","
-	}
-	var items []string
-	for part := range strings.SplitSeq(value, sep) {
-		if strings.TrimSpace(part) == "" {
-			continue
-		}
-		if len(items) >= MaxIterations {
-			return nil, fmt.Errorf("列表最多处理 %d 项", MaxIterations)
-		}
-		items = append(items, part)
-	}
-	return items, nil
-}
-
 func (n Node) Compare(actual, expected string) (bool, error) {
 	switch n.Operator {
 	case "等于":

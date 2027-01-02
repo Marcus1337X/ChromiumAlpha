@@ -15,7 +15,7 @@ const rows = computed(() => {
   const values = status.value.Variables ?? {}
   const items = definitions(props.flow)
   if (live.value) {
-    for (const name of ['循环次数', '循环总数', '当前内容']) {
+    for (const name of ['循环次数', '循环总数']) {
       if (Object.hasOwn(values, name) && !items.some(item => item.name === name)) items.push({ name })
     }
   }

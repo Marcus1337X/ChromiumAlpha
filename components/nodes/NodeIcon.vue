@@ -54,7 +54,6 @@ const paths = {
   hidden: 'M3 3l14 14M8 4q6-1 11 6l-2 3M4 6l-3 4q6 8 13 5',
   code: 'M6 6l-4 4 4 4m8-8 4 4-4 4M12 3 8 17',
   link: 'M8 8l4-4a3 3 0 0 1 4 4l-4 4M8 8l-4 4a3 3 0 0 0 4 4l4-4M7 13l6-6',
-  table: 'M2 3h16v14H2zM2 8h16M2 12.5h16M8 8v9',
 }
 </script>
 
