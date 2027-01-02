@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 	"github.com/chromedp/cdproto/target"
@@ -67,8 +68,6 @@ func (m *Manager) ResetPicker(profile string) error {
 
 // Unload the old document before clearing site data so it cannot write data back.
 func clearRunning(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout.Default)
-	defer cancel()
 	if err := showStartPage(ctx); err != nil {
 		return err
 	}
@@ -79,13 +78,19 @@ func clearRunning(ctx context.Context) error {
 }
 
 func (m *Manager) Reset(profile string) error {
+	return m.ResetWithin(profile, timeout.Default)
+}
+
+func (m *Manager) ResetWithin(profile string, limit time.Duration) error {
 	if ctx := m.Active(); ctx != nil {
+		ctx, cancel := context.WithTimeout(ctx, limit)
+		defer cancel()
 		return clearRunning(ctx)
 	}
 	if m.targetCtx != nil {
 		// Closing the last window disconnects CDP before Chrome has finished
 		// writing the profile. Only release the stale session after process exit.
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(m.targetCtx), closeTimeout)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(m.targetCtx), min(closeTimeout, limit))
 		defer cancel()
 		if err := chromedp.WaitClosed(ctx); err != nil {
 			return fmt.Errorf("尚未确认浏览器已退出，请稍后重试：%w", err)

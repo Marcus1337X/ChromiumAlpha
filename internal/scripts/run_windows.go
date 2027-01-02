@@ -85,7 +85,7 @@ func execute(ctx context.Context, exe, code string, out, log io.Writer) error {
 }
 
 func Run(parent context.Context, dir, code string) Result {
-	ctx, cancel := context.WithTimeout(parent, timeout.Default)
+	ctx, cancel := context.WithTimeout(parent, timeout.Limit(parent))
 	defer cancel()
 	exe, err := interpreter(dir)
 	if err != nil {
@@ -99,7 +99,7 @@ func Run(parent context.Context, dir, code string) Result {
 	}
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		result.Error = "脚本运行超时（30 秒）"
+		result.Error = fmt.Sprintf("脚本运行超时（%g 秒）", timeout.Limit(parent).Seconds())
 	case ctx.Err() != nil:
 		result.Error = "已停止脚本"
 	case err != nil:

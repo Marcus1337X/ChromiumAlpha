@@ -6,7 +6,7 @@ import EmptyFlow from './EmptyFlow.vue'
 import FlowPanels from './FlowPanels.vue'
 import FlowControls from './FlowControls.vue'
 import FlowSwitcher from './FlowSwitcher.vue'
-import { migrateRecovery } from './nodes/tree.js'
+import { walk } from './nodes/tree.js'
 import { categories } from './nodes/operations.js'
 
 const limit = 10
@@ -35,9 +35,14 @@ onMounted(async () => {
       saving = saving.then(() => api.Save(data)).catch(notify)
     }, { deep: true })
     for (const flow of flows.value) {
-      migrateRecovery(flow.nodes)
       if (flow.name === '流程') flow.name = nextFlowName()
-      for (const node of flow.nodes) {
+      for (const { node } of walk(flow.nodes)) {
+        if (node.failure === '异常处理' || node.failure === '重试操作') {
+          delete node.failure
+          delete node.branches
+          delete node.retries
+          delete node.retryDelay
+        }
         if (node.name === '终止环境') {
           Object.assign(node, categories[0].actions.find(action => action.type === 'end'))
         }

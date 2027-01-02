@@ -381,28 +381,22 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  }
 	  await add('失败','等待操作','页面加载')
 	  await add('循环体','环境控制','暂停环境')
-	  const choose=async(label,value)=>{
-	    const field=await wait(()=>[...document.querySelectorAll('aside:not([inert]) .param-field label')].find(el=>el.textContent.trim()===label)?.control)
-	    field.value=value
-	    if(field.value!==value) throw Error('missing option '+value)
-	    field.dispatchEvent(new Event('change',{bubbles:true}))
-	  }
 	  ;(await add('','网页操作','页面前进')).click()
-	  await choose('失败处理','异常处理')
-	  ;(await add('异常处理','等待操作','页面加载')).click()
-	  await add('','网页操作','刷新网页')
+	  const limit=await wait(()=>document.querySelector('aside:not([inert]) .node-header input[inputmode="decimal"]'))
+	  if(limit.value || limit.placeholder)throw Error('timeout must start blank')
+	  await fill('超时时间','1.250')
+	  ;(await wait(()=>document.querySelector('aside:not([inert]) input[aria-label="继续执行"]'))).click()
+	  await add('','等待操作','页面加载')
 	  const good=await wait(()=>document.querySelector('.lane-label.success'))
 	  const bad=await wait(()=>document.querySelector('.lane-label.failure'))
-	  if(document.querySelectorAll('.lane-label.success').length!==1 || document.querySelectorAll('.lane-label.failure').length!==2 ||
+	  if(document.querySelectorAll('.lane-label.success').length!==1 || document.querySelectorAll('.lane-label.failure').length!==1 ||
 	      [...document.querySelectorAll('.recheck strong')].map(el=>el.textContent).join('/')!=='成功/失败' ||
 	      !good.querySelector('.outcome path') || !bad.querySelector('.outcome path') ||
 	      getComputedStyle(good).backgroundColor===getComputedStyle(bad).backgroundColor ||
 	      document.querySelector('.lane-label:not(.success,.failure) .outcome')) throw Error('branch markers')
 	  document.querySelector('.node-name[title="页面前进"]').click()
-	  const lane=await wait(()=>document.querySelector('.handler > .lane'))
-	  if(lane.querySelector('.success') || !lane.querySelector('.retry') ||
-	     lane.querySelector('.lane-label').textContent.trim()!=='异常处理' ||
-	     document.querySelector('aside:not([inert]) .param-pair select'))throw Error('unexpected branch destinations')
+	  await wait(()=>document.querySelector('aside:not([inert]) .node-header input[inputmode="decimal"]')?.value==='1.250')
+	  if(document.querySelectorAll('.fork').length!==2)throw Error('unexpected operation branch')
 	  ;(await wait(()=>document.querySelector('.controls button[aria-label="运行"]:enabled'))).click()
 	})().catch(e=>window.runtime.EventsEmit('duplicate-ui-error',String(e)))`)
 	round := 0
@@ -432,15 +426,15 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			}
 			continue
 		}
-		if s.State != "failed" || round != 2 {
+		if s.State != "completed" || round != 2 {
 			return fmt.Errorf("duplicate flow: %v", s.Logs)
 		}
 		logs := strings.Join(s.Logs, "\n")
-		if strings.Count(logs, "复查失败，跳过步骤") != 2 || !strings.Contains(logs, "没有下一页") || strings.Count(logs, "页面前进 · 重试 1/1") != 1 || strings.Count(logs, "页面前进 · 执行异常处理分支") != 1 || !strings.Contains(logs, "重试失败，结束流程") || strings.Contains(logs, "执行 刷新网页") {
+		if strings.Count(logs, "复查失败，跳过步骤") != 2 || !strings.Contains(logs, "没有下一页") || strings.Count(logs, "执行 页面前进") != 1 || strings.Count(logs, "执行 页面加载") != 3 {
 			return fmt.Errorf("recovery path: %v", s.Logs)
 		}
 		raw, err := a.Load()
-		if err != nil || !strings.Contains(raw, `"resumeOnMatch":true`) || !strings.Contains(raw, `"skipOnMiss":true`) || !strings.Contains(raw, `"failure":"异常处理"`) || !strings.Contains(raw, `"confidence":"weak"`) || !strings.Contains(raw, `"index":2`) || !strings.Contains(raw, `"name":"网址判断"`) {
+		if err != nil || !strings.Contains(raw, `"resumeOnMatch":true`) || !strings.Contains(raw, `"skipOnMiss":true`) || !strings.Contains(raw, `"timeout":"1.250"`) || !strings.Contains(raw, `"failure":"继续执行"`) || !strings.Contains(raw, `"confidence":"weak"`) || !strings.Contains(raw, `"index":2`) || !strings.Contains(raw, `"name":"网址判断"`) {
 			return fmt.Errorf("confirmed selection was not persisted: %v", err)
 		}
 		for i, tab := range []context.Context{page, a.manager.Active()} {
@@ -449,7 +443,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 				return fmt.Errorf("tab %d unexpected clicks %s: %v", i, hits, err)
 			}
 		}
-		fmt.Println("PASS recovery UI: missing forward history, ran recovery once and retried once, ended without refresh or browser close")
+		fmt.Println("PASS timeout UI: empty default, decimal saved, missing forward history continued once without retry")
 		fmt.Println("PASS control UI: canvas switched both recheck exits, recovery ran and skipped to the immediate next step, paused and resumed in both rounds")
 		fmt.Println("PASS duplicate UI: picked second, confirmed and saved, no picker activation, only second clicked once in flow")
 		return nil

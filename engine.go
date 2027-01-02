@@ -36,8 +36,11 @@ func (a *App) sequence(t *task, nodes []steps.Node) error {
 			return err
 		}
 		a.report(t, "running", "执行 "+node.DisplayName())
-		var err error
-		inputs := steps.Inputs{Variables: t.variables, Script: a.scriptResolver(t)}
+		limit, err := node.TimeLimit()
+		if err != nil {
+			return err
+		}
+		inputs := steps.Inputs{Variables: t.variables, Script: a.scriptResolver(t, limit)}
 		switch node.Name {
 		case steps.Break:
 			return errBreak
@@ -48,7 +51,7 @@ func (a *App) sequence(t *task, nodes []steps.Node) error {
 		case steps.Repeat, steps.While:
 			err = a.loop(t, node, inputs)
 		default:
-			err = a.operation(t, node, inputs)
+			err = a.operation(t, node, inputs, limit)
 		}
 		if err != nil {
 			return err
@@ -57,7 +60,8 @@ func (a *App) sequence(t *task, nodes []steps.Node) error {
 	return nil
 }
 
-func (a *App) perform(t *task, node steps.Node, inputs steps.Inputs) error {
+func (a *App) perform(t *task, node steps.Node, inputs steps.Inputs, limit time.Duration) error {
+	page := timeout.WithLimit(a.manager.Active(), limit)
 	var err error
 	switch node.Name {
 	case steps.Open:
@@ -76,22 +80,22 @@ func (a *App) perform(t *task, node steps.Node, inputs steps.Inputs) error {
 		err = inputs.Apply(node)
 	case steps.ReadText, steps.ReadURL, steps.ReadTitle:
 		var value string
-		value, err = steps.Read(t.ctx, a.manager.Active(), node)
+		value, err = steps.Read(t.ctx, page, node)
 		if err == nil {
 			t.variables[node.Variable] = &value
 		}
 	case steps.Launch:
-		_, err = a.connect(t.headless)
+		_, err = a.manager.EnsureWithin(a.exe, filepath.Join(a.dir, "profile"), t.headless, limit)
 	case steps.Pause:
 		err = a.pause(t)
 	case steps.Stop:
-		if err = a.manager.Close(); err == nil {
+		if err = a.manager.CloseWithin(limit); err == nil {
 			return errEnd
 		}
 	case steps.Reset:
-		err = a.manager.Reset(filepath.Join(a.dir, "profile"))
+		err = a.manager.ResetWithin(filepath.Join(a.dir, "profile"), limit)
 	case steps.Open, steps.Reload, steps.Back, steps.Forward:
-		err = steps.Navigate(t.ctx, a.manager.Active(), node)
+		err = steps.Navigate(t.ctx, page, node)
 	case steps.Delay:
 		var delay time.Duration
 		delay, err = node.Duration()
@@ -99,9 +103,9 @@ func (a *App) perform(t *task, node steps.Node, inputs steps.Inputs) error {
 			err = a.delay(t, delay)
 		}
 	case steps.Loaded:
-		err = steps.WaitLoaded(t.ctx, a.manager.Active())
+		err = steps.WaitLoaded(t.ctx, page)
 	case steps.Click, steps.DoubleClick, steps.RightClick, steps.Hover, steps.Scroll, steps.Drag:
-		err = steps.Mouse(t.ctx, a.manager.Active(), node)
+		err = steps.Mouse(t.ctx, page, node)
 	case steps.TypeText, steps.ClearText, steps.SingleKey, steps.KeyCombo:
 		t.progress = ""
 		unit := "字素簇"
@@ -112,7 +116,7 @@ func (a *App) perform(t *task, node steps.Node, inputs steps.Inputs) error {
 			unit = "清空操作"
 		}
 		last := time.Now()
-		err = steps.Keyboard(t.ctx, a.manager.Active(), node, keyboard.Request{
+		err = steps.Keyboard(t.ctx, page, node, keyboard.Request{
 			Commands: t.commands,
 			Pause: func() error {
 				if t.progress != "" {
@@ -138,13 +142,13 @@ func (a *App) perform(t *task, node steps.Node, inputs steps.Inputs) error {
 		}
 	case steps.Appear, steps.Gone:
 		var note string
-		note, err = element.Wait(t.ctx, a.manager.Active(), node.Element, steps.Intents[node.Name])
+		note, err = element.Wait(t.ctx, page, node.Element, steps.Intents[node.Name])
 		if note != "" {
 			a.report(t, "running", note)
 		}
 	}
 	if err == context.DeadlineExceeded {
-		return fmt.Errorf("%s：操作超时（%d 秒）", node.DisplayName(), timeout.Default/time.Second)
+		return fmt.Errorf("%s：操作超时（%g 秒）", node.DisplayName(), limit.Seconds())
 	}
 	if err != nil {
 		return fmt.Errorf("%s：%w", node.DisplayName(), err)

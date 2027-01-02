@@ -26,6 +26,17 @@ func parseSeconds(value string) (time.Duration, error) {
 	return d, nil
 }
 
+func (n Node) TimeLimit() (time.Duration, error) {
+	if strings.TrimSpace(n.Timeout) == "" {
+		return timeout.NodeDefault, nil
+	}
+	d, err := parseSeconds(n.Timeout)
+	if err != nil || d <= 0 {
+		return 0, errors.New("请输入大于 0 的秒数，最多 3 位小数")
+	}
+	return d, nil
+}
+
 func (n Node) bounds() (time.Duration, time.Duration, error) {
 	if n.Mode == "fixed" {
 		d, err := parseSeconds(n.Seconds)
@@ -60,7 +71,7 @@ func WaitLoaded(flow, tab context.Context) error {
 	if tab == nil {
 		return errors.New("请先启动环境")
 	}
-	ctx, cancel := context.WithTimeout(tab, timeout.Default)
+	ctx, cancel := context.WithTimeout(tab, timeout.Limit(tab))
 	defer cancel()
 	stop := context.AfterFunc(flow, cancel)
 	defer stop()

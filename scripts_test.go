@@ -16,7 +16,7 @@ func TestScriptFlow(t *testing.T) {
 		}
 	}}
 	defer a.shutdown()
-	resolve := a.scriptResolver(&task{scripts: map[string]string{"新脚本": ""}})
+	resolve := a.scriptResolver(&task{scripts: map[string]string{"新脚本": ""}}, 0)
 	if _, err := resolve("新脚本"); err == nil || !strings.Contains(err.Error(), "请先填写代码") {
 		t.Fatalf("expected empty script warning, got %v", err)
 	}

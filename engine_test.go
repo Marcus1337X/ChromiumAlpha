@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -125,6 +126,14 @@ func TestBrowserFlow(t *testing.T) {
 		t.Fatal("normal completion replaced the browser target")
 	}
 	check(page, `window.completedMarker===42`)
+	check(page, `Object.defineProperty(document, "readyState", {configurable: true, value: "loading"}); true`)
+	begin := time.Now()
+	start(`[{"name":"页面加载","timeout":"0.125","failure":"继续执行"}]`)
+	await("completed")
+	if elapsed := time.Since(begin); elapsed < 120*time.Millisecond || elapsed > 3*time.Second || !strings.Contains(strings.Join(a.Current().Logs, " "), "超时") {
+		t.Fatal("page load deadline", elapsed, a.Current().Logs)
+	}
+	check(page, `delete document.readyState`)
 	start(fmt.Sprintf(`[{"name":"打开网页","url":"%s/first"},{"name":"打开网页","label":"打开订单页","url":"%s/second"}]`, site.URL, site.URL))
 	await("completed")
 	check(page, `location.pathname === "/second" && (window.reloadMarker = true)`)

@@ -17,7 +17,7 @@ func Navigate(flow, page context.Context, node Node) error {
 	if page == nil {
 		return errors.New("请先启动环境")
 	}
-	ctx, cancel := context.WithTimeout(page, timeout.Default)
+	ctx, cancel := context.WithTimeout(page, timeout.Limit(page))
 	defer cancel()
 	stop := context.AfterFunc(flow, cancel)
 	defer stop()

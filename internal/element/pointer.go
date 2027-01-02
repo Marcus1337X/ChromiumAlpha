@@ -41,7 +41,7 @@ func wheelAt(ctx context.Context, at motion.Point, dx, dy float64) error {
 	})
 }
 func Wheel(tab context.Context, delta float64) error {
-	ctx, cancel := context.WithTimeout(tab, timeout.Default)
+	ctx, cancel := context.WithTimeout(tab, timeout.Limit(tab))
 	defer cancel()
 	w, err := enter(ctx)
 	if err != nil {

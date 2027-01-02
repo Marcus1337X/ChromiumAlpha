@@ -51,8 +51,12 @@ func Keyboard(tab context.Context, s *Spec, req keyboard.Request) (err error) {
 	if s != nil && s.Intent != mode {
 		return reason("INVALID_RULE")
 	}
-	setup := time.AfterFunc(timeout.Default, cancel)
-	defer setup.Stop()
+	setup := time.AfterFunc(timeout.Limit(tab), cancel)
+	defer func() {
+		if !setup.Stop() && ctx.Err() != nil && tab.Err() == nil && !errors.Is(err, keyboard.ErrCleanup) {
+			err = context.DeadlineExceeded
+		}
+	}()
 	if _, err = chromedp.Call(ctx, emulation.SetFocusEmulationEnabled, emulation.SetFocusEmulationEnabledParams{Enabled: true}); err != nil {
 		return errors.New("无法聚焦流程网页")
 	}

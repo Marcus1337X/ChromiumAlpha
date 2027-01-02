@@ -152,3 +152,16 @@ func TestMouseParameters(t *testing.T) {
 		}
 	}
 }
+
+func TestNodeTimeLimit(t *testing.T) {
+	for input, want := range map[string]time.Duration{"": 15 * time.Second, "0.125": 125 * time.Millisecond, "60": time.Minute} {
+		if got, err := (Node{Timeout: input}).TimeLimit(); err != nil || got != want {
+			t.Fatal(input, got, err)
+		}
+	}
+	for _, input := range []string{"0", "-1", "0.0001", "x"} {
+		if Validate([]Node{{Name: Reload, Timeout: input}}) == nil {
+			t.Fatal("accepted invalid timeout", input)
+		}
+	}
+}

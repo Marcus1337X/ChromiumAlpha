@@ -59,61 +59,15 @@ func TestStopConditionWait(t *testing.T) {
 	}
 }
 
-func TestRecoveryRoutes(t *testing.T) {
+func TestFailurePolicy(t *testing.T) {
 	a := &App{dir: t.TempDir(), emit: func(string, any) {}}
-	add := func(id int, value string) steps.Node {
-		return steps.Node{ID: id, Name: steps.AppendVariable, Mode: "append", Variable: "结果", Text: value}
-	}
-	run := func(nodes ...steps.Node) (string, error) {
-		if err := steps.Validate(nodes); err != nil {
-			return "", err
+	for _, policy := range []string{"停止执行", "继续执行"} {
+		read := steps.Node{Name: steps.ReadTitle, Variable: "标题", Failure: policy}
+		value := "旧值"
+		job := &task{ctx: context.Background(), nodes: []steps.Node{read}, variables: steps.Variables{"标题": &value}}
+		if err := a.execute(job); (err == nil) != (policy == "继续执行") || job.executed != 1 || job.variables["标题"] != nil {
+			t.Fatal(policy, err, job.executed, job.variables)
 		}
-		v, err := steps.NewVariables([]steps.Preset{{Name: "结果", Value: ">"}}, nodes)
-		if err != nil {
-			return "", err
-		}
-		job := &task{ctx: context.Background(), nodes: nodes, variables: v}
-		err = a.execute(job)
-		return *v["结果"], err
-	}
-	guarded := add(1, "{{缺失}}")
-	guarded.Failure = "异常处理"
-	guarded.Branches = []steps.Branch{{Label: "异常处理", Nodes: []steps.Node{add(2, "F"), add(3, "R")}}}
-	if got, err := run(guarded, add(6, "done")); err == nil || got != ">FR" {
-		t.Fatal("retry failure did not stop immediately", got, err)
-	}
-	guarded.Text = "A"
-	if got, err := run(guarded, add(6, "done")); err != nil || got != ">Adone" {
-		t.Fatal("unexpected recovery on success", got, err)
-	}
-	guarded.Text = "{{缺失}}"
-	guarded.Branches[0].Nodes[1].Text = "{{同样缺失}}"
-	if got, err := run(guarded, add(6, "done")); err == nil || got != ">F" {
-		t.Fatal("child error re-entered handler", got, err)
-	}
-	// The recovery obtains a usable value before the original append retries.
-	guarded.Text = "{{来源}}"
-	guarded.Branches[0].Nodes = []steps.Node{add(2, "F"), {Name: steps.ClearVariable, Variable: "来源"}, {Name: steps.AppendVariable, Variable: "来源", Text: "R", Mode: "append"}}
-	producer := steps.Node{Name: steps.ReadTitle, Variable: "来源", Failure: "继续执行"}
-	if got, err := run(producer, guarded, add(6, "done")); err != nil || got != ">FRdone" {
-		t.Fatal("did not resume after one retry", got, err)
-	}
-	guarded.Branches[0].Next = -1
-	if steps.Validate([]steps.Node{guarded}) == nil {
-		t.Fatal("accepted alternate recovery destination")
-	}
-	if steps.Validate([]steps.Node{{Name: steps.Open, URL: "example.com", Failure: "重试操作", Retries: "2", RetryDelay: "0"}}) == nil {
-		t.Fatal("accepted unsafe retry")
-	}
-}
-
-func TestBoundedRetry(t *testing.T) {
-	a := &App{dir: t.TempDir(), emit: func(string, any) {}}
-	read := steps.Node{Name: steps.ReadTitle, Variable: "标题", Failure: "重试操作", Retries: "2", RetryDelay: "0"}
-	value := "旧值"
-	job := &task{ctx: context.Background(), nodes: []steps.Node{read}, variables: steps.Variables{"标题": &value}}
-	if err := a.execute(job); err == nil || job.executed != 3 || job.variables["标题"] != nil {
-		t.Fatal(err, job.executed, job.variables)
 	}
 }
 

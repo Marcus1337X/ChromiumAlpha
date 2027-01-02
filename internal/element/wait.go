@@ -16,7 +16,7 @@ func Wait(flow, tab context.Context, s *Spec, intent string) (string, error) {
 	if err := s.Validate(intent); err != nil {
 		return "", err
 	}
-	ctx, cancel := context.WithTimeout(tab, timeout.Default)
+	ctx, cancel := context.WithTimeout(tab, timeout.Limit(tab))
 	defer cancel()
 	stop := context.AfterFunc(flow, cancel)
 	defer stop()
@@ -61,7 +61,7 @@ func Wait(flow, tab context.Context, s *Spec, intent string) (string, error) {
 			if tab.Err() != nil {
 				return "", reason("SESSION_LOST")
 			}
-			return "", reason(code)
+			return "", ctx.Err()
 		case <-time.After(150 * time.Millisecond):
 		}
 	}

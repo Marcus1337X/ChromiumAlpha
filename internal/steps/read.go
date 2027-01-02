@@ -53,7 +53,7 @@ func withPage[T any](flow, root context.Context, read func(context.Context) (T, 
 	if root == nil {
 		return zero, errors.New("请先启动环境")
 	}
-	ctx, cancel := context.WithTimeout(root, timeout.Default)
+	ctx, cancel := context.WithTimeout(root, timeout.Limit(root))
 	defer cancel()
 	stop := context.AfterFunc(flow, cancel)
 	defer stop()

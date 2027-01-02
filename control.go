@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/steps"
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 )
 
 var (
@@ -56,6 +57,10 @@ func (a *App) match(t *task, n steps.Node, in steps.Inputs) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	limit, err := n.TimeLimit()
+	if err != nil {
+		return false, err
+	}
 	start, paused := time.Now(), t.paused
 	for {
 		if err := a.checkpoint(t); err != nil {
@@ -65,7 +70,7 @@ func (a *App) match(t *task, n steps.Node, in steps.Inputs) (bool, error) {
 		if n.Kind() == steps.IfVariable {
 			ok, err = n.MatchVariable(t.variables, expected)
 		} else {
-			ok, err = n.MatchPage(t.ctx, a.manager.Active(), expected)
+			ok, err = n.MatchPage(t.ctx, timeout.WithLimit(a.manager.Active(), limit), expected)
 		}
 		left := wait - time.Since(start) + (t.paused - paused)
 		if ok || err != nil || left <= 0 {
@@ -200,7 +205,11 @@ func (a *App) loop(t *task, n steps.Node, in steps.Inputs) error {
 		progress := number + "/" + totalText
 		if n.Name == steps.While {
 			progress = "第 " + number + " 轮"
-			ok, err := a.match(t, n, steps.Inputs{Variables: vars, Script: a.scriptResolver(t)})
+			limit, err := n.TimeLimit()
+			if err != nil {
+				return err
+			}
+			ok, err := a.match(t, n, steps.Inputs{Variables: vars, Script: a.scriptResolver(t, limit)})
 			if err != nil {
 				return fmt.Errorf("%s：%w", n.DisplayName(), err)
 			}

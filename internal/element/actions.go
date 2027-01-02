@@ -88,13 +88,13 @@ func Execute(tab context.Context, s *Spec, value string) (err error) {
 	if s.Intent == "input" || s.Intent == "clear" {
 		return Keyboard(tab, s, keyboard.Request{Text: value, Clear: s.Intent == "clear"})
 	}
-	ctx, cancel := context.WithTimeout(tab, timeout.Default)
+	ctx, cancel := context.WithTimeout(tab, timeout.Limit(tab))
 	defer cancel()
 	start := time.Now()
 	stage := "定位目标"
 	defer func() {
 		if errors.Is(err, context.DeadlineExceeded) && tab.Err() == nil {
-			err = fmt.Errorf("%s超时（%d 秒）", stage, timeout.Default/time.Second)
+			err = fmt.Errorf("%s超时（%g 秒）", stage, timeout.Limit(tab).Seconds())
 		}
 		slog.Debug("element action", "stage", stage, "intent", s.Intent, "elapsed", time.Since(start), "uncertain", errors.Is(err, uncertain), "success", err == nil)
 	}()

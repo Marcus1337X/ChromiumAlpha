@@ -39,16 +39,20 @@ type Manager struct {
 // for sequential chromedp.Run calls. Callers should derive task-specific
 // cancellable contexts from it rather than canceling it directly.
 func (m *Manager) Ensure(executable, profile string, headless bool) (context.Context, error) {
-	return m.ensure(executable, profile, headless, false)
+	return m.EnsureWithin(executable, profile, headless, timeout.Default)
+}
+
+func (m *Manager) EnsureWithin(executable, profile string, headless bool, limit time.Duration) (context.Context, error) {
+	return m.ensure(executable, profile, headless, false, limit)
 }
 
 // EnsurePicker lets Chrome restore its own session, including navigation
 // history, active tab, window placement and document scroll offsets.
 func (m *Manager) EnsurePicker(executable, profile string) (context.Context, error) {
-	return m.ensure(executable, profile, false, true)
+	return m.ensure(executable, profile, false, true, timeout.Default)
 }
 
-func (m *Manager) ensure(executable, profile string, headless, picker bool) (context.Context, error) {
+func (m *Manager) ensure(executable, profile string, headless, picker bool, limit time.Duration) (context.Context, error) {
 	if strings.TrimSpace(executable) == "" || strings.TrimSpace(profile) == "" {
 		return nil, fmt.Errorf("Chrome executable and profile are required")
 	}
@@ -99,7 +103,7 @@ func (m *Manager) ensure(executable, profile string, headless, picker bool) (con
 		chromedp.Flag("load-extension", extension),
 		chromedp.ExecPath(executable),
 		chromedp.UserDataDir(profile),
-		chromedp.StartTimeout(timeout.Default),
+		chromedp.StartTimeout(limit),
 		chromedp.Flag("no-first-run", true),
 		// Chrome for Testing omits its test banner in this launch mode.
 		chromedp.Flag("test-type", "gpu"),
@@ -130,12 +134,19 @@ func (m *Manager) ensure(executable, profile string, headless, picker bool) (con
 
 	allocatorCtx, allocatorCancel := chromedp.NewExecAllocator(context.Background(), options...)
 	targetCtx, targetCancel := chromedp.NewContext(allocatorCtx)
-	_, err = chromedp.Call(targetCtx, emulation.SetLocaleOverride, emulation.SetLocaleOverrideParams{Locale: "en_US"})
+	// The first allocation must live as long as the browser, not the startup deadline.
+	deadline := time.Now().Add(limit)
+	err = chromedp.Do(targetCtx)
+	startup, stop := context.WithDeadline(targetCtx, deadline)
+	defer stop()
 	if err == nil {
-		_, err = chromedp.Call(targetCtx, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: "America/New_York"})
+		_, err = chromedp.Call(startup, emulation.SetLocaleOverride, emulation.SetLocaleOverrideParams{Locale: "en_US"})
+	}
+	if err == nil {
+		_, err = chromedp.Call(startup, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: "America/New_York"})
 	}
 	if err == nil && !restore {
-		err = openStartPage(targetCtx)
+		err = openStartPage(startup)
 	}
 	if err != nil {
 		targetCancel()
@@ -160,9 +171,7 @@ func (m *Manager) ensure(executable, profile string, headless, picker bool) (con
 	return targetCtx, nil
 }
 
-func openStartPage(parent context.Context) error {
-	ctx, cancel := context.WithTimeout(parent, timeout.Default)
-	defer cancel()
+func openStartPage(ctx context.Context) error {
 	if err := showStartPage(ctx); err != nil {
 		return err
 	}
@@ -203,6 +212,10 @@ func openStartPage(parent context.Context) error {
 
 // Close shuts down Chrome and waits for its process and allocator to exit.
 func (m *Manager) Close() error {
+	return m.CloseWithin(closeTimeout)
+}
+
+func (m *Manager) CloseWithin(limit time.Duration) error {
 	if m.allocatorCancel == nil {
 		return nil
 	}
@@ -221,7 +234,7 @@ func (m *Manager) Close() error {
 	m.headless = false
 
 	if targetCtx != nil && targetCtx.Err() == nil && !connectionLost(browser) {
-		closeCtx, cancel := context.WithTimeout(targetCtx, closeTimeout)
+		closeCtx, cancel := context.WithTimeout(targetCtx, limit)
 		if err := chromedp.Cancel(closeCtx); err != nil && targetCancel != nil {
 			targetCancel()
 		}

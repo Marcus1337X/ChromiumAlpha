@@ -26,17 +26,3 @@ export function nextNodeId(nodes) {
 export function decisionLanes() {
   return [{ label: '成功', nodes: [] }, { label: '失败', nodes: [] }]
 }
-
-// An old success lane continues inline. Preserve the order and IDs of all its steps.
-export function migrateRecovery(nodes) {
-  for (let i = nodes.length - 1; i >= 0; i--) {
-    const node = nodes[i]
-    if (!node.branches) continue
-    for (const lane of node.branches) migrateRecovery(lane.nodes)
-    if (node.failure !== '异常分支') continue
-    const [normal, recovery] = node.branches
-    nodes.splice(i + 1, 0, ...normal.nodes)
-    node.failure = '异常处理'
-    node.branches = [{ label: node.failure, nodes: recovery.nodes }]
-  }
-}

@@ -13,15 +13,14 @@ type Node struct {
 	ResumeOnMatch bool `json:"resumeOnMatch"`
 	SkipOnMiss    bool `json:"skipOnMiss"`
 
-	Failure    string   `json:"failure"`
-	Retries    string   `json:"retries"`
-	RetryDelay string   `json:"retryDelay"`
-	Branches   []Branch `json:"branches"`
-	Operator   string   `json:"operator"`
-	Check      string   `json:"check"`
-	Subject    string   `json:"subject"`
-	Wait       string   `json:"wait"`
-	Count      string   `json:"count"`
+	Failure  string   `json:"failure"`
+	Timeout  string   `json:"timeout"`
+	Branches []Branch `json:"branches"`
+	Operator string   `json:"operator"`
+	Check    string   `json:"check"`
+	Subject  string   `json:"subject"`
+	Wait     string   `json:"wait"`
+	Count    string   `json:"count"`
 
 	Variable    string        `json:"variable"`
 	ID          int           `json:"id"`
@@ -120,6 +119,9 @@ func validateSequence(nodes []Node, depth int, loop bool, ids map[int]bool) erro
 				return fmt.Errorf("「%s」的节点编号无效或重复", node.DisplayName())
 			}
 			ids[node.ID] = true
+		}
+		if _, err := node.TimeLimit(); err != nil {
+			return fmt.Errorf("「%s」超时时间：%w", node.DisplayName(), err)
 		}
 		if err := node.validateFailure(); err != nil {
 			return fmt.Errorf("「%s」：%w", node.DisplayName(), err)

@@ -17,7 +17,7 @@ func Drag(tab context.Context, source, destination *Spec) (err error) {
 	if err := destination.Validate("dragEnd"); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(tab, timeout.Default)
+	ctx, cancel := context.WithTimeout(tab, timeout.Limit(tab))
 	defer cancel()
 	from, err := prepare(ctx, source)
 	if err != nil {

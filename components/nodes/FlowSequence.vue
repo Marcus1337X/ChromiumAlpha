@@ -45,17 +45,17 @@ function addAfter(index) {
               @contextmenu.prevent="emit('menu', { event: $event, list: nodes, index })">
         <NodeIcon :icon="node.icon" :tone="node.tone" />
         <span class="node-name" :title="nodeLabel(node)">{{ nodeLabel(node) }}</span>
-        <span v-if="node.type && node.branches && node.failure !== '异常处理'" class="condition">
+        <span v-if="node.branches" class="condition">
           {{ activePath.get(node.id)?.Progress || node.operator }}
         </span>
       </button>
-      <div v-if="node.branches" :class="node.failure === '异常处理' ? 'handler' : node.type === 'loop' ? 'loop' : 'fork'">
+      <div v-if="node.branches" :class="node.type === 'loop' ? 'loop' : 'fork'">
         <div v-for="(lane, side) in node.branches" :key="lane.label" class="lane"
              :class="{ active: activePath.get(node.id)?.Lane === side, ended: (node.type === 'check' ? side === 1 && !node.skipOnMiss && !node.resumeOnMatch : !!lane.next) || lane.nodes.some(endsFlow) }">
           <button class="lane-label"
-                  :class="node.type !== 'loop' && (side || node.failure === '异常处理' ? 'failure' : 'success')"
+                  :class="node.type !== 'loop' && (side ? 'failure' : 'success')"
                   :aria-expanded="!collapsed.has(lane)" @click="toggle(lane)">
-            <NodeIcon v-if="node.type !== 'loop'" class="outcome" :icon="side || node.failure === '异常处理' ? 'alertCircle' : 'done'" />
+            <NodeIcon v-if="node.type !== 'loop'" class="outcome" :icon="side ? 'alertCircle' : 'done'" />
             {{ lane.label }}<span v-if="collapsed.has(lane)"> ({{ lane.nodes.length }})</span>
             <svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
           </button>
@@ -88,9 +88,6 @@ function addAfter(index) {
               </div>
             </div>
           </div>
-          <span v-if="node.failure === '异常处理' && !collapsed.has(lane) && !lane.nodes.some(endsFlow)" class="retry">
-            <NodeIcon icon="refresh" />重试原操作一次
-          </span>
         </div>
       </div>
       <div v-if="index !== endIndex" class="connector">
@@ -225,56 +222,6 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .fork > .lane:last-child::after { border-bottom-right-radius: 12px; }
 .fork:has(> .ended) { display: grid; grid-template-columns: 1fr 1fr; }
 .fork > .ended::after { display: none; }
-.handler {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding-block: 16px;
-  background: var(--line) center / 1.5px 100% no-repeat;
-}
-.handler > .lane {
-  grid-column: 2;
-  padding-inline: 16px;
-}
-.handler > .lane::before {
-  content: "";
-  width: 50%;
-  height: 14px;
-  position: absolute;
-  left: 0;
-  top: 0;
-  border-top: 1.5px solid var(--control-border);
-  border-right: 1.5px solid var(--control-border);
-  border-top-right-radius: 10px;
-}
-/* Keep nested recovery paths from doubling the canvas width at each level. */
-.handler .handler {
-  position: relative;
-  grid-template-columns: 24px 1fr;
-  padding-block: 30px;
-  background-size: 1.5px 16px;
-  background-position: center top, center bottom;
-  background-image: var(--line), var(--line);
-}
-.handler .handler::before {
-  content: "";
-  position: absolute;
-  inset: 16px 50% 16px 24px;
-  border: 1.5px solid var(--control-border);
-  border-right: 0;
-  border-radius: 10px 0 0 10px;
-}
-.handler .handler > .lane::before { top: -14px; }
-.handler .handler > .lane > .lane-label { margin-top: 0; }
-.handler > .lane > .lane-label { position: relative; margin-top: 14px; }
-.handler > .lane > .branch { flex: none; }
-.retry {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-.retry svg { width: 14px; height: 14px; }
 .resume {
   font-size: var(--ui-body);
   color: var(--success);

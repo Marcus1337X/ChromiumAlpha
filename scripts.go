@@ -8,8 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/Marcus1337X/ChromiumAlpha/internal/scripts"
+	"github.com/Marcus1337X/ChromiumAlpha/internal/timeout"
 )
 
 type Script struct {
@@ -111,7 +113,7 @@ func (a *App) StopScript() {
 
 // Capture each return value once per node, including references shared by
 // the search and replacement fields. Never re-parse the returned string.
-func (a *App) scriptResolver(t *task) func(string) (string, error) {
+func (a *App) scriptResolver(t *task, limit time.Duration) func(string) (string, error) {
 	var cache map[string]string
 	return func(name string) (string, error) {
 		if v, ok := cache[name]; ok {
@@ -124,7 +126,7 @@ func (a *App) scriptResolver(t *task) func(string) (string, error) {
 		if strings.TrimSpace(code) == "" {
 			return "", fmt.Errorf("脚本「%s」没有内容，请先填写代码", name)
 		}
-		result := scripts.Run(t.ctx, a.dir, code)
+		result := scripts.Run(timeout.WithLimit(t.ctx, limit), a.dir, code)
 		if t.ctx.Err() != nil {
 			return "", t.ctx.Err()
 		}
