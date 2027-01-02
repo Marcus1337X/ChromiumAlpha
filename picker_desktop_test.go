@@ -343,8 +343,8 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  ;(await wait(()=>button('拾取元素'))).click()
 	  ;(await wait(()=>button('测试并确认第 2 个'))).click()
 	  await wait(()=>document.querySelector('.target')?.textContent.includes('按顺序定位'))
-	  const add=async (lane,category,name)=>{
-	    ;(await wait(()=>document.querySelector('.connector button[aria-label="'+lane+'添加节点"]'))).click()
+	  const add=async (lane,category,name,scope='')=>{
+	    ;(await wait(()=>document.querySelector(scope+'.connector button[aria-label="'+lane+'添加节点"]'))).click()
 	    for(const label of [category,name]){
 	      ;(await wait(()=>[...document.querySelectorAll('.picker button')].find(b=>!b.closest('[inert]') && b.textContent.trim()===label))).click()
 	    }
@@ -358,8 +358,12 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 	  ;(await add('','循环控制','次数循环')).click()
 	  await fill('循环次数','2')
 	  ;(await add('循环体','条件判断','网址判断')).click()
+	  await fill('比较内容','/unmatched')
+	  ;(await wait(()=>document.querySelector('.fork .fork') && document.querySelectorAll('.node-name[title="网址判断"]')[1])).click()
+	  await wait(()=>[...document.querySelectorAll('aside:not([inert]) label')].some(el=>el.textContent.trim()==='判断类型'))
 	  await fill('比较内容','/duplicates')
-	  await add('成立','环境控制','暂停环境')
+	  if(document.querySelector('.fork .fork .destination')?.textContent.trim()!=='结束流程')throw Error('missing final fallback')
+	  await add('成立','环境控制','暂停环境','.fork .fork ')
 	  const choose=async(label,value)=>{
 	    const field=await wait(()=>[...document.querySelectorAll('aside:not([inert]) .param-field label')].find(el=>el.textContent.trim()===label)?.control)
 	    field.value=value
@@ -394,7 +398,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			continue
 		}
 		if s.State == "paused" {
-			if len(s.Path) != 2 || s.Path[1].Progress != "成立" || s.Variables["循环次数"] == nil {
+			if len(s.Path) != 3 || s.Path[1].Progress != "否则" || s.Path[2].Progress != "成立" || s.Variables["循环次数"] == nil {
 				return fmt.Errorf("unexpected paused path: %v", s.Path)
 			}
 			if *s.Variables["循环次数"] == fmt.Sprint(round) {
@@ -427,7 +431,7 @@ func exerciseDuplicateButtons(ctx context.Context, a *App, url string) error {
 			}
 		}
 		fmt.Println("PASS recovery UI: missing forward history, recovered via page load, ended without refresh or browser close")
-		fmt.Println("PASS control UI: saved nested URL condition, paused and resumed in both rounds")
+		fmt.Println("PASS control UI: default fallback matched after first URL check failed, paused and resumed in both rounds")
 		fmt.Println("PASS duplicate UI: picked second, confirmed and saved, no picker activation, only second clicked once in flow")
 		return nil
 	}

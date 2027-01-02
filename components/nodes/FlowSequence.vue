@@ -1,12 +1,14 @@
 <script setup>
 import { computed, reactive } from 'vue'
 import NodeIcon from './NodeIcon.vue'
+import { decisionExit, unusedDecision } from './tree.js'
 import { nodeLabel } from './operations.js'
 import { busy, status } from '../execution.js'
 
 const props = defineProps({
   nodes: { type: Array, required: true },
   branch: String,
+  recovery: Boolean,
   depth: { type: Number, default: 0 },
   inLoop: Boolean,
   selected: Object,
@@ -32,12 +34,17 @@ function toggle(lane) {
 }
 
 function addAfter(index) {
-  emit('insert', { list: props.nodes, index, inLoop: props.inLoop, depth: props.depth })
+  emit('insert', { list: props.nodes, index, inLoop: props.inLoop, depth: props.depth, recovery: props.recovery && !props.nodes.some(n => n.secondary) })
 }
 </script>
 
 <template>
   <div class="sequence" :class="{ branch }">
+    <div v-if="visibleNodes[0]?.secondary" class="connector">
+      <button type="button" title="添加补救步骤" aria-label="添加补救步骤" @click="addAfter(0)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+      </button>
+    </div>
     <template v-for="(node, index) in visibleNodes" :key="node.id">
       <button type="button" class="card" :aria-current="node === selected"
               :class="{ executing: busy && status.Node === node.id }"
@@ -46,12 +53,12 @@ function addAfter(index) {
         <NodeIcon :icon="node.icon" :tone="node.tone" />
         <span class="node-name" :title="nodeLabel(node)">{{ nodeLabel(node) }}</span>
         <span v-if="node.branches" class="condition" :class="{ recovery: node.failure === '异常分支' }">
-          {{ activePath.get(node.id)?.Progress || node.operator || node.failure }}
+          {{ activePath.get(node.id)?.Progress || (node.secondary && unusedDecision(node) ? '待设置' : node.operator || node.failure) }}
         </span>
       </button>
       <div v-if="node.branches" :class="node.type === 'loop' ? 'loop' : 'fork'">
         <div v-for="(lane, side) in node.branches" :key="lane.label" class="lane"
-             :class="{ active: activePath.get(node.id)?.Lane === side, ended: !!lane.next || lane.nodes.some(endsFlow) }">
+             :class="{ active: activePath.get(node.id)?.Lane === side, ended: !!decisionExit(node, lane) || lane.nodes.some(endsFlow) }">
           <button class="lane-label"
                   :class="node.failure === '异常分支' && (side ? 'failure' : 'success')"
                   :aria-expanded="!collapsed.has(lane)" @click="toggle(lane)">
@@ -60,16 +67,17 @@ function addAfter(index) {
             <svg class="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
           </button>
           <FlowSequence v-if="!collapsed.has(lane)" :nodes="lane.nodes" :branch="lane.label" :selected="selected"
-                        :depth="depth + 1" :in-loop="inLoop || node.type === 'loop'"
+                        :recovery="node.secondary !== undefined && side === 1" :depth="depth + 1" :in-loop="inLoop || node.type === 'loop'"
                         @select="emit('select', $event)" @insert="emit('insert', $event)"
                         @menu="emit('menu', $event)" />
           <div v-else class="folded" />
-          <button v-if="lane.next && !lane.nodes.some(endsFlow)" class="destination" @click="emit('select', node)">
-            {{ lane.next === -1 ? '结束流程' : '请重新选择去向' }}
+          <span v-if="node.secondary !== undefined && side === 0 && !lane.nodes.some(endsFlow)" class="resume">继续执行</span>
+          <button v-if="decisionExit(node, lane) && !lane.nodes.some(endsFlow)" class="destination" @click="emit('select', node)">
+            {{ decisionExit(node, lane) === -1 ? '结束流程' : '请重新选择去向' }}
           </button>
         </div>
       </div>
-      <div v-if="index !== endIndex" class="connector">
+      <div v-if="index !== endIndex && !node.secondary" class="connector">
         <button type="button" :title="index === nodes.length - 1 ? '添加节点' : '插入节点'"
                 :aria-label="(branch || '') + (index === nodes.length - 1 ? '添加节点' : '插入节点')"
                 @click="addAfter(index + 1)">
@@ -199,6 +207,16 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   background: var(--warning-background);
   color: var(--warning);
   white-space: nowrap;
+}
+.resume {
+  font-size: var(--ui-body);
+  color: var(--success);
+  line-height: 24px;
+}
+.branch:has(> .fork:last-child)::after {
+  content: "";
+  flex: 1 0 16px;
+  background: var(--line) center / 1.5px 100% no-repeat;
 }
 .destination {
   display: block;

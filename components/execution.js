@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { executionJSON } from './nodes/tree.js'
 
 export const api = window.go?.main.App
 export const pickerOpen = ref(false)
@@ -35,7 +36,7 @@ if (api) {
 export async function start(flow) {
   if (!api) return notify('请在 ChromiumAlpha 桌面客户端中执行流程。')
   try {
-    await api.Start(flow.id, JSON.stringify(flow.nodes), !!flow.headless, flow.presets ?? [])
+    await api.Start(flow.id, executionJSON(flow.nodes), !!flow.headless, flow.presets ?? [])
     screenshot.value = ''
   } catch (error) {
     notify(error)

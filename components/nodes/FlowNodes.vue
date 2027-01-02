@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import FlowSequence from './FlowSequence.vue'
 import OperationPicker from './OperationPicker.vue'
-import { walk } from './tree.js'
+import { addSecondary, decisionLanes, nextNodeId, unusedDecision } from './tree.js'
 import { nextName } from '../variables/model.js'
 
 const props = defineProps({ selected: Object, nodes: Array, flow: Object })
@@ -11,12 +11,22 @@ const insertAt = defineModel('insertAt', Object)
 const menu = ref(null)
 let target
 
+// Include blank drafts already open in the editor without changing configured paths.
+for (const node of props.nodes) {
+  if (node.type === 'check' && node.secondary === undefined && unusedDecision(node)) {
+    addSecondary(node, nextNodeId(props.nodes))
+  }
+}
+
 function addNode(operation) {
-  const { list, index } = insertAt.value
-  let id = Date.now()
-  for (const { node } of walk(props.nodes)) id = Math.max(id, node.id + 1)
+  const { list, index, depth = 0, recovery } = insertAt.value
+  const id = nextNodeId(props.nodes)
   const node = { id, ...operation }
-  if (node.type === 'check') node.branches = [{ label: '成立', nodes: [] }, { label: '否则', nodes: [] }]
+  if (node.type === 'check') {
+    node.branches = decisionLanes()
+    node.secondary = !!recovery
+    if (!recovery && depth < 7) addSecondary(node, id + 1)
+  }
   if (node.type === 'loop') node.branches = [{ label: '循环体', nodes: [] }]
   if (node.output) node.variable = nextName(props.flow, node.output)
   list.splice(index, 0, node)

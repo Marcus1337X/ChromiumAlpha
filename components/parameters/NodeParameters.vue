@@ -43,7 +43,7 @@ const label = computed({
       <ElementTarget v-else-if="node.intent" :node="node" :label="node.intent === 'dragStart' ? '拖拽起点' : '网页元素'" />
       <ElementTarget v-if="node.intent === 'dragStart'" :node="node" label="拖拽终点" destination />
       <KeyPicker v-else-if="isKey" v-model="node.keys" :multiple="node.name === '组合按键'" />
-      <FailureParameters v-if="node.type === 'check' || (!node.type && node.name !== '暂停环境')" :node="node" :flow="flow" />
+      <FailureParameters v-if="(node.type === 'check' && node.secondary === undefined) || (!node.type && node.name !== '暂停环境')" :node="node" :flow="flow" />
     </template>
   </ParameterForm>
 </template>

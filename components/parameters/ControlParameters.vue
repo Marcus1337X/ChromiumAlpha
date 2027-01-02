@@ -18,8 +18,11 @@ const operators = {
 }
 const compares = computed(() => kind.value !== '元素判断' && !['存在','不存在','为空','不为空'].includes(props.node.operator))
 function changeCheck(name) {
-  const { operator, subject, variable } = checks.find(check => check.name === name)
-  Object.assign(props.node, { check: name, operator, subject, variable, text: '', element: undefined })
+  const check = checks.find(item => item.name === name)
+  const { operator, subject, variable } = check
+  Object.assign(props.node, { operator, subject, variable, text: '', element: undefined })
+  if (props.node.secondary) Object.assign(props.node, check)
+  else props.node.check = name
 }
 </script>
 
@@ -27,7 +30,7 @@ function changeCheck(name) {
   <ParameterInput v-if="node.type === 'loop'" v-model="node.count" :variables="variables"
                   :label="node.check ? '最大次数' : '循环次数'" required example="1 至 1000 的整数" />
   <template v-if="node.type === 'check' || node.check">
-    <ParameterSelect v-if="node.check" :model-value="node.check" label="判断类型"
+    <ParameterSelect v-if="node.check || node.secondary" :model-value="kind" label="判断类型"
                      :options="checks.map(item => item.name)" @update:model-value="changeCheck" />
     <VariableParameters v-if="kind === '变量判断'" :node="node" :flow="flow" :variables="variables" />
     <ParameterSelect v-if="kind === '文本判断'" v-model="node.subject" label="判断对象" :options="['网页文本', '元素文本']" />
