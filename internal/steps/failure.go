@@ -22,15 +22,15 @@ func (n Node) validateFailure() error {
 		}
 		return nil
 	}
-	if n.Name == Stop || n.Name == Break || n.Name == Continue || n.Name == Pause {
+	if n.Name == Break || n.Name == Continue {
 		if n.Failure != "" || len(n.Branches) > 0 {
 			return errors.New("控制节点不支持失败处理")
 		}
 		return nil
 	}
-	if n.Failure == "异常分支" {
-		if len(n.Branches) != 2 || n.Branches[0].Label != "成功" || n.Branches[1].Label != "失败" {
-			return errors.New("成功或失败分支不完整")
+	if n.Failure == "异常处理" {
+		if len(n.Branches) != 1 || n.Branches[0].Label != "异常处理" || n.Branches[0].Next != 0 {
+			return errors.New("异常处理分支无效")
 		}
 		return nil
 	}
@@ -38,7 +38,12 @@ func (n Node) validateFailure() error {
 		return errors.New("请检查失败处理方式")
 	}
 	switch n.Failure {
-	case "", "停止执行", "继续执行":
+	case "继续执行":
+		if n.Name == Stop || n.Name == Pause {
+			return errors.New("环境控制不能忽略失败")
+		}
+		return nil
+	case "", "停止执行":
 		return nil
 	case "重试操作":
 		switch n.Name {

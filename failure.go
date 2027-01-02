@@ -12,16 +12,16 @@ import (
 // Handle only this operation's failure. Errors from a recovery lane must
 // propagate normally, never re-enter the same handler.
 func (a *App) operation(t *task, n steps.Node, in steps.Inputs) error {
-	if n.Failure == "异常分支" {
-		resetOutputs(t, n)
-	}
 	switch n.Name {
 	case steps.ReadText, steps.ReadTitle, steps.ReadURL:
 		t.variables[n.Variable] = nil
 	}
 	var retries int
 	var interval time.Duration
-	if n.Failure == "重试操作" {
+	if n.Failure == "异常处理" {
+		resetOutputs(t, n)
+		retries = 1
+	} else if n.Failure == "重试操作" {
 		var err error
 		retries, interval, err = n.RetrySettings()
 		if err != nil {
@@ -34,12 +34,12 @@ func (a *App) operation(t *task, n steps.Node, in steps.Inputs) error {
 			return err
 		}
 		if err == nil {
-			if n.Failure == "异常分支" {
-				return a.runLane(t, n, 0, n.Branches[0].Next == -1)
-			}
 			return nil
 		}
-		if n.Failure != "继续执行" && n.Failure != "异常分支" && attempt >= retries {
+		if n.Failure != "继续执行" && attempt >= retries {
+			if n.Failure == "异常处理" {
+				return fmt.Errorf("重试失败，结束流程：%w", err)
+			}
 			return err
 		}
 		a.report(t, "running", fmt.Sprintf("%s · %s", err, n.Failure))
@@ -50,11 +50,15 @@ func (a *App) operation(t *task, n steps.Node, in steps.Inputs) error {
 		switch n.Failure {
 		case "继续执行":
 			return nil
-		case "异常分支":
-			return a.runLane(t, n, 1, n.Branches[1].Next == -1)
-		}
-		if err := a.delay(t, interval); err != nil {
-			return err
+		case "异常处理":
+			if err := a.runLane(t, n, 0); err != nil {
+				return err
+			}
+			t.current = n.ID
+		default:
+			if err := a.delay(t, interval); err != nil {
+				return err
+			}
 		}
 		if err := a.checkpoint(t); err != nil {
 			return err

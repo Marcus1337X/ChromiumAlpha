@@ -96,9 +96,9 @@ func (a *App) branch(t *task, n steps.Node, in steps.Inputs) error {
 		return fmt.Errorf("%s：%w", n.DisplayName(), err)
 	}
 	if ok {
-		return a.runLane(t, n, 0, false)
+		return a.runLane(t, n, 0)
 	}
-	if err := a.runLane(t, n, 1, false); err != nil {
+	if err := a.runLane(t, n, 1); err != nil {
 		return err
 	}
 	// Re-evaluate the original condition once against the updated page and variables.
@@ -123,7 +123,7 @@ func (a *App) branch(t *task, n steps.Node, in steps.Inputs) error {
 			return nil
 		}
 		a.report(t, "running", n.DisplayName()+" · 复查成功，执行成功分支")
-		return a.runLane(t, n, 0, false)
+		return a.runLane(t, n, 0)
 	}
 	if n.SkipOnMiss {
 		a.report(t, "running", n.DisplayName()+" · 复查失败，跳过步骤")
@@ -133,7 +133,7 @@ func (a *App) branch(t *task, n steps.Node, in steps.Inputs) error {
 	return errEnd
 }
 
-func (a *App) runLane(t *task, n steps.Node, lane int, finish bool) error {
+func (a *App) runLane(t *task, n steps.Node, lane int) error {
 	selected := n.Branches[lane]
 	t.path = append(t.path, blockStatus{ID: n.ID, Lane: lane, Progress: selected.Label})
 	message := "执行" + selected.Label + "分支"
@@ -142,10 +142,6 @@ func (a *App) runLane(t *task, n steps.Node, lane int, finish bool) error {
 	t.path = t.path[:len(t.path)-1]
 	if err != nil {
 		return err
-	}
-	if finish {
-		a.report(t, "running", n.DisplayName()+" · "+selected.Label+"分支结束流程")
-		return errEnd
 	}
 	return nil
 }

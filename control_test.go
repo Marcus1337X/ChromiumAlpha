@@ -77,27 +77,30 @@ func TestRecoveryRoutes(t *testing.T) {
 		return *v["结果"], err
 	}
 	guarded := add(1, "{{缺失}}")
-	guarded.Failure = "异常分支"
-	guarded.Branches = []steps.Branch{{Label: "成功", Nodes: []steps.Node{add(2, "S")}}, {Label: "失败", Nodes: []steps.Node{add(3, "F")}, Next: -1}}
-	loop := steps.Node{ID: 4, Name: steps.Repeat, Count: "2", Mode: "fixed", Seconds: "0", Branches: []steps.Branch{{Nodes: []steps.Node{guarded}}}}
-	if got, err := run(loop, add(5, "skip"), add(6, "done")); err != nil || got != ">F" {
-		t.Fatal(got, err)
-	}
-	guarded.Branches[1].Next = 0
-	if got, err := run(loop, add(6, "done")); err != nil || got != ">FFdone" {
-		t.Fatal(got, err)
+	guarded.Failure = "异常处理"
+	guarded.Branches = []steps.Branch{{Label: "异常处理", Nodes: []steps.Node{add(2, "F"), add(3, "R")}}}
+	if got, err := run(guarded, add(6, "done")); err == nil || got != ">FR" {
+		t.Fatal("retry failure did not stop immediately", got, err)
 	}
 	guarded.Text = "A"
-	if got, err := run(guarded, add(6, "done")); err != nil || got != ">ASdone" {
-		t.Fatal(got, err)
+	if got, err := run(guarded, add(6, "done")); err != nil || got != ">Adone" {
+		t.Fatal("unexpected recovery on success", got, err)
 	}
-	guarded.Branches[0].Nodes[0].Text = "{{缺失}}"
-	if got, err := run(guarded, add(6, "done")); err == nil || got != ">A" {
+	guarded.Text = "{{缺失}}"
+	guarded.Branches[0].Nodes[1].Text = "{{同样缺失}}"
+	if got, err := run(guarded, add(6, "done")); err == nil || got != ">F" {
 		t.Fatal("child error re-entered handler", got, err)
 	}
-	guarded.Branches[1].Next = 6
-	if steps.Validate([]steps.Node{guarded, add(6, "done")}) == nil {
-		t.Fatal("accepted retired jump destination")
+	// The recovery obtains a usable value before the original append retries.
+	guarded.Text = "{{来源}}"
+	guarded.Branches[0].Nodes = []steps.Node{add(2, "F"), {Name: steps.ClearVariable, Variable: "来源"}, {Name: steps.AppendVariable, Variable: "来源", Text: "R", Mode: "append"}}
+	producer := steps.Node{Name: steps.ReadTitle, Variable: "来源", Failure: "继续执行"}
+	if got, err := run(producer, guarded, add(6, "done")); err != nil || got != ">FRdone" {
+		t.Fatal("did not resume after one retry", got, err)
+	}
+	guarded.Branches[0].Next = -1
+	if steps.Validate([]steps.Node{guarded}) == nil {
+		t.Fatal("accepted alternate recovery destination")
 	}
 	if steps.Validate([]steps.Node{{Name: steps.Open, URL: "example.com", Failure: "重试操作", Retries: "2", RetryDelay: "0"}}) == nil {
 		t.Fatal("accepted unsafe retry")
