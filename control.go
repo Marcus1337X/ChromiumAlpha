@@ -99,12 +99,31 @@ func (a *App) branch(t *task, n steps.Node, in steps.Inputs) error {
 	if !ok {
 		lane = 1
 	}
+	return a.runLane(t, n, lane)
+}
+
+type joinStep int
+
+func (j joinStep) Error() string { return "汇入目标不在后续路径中" }
+
+func (a *App) runLane(t *task, n steps.Node, lane int) error {
 	selected := n.Branches[lane]
 	t.path = append(t.path, blockStatus{ID: n.ID, Lane: lane, Progress: selected.Label})
 	a.report(t, "running", n.DisplayName()+" · "+selected.Label+"，跳过"+n.Branches[1-lane].Label+"分支")
-	err = a.sequence(t, selected.Nodes)
+	err := a.sequence(t, selected.Nodes)
 	t.path = t.path[:len(t.path)-1]
-	return err
+	if err != nil {
+		return err
+	}
+	switch selected.Next {
+	case 0:
+		return nil
+	case -1:
+		a.report(t, "running", n.DisplayName()+" · "+selected.Label+"分支结束流程")
+		return errEnd
+	default:
+		return joinStep(selected.Next)
+	}
 }
 
 func (a *App) loop(t *task, n steps.Node, in steps.Inputs) error {

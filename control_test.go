@@ -58,3 +58,56 @@ func TestStopConditionWait(t *testing.T) {
 		t.Fatalf("cancel while paused: %v", err)
 	}
 }
+
+func TestRecoveryRoutes(t *testing.T) {
+	a := &App{dir: t.TempDir(), emit: func(string, any) {}}
+	add := func(id int, value string) steps.Node {
+		return steps.Node{ID: id, Name: steps.AppendVariable, Mode: "append", Variable: "结果", Text: value}
+	}
+	run := func(nodes ...steps.Node) (string, error) {
+		if err := steps.Validate(nodes); err != nil {
+			return "", err
+		}
+		v, err := steps.NewVariables([]steps.Preset{{Name: "结果", Value: ">"}}, nodes)
+		if err != nil {
+			return "", err
+		}
+		job := &task{ctx: context.Background(), nodes: nodes, variables: v}
+		err = a.execute(job)
+		return *v["结果"], err
+	}
+	guarded := add(1, "{{缺失}}")
+	guarded.Failure = "异常分支"
+	guarded.Branches = []steps.Branch{{Label: "成功", Nodes: []steps.Node{add(2, "S")}}, {Label: "失败", Nodes: []steps.Node{add(3, "F")}, Next: 6}}
+	loop := steps.Node{ID: 4, Name: steps.Repeat, Count: "2", Mode: "fixed", Seconds: "0", Branches: []steps.Branch{{Nodes: []steps.Node{guarded}}}}
+	if got, err := run(loop, add(5, "skip"), add(6, "done")); err != nil || got != ">Fdone" {
+		t.Fatal(got, err)
+	}
+	guarded.Text = "A"
+	if got, err := run(guarded, add(6, "done")); err != nil || got != ">ASdone" {
+		t.Fatal(got, err)
+	}
+	guarded.Branches[0].Nodes[0].Text = "{{缺失}}"
+	if got, err := run(guarded, add(6, "done")); err == nil || got != ">A" {
+		t.Fatal("child error re-entered handler", got, err)
+	}
+	for _, id := range []int{1, 2, 7} {
+		guarded.Branches[1].Next = id
+		if steps.Validate([]steps.Node{guarded}) == nil {
+			t.Fatalf("invalid destination %d", id)
+		}
+	}
+	if steps.Validate([]steps.Node{{Name: steps.Open, URL: "example.com", Failure: "重试操作", Retries: "2", RetryDelay: "0"}}) == nil {
+		t.Fatal("accepted unsafe retry")
+	}
+}
+
+func TestBoundedRetry(t *testing.T) {
+	a := &App{dir: t.TempDir(), emit: func(string, any) {}}
+	read := steps.Node{Name: steps.ReadTitle, Variable: "标题", Failure: "重试操作", Retries: "2", RetryDelay: "0"}
+	value := "旧值"
+	job := &task{ctx: context.Background(), nodes: []steps.Node{read}, variables: steps.Variables{"标题": &value}}
+	if err := a.execute(job); err == nil || job.executed != 3 || job.variables["标题"] != nil {
+		t.Fatal(err, job.executed, job.variables)
+	}
+}

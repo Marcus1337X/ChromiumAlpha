@@ -34,7 +34,7 @@ const objects = [
         <option v-if="!node.variable" disabled value="">{{ variables.length ? '选择变量' : '暂无变量' }}</option>
         <option v-if="missing" disabled :value="node.variable">{{ node.variable }}</option>
         <option v-for="item in variables" :key="item.name" :value="item.name"
-                :disabled="item.builtin && !node.branches">{{ item.name }}</option>
+                :disabled="item.builtin && !['check', 'loop'].includes(node.type)">{{ item.name }}</option>
       </select>
       <button type="button" title="新建变量" aria-label="新建变量" :disabled="busy && status.Flow === flow.id" @click="createTarget">
         <NodeIcon icon="plus" />

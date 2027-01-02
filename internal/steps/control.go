@@ -24,6 +24,7 @@ const (
 )
 
 type Branch struct {
+	Next  int    `json:"next"` // 0 continues, -1 finishes, positive IDs join a later step.
 	Label string `json:"label"`
 	Nodes []Node `json:"nodes"`
 }

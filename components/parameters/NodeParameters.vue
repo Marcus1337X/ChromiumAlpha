@@ -6,6 +6,7 @@ import DelayParameters from './DelayParameters.vue'
 import VariableName from '../variables/VariableName.vue'
 import { definitions } from '../variables/model.js'
 import VariableParameters from './VariableParameters.vue'
+import FailureParameters from './FailureParameters.vue'
 import ControlParameters from './ControlParameters.vue'
 import { loopNames } from '../nodes/tree.js'
 
@@ -24,7 +25,7 @@ const label = computed({
     <template #inputs>
       <ParameterInput v-model="label" label="节点名称" :example="node.name"
                       @blur="label = nodeLabel(node)" @keydown.enter="!$event.isComposing && $event.target.blur()" />
-      <ControlParameters v-if="node.branches" :node="node" :flow="flow" :variables="variables" />
+      <ControlParameters v-if="node.type === 'loop' || node.type === 'check'" :node="node" :flow="flow" :variables="variables" />
       <VariableName v-else-if="node.output" :name="node.variable" :flow="flow" />
       <ParameterInput v-else-if="node.name === '打开网页'" v-model="node.url" label="网页地址" :variables="variables"
                       inputmode="url" spellcheck="false" example="example.com&#10;www.example.com&#10;https://example.com" />
@@ -42,6 +43,7 @@ const label = computed({
       <ElementTarget v-else-if="node.intent" :node="node" :label="node.intent === 'dragStart' ? '拖拽起点' : '网页元素'" />
       <ElementTarget v-if="node.intent === 'dragStart'" :node="node" label="拖拽终点" destination />
       <KeyPicker v-else-if="isKey" v-model="node.keys" :multiple="node.name === '组合按键'" />
+      <FailureParameters v-if="node.type === 'check' || (!node.type && node.name !== '暂停环境')" :node="node" :flow="flow" />
     </template>
   </ParameterForm>
 </template>

@@ -7,6 +7,7 @@ import { busy, status } from '../execution.js'
 const props = defineProps({
   nodes: { type: Array, required: true },
   branch: String,
+  labels: Map,
   depth: { type: Number, default: 0 },
   inLoop: Boolean,
   selected: Object,
@@ -15,7 +16,7 @@ const emit = defineEmits(['select', 'insert', 'menu'])
 
 function endsFlow(node) {
   return node.type === 'end' || node.type === 'exit' ||
-    (node.type === 'check' && node.branches.every(lane => lane.nodes.some(endsFlow)))
+    (node.branches?.length === 2 && node.branches.every(lane => lane.nodes.some(endsFlow)))
 }
 
 // Keep unreachable nodes in the model so removing an end restores the path.
@@ -45,20 +46,23 @@ function addAfter(index) {
               @contextmenu.prevent="emit('menu', { event: $event, list: nodes, index })">
         <NodeIcon :icon="node.icon" :tone="node.tone" />
         <span class="node-name" :title="nodeLabel(node)">{{ nodeLabel(node) }}</span>
-        <span v-if="node.branches" class="condition">{{ activePath.get(node.id)?.Progress || node.operator }}</span>
+        <span v-if="node.branches" class="condition">{{ activePath.get(node.id)?.Progress || node.operator || node.failure }}</span>
       </button>
       <div v-if="node.branches" :class="node.type === 'loop' ? 'loop' : 'fork'">
         <div v-for="(lane, side) in node.branches" :key="lane.label" class="lane"
-             :class="{ active: activePath.get(node.id)?.Lane === side, ended: lane.nodes.some(endsFlow) }">
+             :class="{ active: activePath.get(node.id)?.Lane === side, ended: !!lane.next || lane.nodes.some(endsFlow) }">
           <button class="lane-label" :aria-expanded="!collapsed.has(lane)" @click="toggle(lane)">
             {{ lane.label }}<span v-if="collapsed.has(lane)"> ({{ lane.nodes.length }})</span>
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
           </button>
-          <FlowSequence v-if="!collapsed.has(lane)" :nodes="lane.nodes" :branch="lane.label" :selected="selected"
+          <FlowSequence v-if="!collapsed.has(lane)" :labels="labels" :nodes="lane.nodes" :branch="lane.label" :selected="selected"
                         :depth="depth + 1" :in-loop="inLoop || node.type === 'loop'"
                         @select="emit('select', $event)" @insert="emit('insert', $event)"
                         @menu="emit('menu', $event)" />
           <div v-else class="folded" />
+          <button v-if="lane.next && !lane.nodes.some(endsFlow)" class="destination" @click="emit('select', node)">
+            {{ lane.next === -1 ? '结束流程' : '汇入 ' + (labels.get(lane.next) || '目标已失效') }}
+          </button>
         </div>
       </div>
       <div v-if="index !== endIndex" class="connector">
@@ -185,6 +189,17 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .fork > .lane:last-child::after { border-bottom-right-radius: 12px; }
 .fork:has(> .ended) { display: grid; grid-template-columns: 1fr 1fr; }
 .fork > .ended::after { display: none; }
+.destination {
+  display: block;
+  max-width: 260px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 3px 10px;
+  font-size: var(--ui-body);
+  color: var(--accent-pressed);
+  border-radius: 6px;
+}
 .lane-label {
   gap: 4px;
   padding: 2px 8px;

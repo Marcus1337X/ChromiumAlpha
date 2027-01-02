@@ -1,14 +1,15 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import FlowSequence from './FlowSequence.vue'
 import OperationPicker from './OperationPicker.vue'
-import { walk } from './tree.js'
+import { stepLabels, walk } from './tree.js'
 import { nextName } from '../variables/model.js'
 
 const props = defineProps({ selected: Object, nodes: Array, flow: Object })
 const emit = defineEmits(['select'])
 const insertAt = defineModel('insertAt', Object)
 const menu = ref(null)
+const labels = computed(() => stepLabels(props.nodes))
 let target
 
 function addNode(operation) {
@@ -39,6 +40,15 @@ function containsSelection(node) {
 function deleteNode() {
   menu.value.hidePopover()
   const node = target.list[target.index]
+  const removedIds = new Set([...walk([node])].map(entry => entry.node.id))
+  for (const { node: owner } of walk(props.nodes)) {
+    if (removedIds.has(owner.id)) continue
+    const source = owner.branches?.find(lane => removedIds.has(lane.next))
+    if (source) {
+      window.alert('请先修改「' + labels.value.get(owner.id) + '」的' + source.label + '分支去向')
+      return
+    }
+  }
   if (node.branches?.some(lane => lane.nodes.length) && !window.confirm('删除该节点及其内部所有步骤？')) return
   const [removed] = target.list.splice(target.index, 1)
   insertAt.value = null
@@ -60,7 +70,7 @@ function deleteNode() {
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" /></svg>
       添加节点
     </button>
-    <FlowSequence v-else :nodes="nodes" :selected="selected" @select="emit('select', $event)"
+    <FlowSequence v-else :nodes="nodes" :labels="labels" :selected="selected" @select="emit('select', $event)"
                   @insert="insertAt = $event" @menu="showMenu" />
   </div>
   <Transition name="surface" @before-leave="el => { el.inert = true; el.ariaHidden = 'true' }">

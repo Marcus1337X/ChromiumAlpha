@@ -10,6 +10,9 @@ import (
 )
 
 type Node struct {
+	Failure     string        `json:"failure"`
+	Retries     string        `json:"retries"`
+	RetryDelay  string        `json:"retryDelay"`
 	Branches    []Branch      `json:"branches"`
 	Operator    string        `json:"operator"`
 	Check       string        `json:"check"`
@@ -99,26 +102,38 @@ func (n Node) webAddress() string {
 }
 
 func Validate(nodes []Node) error {
-	return validateSequence(nodes, 0, false)
+	return validateSequence(nodes, nil, false, map[int]bool{})
 }
 
-func validateSequence(nodes []Node, depth int, loop bool) error {
-	if depth > 8 {
+func validateSequence(nodes []Node, parents [][]Node, loop bool, ids map[int]bool) error {
+	if len(parents) > 8 {
 		return fmt.Errorf("判断和循环最多嵌套 8 层")
 	}
 	for i, node := range nodes {
-		if len(node.Branches) > 0 && !node.IsLoop() && !isCheck(node.Name) {
-			return fmt.Errorf("「%s」不支持分支", node.DisplayName())
+		if node.ID != 0 {
+			if node.ID < 0 || ids[node.ID] {
+				return fmt.Errorf("「%s」的节点编号无效或重复", node.DisplayName())
+			}
+			ids[node.ID] = true
+		}
+		if err := node.validateFailure(); err != nil {
+			return fmt.Errorf("「%s」：%w", node.DisplayName(), err)
+		}
+		if len(node.Branches) > 0 {
+			paths := append(parents, nodes[i+1:])
+			for _, lane := range node.Branches {
+				if lane.Next != 0 && (node.IsLoop() || !validDestination(lane.Next, paths)) {
+					return fmt.Errorf("「%s」%s分支的去向无效，请重新选择", node.DisplayName(), lane.Label)
+				}
+				if err := validateSequence(lane.Nodes, paths, loop || node.IsLoop(), ids); err != nil {
+					return fmt.Errorf("「%s」%s：%w", node.DisplayName(), lane.Label, err)
+				}
+			}
 		}
 		switch node.Name {
 		case IfElement, IfText, IfURL, IfTitle, IfVariable, Repeat, While, Each:
 			if err := node.validateBlock(); err != nil {
 				return fmt.Errorf("第 %d 步「%s」：%w", i+1, node.DisplayName(), err)
-			}
-			for _, lane := range node.Branches {
-				if err := validateSequence(lane.Nodes, depth+1, loop || node.IsLoop()); err != nil {
-					return fmt.Errorf("「%s」%s：%w", node.DisplayName(), lane.Label, err)
-				}
 			}
 		case Break, Continue:
 			if !loop {
